@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.6.0-source-truth"
+SCRIPT_VERSION = "2.7.0-trilingual-memory"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1962,10 +1962,11 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             result.pop("keyOpinionIndices", None)
             
             # Update long-term memory: milestones + rolling weekly history
-            milestones = list(prev_milestones)
-            for mu in result.pop("milestoneUpdates", []) or []:
-                if isinstance(mu, dict) and mu.get("en"):
-                    milestones.append({"date": str(mu.get("date", ""))[:10], "en": str(mu["en"])[:300]})
+            milestones = _dedupe_milestones(
+                list(prev_milestones) +
+                [{"date": str(mu.get("date", ""))[:10], "en": str(mu["en"])[:300]}
+                 for mu in (result.pop("milestoneUpdates", []) or [])
+                 if isinstance(mu, dict) and mu.get("en")])
             result["milestones"] = milestones[-15:]
             
             wh_obj = result.get("weeklyHighlight", {})
@@ -1975,6 +1976,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             history = [h for h in prev_weekly_history if h.get("week") != week_key]
             if wh_en.strip():
                 history.append({"week": week_key, "date": today.strftime("%Y-%m-%d"), "en": wh_en.strip()[:600]})
+            history.sort(key=lambda h: (h.get("week") or "", h.get("date") or ""))
             result["weeklyHistory"] = history[-12:]
             
             narratives[sol_id] = result
@@ -1988,6 +1990,112 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             print(f"  ⚠ {cat['name']}: fallback narrative")
     
     return narratives
+
+
+def _dedupe_milestones(milestones):
+    """One entry per turning point, oldest first.
+
+    The model is asked for 0-2 milestone updates per run and it re-proposes the same
+    turning point in near-identical words a day later, so the 15-item cap filled up with
+    duplicates ("Iran fired drones at a US radar in Bahrain for the third time in five
+    days." appeared twice) and pushed real history out of the memory that feeds the
+    narrative prompt. Deduping here also cleans up memory written before the rule existed.
+    """
+    kept = []
+    for m in sorted(milestones, key=lambda x: (x.get("date") or "", x.get("en") or "")):
+        en = (m.get("en") or "").strip()
+        if not en:
+            continue
+        norm = _normalize_title(en)
+        if any(_title_similarity(norm, _normalize_title(k["en"])) >= 0.62 for k in kept):
+            continue
+        kept.append(dict(m))
+    return kept
+
+
+def _localize_memory(solutions, budget_s=240):
+    """Give milestones and weekly history a Hebrew and Arabic line.
+
+    This memory used to be pipeline-internal (English only, dropped from the publish
+    view). It is shown to readers now, and a Hebrew page whose timeline is in English
+    is not a timeline.
+
+    Bounded by wall-clock budget: a tracker carries up to 15 milestones and 12 weekly
+    reviews, some 600 characters long, and one fast service has a 15 minute timeout.
+    Newest entries go first, and anything left over is picked up by the next run
+    (the same text is only ever translated once — the cache is keyed by language+text).
+    """
+    todo = []
+    for sol in solutions:
+        nar = sol.get("narrative") or {}
+        items = sorted(list(nar.get("milestones") or []) + list(nar.get("weeklyHistory") or []),
+                       key=lambda it: (it.get("date") or it.get("week") or ""), reverse=True)
+        for item in items:
+            en = (item.get("en") or "").strip() if isinstance(item, dict) else ""
+            if en and not (item.get("he") and item.get("ar")):
+                todo.append(en)
+    todo = list(dict.fromkeys(todo))
+    if not todo:
+        return
+    started = time.time()
+    done = skipped = 0
+    for chunk in (todo[i:i + 10] for i in range(0, len(todo), 10)):
+        if done and time.time() - started > budget_s:
+            print(f"  ⏳ Memory translation budget reached — {len(todo) - done} entries continue next run")
+            break
+        try:
+            translated = _batch_translate_dual(chunk)
+        except Exception as e:
+            print(f"  ⚠ Could not translate long-term memory: {e}")
+            break
+        if not translated:
+            skipped += len(chunk)
+            continue
+        for sol in solutions:
+            nar = sol.get("narrative") or {}
+            for item in list(nar.get("milestones") or []) + list(nar.get("weeklyHistory") or []):
+                if not isinstance(item, dict) or (item.get("he") and item.get("ar")):
+                    continue
+                hit = translated.get((item.get("en") or "").strip())
+                if hit:
+                    item["he"] = hit.get("he", "")
+                    item["ar"] = hit.get("ar", "")
+                    done += 1
+    if skipped:
+        print(f"  ⚠ {skipped} memory entries untranslated this run (model returned nothing) — retrying next run")
+    if done:
+        print(f"  🌐 Long-term memory localised: {done} milestone/week entries ({time.time() - started:.0f}s)")
+
+
+def _memory_view(items, keys, limit):
+    out = []
+    for it in (items or [])[:limit]:
+        if not isinstance(it, dict):
+            continue
+        row = {k: (it.get(k) or "") for k in keys}
+        if not any(row.get(k) for k in ("en", "he", "ar")):
+            continue
+        for k in ("en", "he", "ar"):
+            if k in row:
+                row[k] = str(row[k])[:600]
+        out.append(row)
+    return out
+
+
+def _memory_by_solution(data):
+    """Reader-facing long-term memory, newest first, for the per-solution archive."""
+    out = {}
+    for sol in data.get("solutions", []):
+        nar = sol.get("narrative") or {}
+        ms = sorted([m for m in (nar.get("milestones") or []) if isinstance(m, dict)],
+                    key=lambda m: m.get("date") or "", reverse=True)
+        wh = sorted([h for h in (nar.get("weeklyHistory") or []) if isinstance(h, dict)],
+                    key=lambda h: (h.get("week") or "", h.get("date") or ""), reverse=True)
+        out[sol["id"]] = {
+            "milestones": _memory_view(_dedupe_milestones(ms), ("date", "en", "he", "ar"), 15),
+            "weeklyHistory": _memory_view(wh, ("week", "date", "en", "he", "ar"), 12),
+        }
+    return out
 
 
 def _fallback_narrative(cat, events, prev_long_term):
@@ -2431,8 +2539,6 @@ def _batch_translate_dual(texts):
             todo.append(t)
     if trilingual_map:
         print(f"  \u267b\ufe0f Translation cache: {len(trilingual_map)}/{len(unique)} reused, {len(todo)} to translate")
-    chunk_size = 10
-
     he_glossary = """Hebrew terms:
 Annexation → סיפוח (NOT אנקסיה)
 Ceasefire → הפסקת אש
@@ -2461,8 +2567,23 @@ Framework Agreement → اتفاقية إطار
 Trade Integration → تكامل تجاري
 Civil Society → المجتمع المدني"""
 
-    for chunk_start in range(0, len(todo), chunk_size):
-        chunk = todo[chunk_start:chunk_start + chunk_size]
+    # A chunk is bounded by count *and* by characters. The model returns both languages
+    # for every line, so ten 600-character weekly reviews are a ~12 KB completion — that
+    # is where batch translation starts dropping entries and taking minutes.
+    def _group(items, max_items=10, max_chars=3000):
+        groups, cur, cur_chars = [], [], 0
+        for t in items:
+            n = len(t)
+            if cur and (len(cur) >= max_items or cur_chars + n > max_chars):
+                groups.append(cur)
+                cur, cur_chars = [], 0
+            cur.append(t)
+            cur_chars += n
+        if cur:
+            groups.append(cur)
+        return groups
+
+    for chunk in _group(todo):
         input_json = json.dumps(chunk, ensure_ascii=False)
 
         prompt = f"""Translate each English news line to BOTH Hebrew and Arabic.
@@ -3019,12 +3140,16 @@ def _publish_view(data):
     payload = _slim_for_publish(data)
     archives = {}
     recent = []
+    memory = _memory_by_solution(data)
     for sol in payload.get("solutions", []):
         evs = sorted(sol.get("events") or [], key=_event_sort_key, reverse=True)
         for ev in evs:
             ev["solutionId"] = sol["id"]     # the feed labels each item by solution
         if evs:
-            archives[sol["id"]] = evs
+            mem = memory.get(sol["id"]) or {}
+            archives[sol["id"]] = {"events": evs,
+                                   "milestones": mem.get("milestones", []),
+                                   "weeklyHistory": mem.get("weeklyHistory", [])}
         sol["eventCount"] = len(evs)
         initiative = sum(1 for ev in evs if ev.get("tier") == "initiative")
         sol["initiativeCount"] = initiative
@@ -3078,8 +3203,11 @@ def upload_to_cloudflare(data):
 
     payload, archives = _publish_view(data)
     ok, arch_bytes = 0, 0
-    for sid, evs in archives.items():
-        body = json.dumps({"solutionId": sid, "total": len(evs), "events": evs},
+    for sid, arc in archives.items():
+        evs = arc["events"] if isinstance(arc, dict) else arc
+        body = json.dumps({"solutionId": sid, "total": len(evs), "events": evs,
+                           "milestones": (arc.get("milestones") if isinstance(arc, dict) else []) or [],
+                           "weeklyHistory": (arc.get("weeklyHistory") if isinstance(arc, dict) else []) or []},
                           ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         arch_bytes += len(body)
         if _kv_put(f"events/{sid}.json", body):
@@ -3639,6 +3767,9 @@ def main():
     # Fast mode: fixes stale narrative fields from previous daily runs
     # Daily mode: translates newly generated narratives
     _translate_narrative_fields(data["solutions"])
+    # Milestones and weekly history are published now (in the per-solution archive),
+    # so they need the reader's language, not just the pipeline's English.
+    _localize_memory(data["solutions"], budget_s=(900 if mode == "daily" else 240))
     _save_translation_cache()
 
     # AI health metadata — honestly report partial keyword fallback when LLM is busy/down
