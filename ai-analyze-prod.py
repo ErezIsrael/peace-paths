@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.7.0-trilingual-memory"
+SCRIPT_VERSION = "2.7.1-milestone-policy"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -514,7 +514,7 @@ _DEFAULT_PROMPTS = {
             "keyEventIndices: indices [i] of the top 3-5 reporting/analysis by effective_signal.\n"
             "keyOpinionIndices: indices [i] of the top 2-3 opinion pieces.\n"
             "shifts: Narrative-changing events in the last 7 days.\n"
-            "milestoneUpdates: ONLY events from the last 7 days that are genuine turning points for the long-term arc (0-2 items). Empty array if none.\n"
+            "milestoneUpdates: at most 0-2, and only if the last 7 days changed the COURSE of this initiative: an agreement signed or collapsed, a new party or forum, a phase change, a recognition, a sanctions or prisoner deal, a plan formally adopted, a process revived or killed. Never a strike, attack, casualty count, arrest or statement - those belong in weeklyHighlight. Prefer an empty array to a filler entry. Events are marked [initiative] or [context]; only an [initiative] event can become a milestone.\n"
             "Translate longTerm and weeklyHighlight to en, he, ar. Use effective_signal to prioritize."
         ),
     },
@@ -1896,7 +1896,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             att_str = f" (+{len(ev.get('attestations', []))} sources)" if ev.get("attestations") else ""
             snip = (ev.get("snippet") or "").strip()[:140]
             snip_str = f" — {snip}" if snip else ""
-            events_text += f"  [{i}] [{ev['type']}] signal={ev['effective_signal']} {ev['title']} ({ev['source']}, {ev.get('date', '')[:10]}){att_str}{snip_str}\n"
+            events_text += f"  [{i}] [{ev.get('tier', 'context')}/{ev['type']}] signal={ev['effective_signal']} {ev['title']} ({ev['source']}, {ev.get('date', '')[:10]}){att_str}{snip_str}\n"
         
         # Build long-term memory texts
         shifts_text = json.dumps(prev_shifts, ensure_ascii=False)[:500]
