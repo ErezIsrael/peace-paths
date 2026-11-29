@@ -26,7 +26,7 @@
 
     <!-- The default UI is Hebrew: fetch its font subset immediately. -->
     <link rel="preload" href="./fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=0.8.2">
 </head>
 <body>
     <a href="#solutionsGrid" class="skip-link">דלגו לפתרונות</a>
@@ -55,6 +55,11 @@
 
         <!-- ── Classification Warning ──────────────── -->
         <div id="classificationWarning" class="classification-warning"></div>
+
+        <!-- ── Freshness (pipeline run report) ─────── -->
+        <!-- Shown when the payload is older than the pipeline's own grace period, or when
+             the Pages Function had to serve the last good publish. Hidden by app.js. -->
+        <div id="staleWarning" class="status-banner" role="status"></div>
 
         <!-- ── Welcome / Momentum Banner ───────────── -->
         <div class="momentum-banner" id="momentumBanner">
@@ -111,6 +116,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=0.7.3"></script>
+    <script src="app.js?v=0.8.2"></script>
 </body>
 </html>

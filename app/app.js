@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.1';
+const APP_VERSION = 'v0.8.2';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -37,7 +37,16 @@ let translations = {};
 // round-trips in front of the first contentful paint.
 const _translationsReq = fetch('./translations.json')
   .then(r => (r.ok ? r.json() : null)).catch(() => null);
-const _dataReq = fetch('./data.json')
+// The Pages Function adds X-Peace-Paths-Data: kv | snapshot. Only the function knows
+// whether it had to rescue the publish, and the payload cannot say that about itself.
+const _dataReq = fetch('./data.json').then(async r => {
+  if (!r.ok) return null;
+  const payload = await r.json();
+  return { payload, servedFrom: r.headers.get('X-Peace-Paths-Data') || 'kv' };
+}).catch(() => null);
+// The pipeline's run report. A missing report is treated as "no evidence", never as
+// good news — the banner then falls back to the payload's own timestamp.
+const _healthReq = fetch('./health.json')
   .then(r => (r.ok ? r.json() : null)).catch(() => null);
 
 async function loadTranslations() {
@@ -258,6 +267,8 @@ function getLangText(obj, fallback) {
 
 /* ── Data Loading ────────────────────────────────────── */
 let data = null;
+let dataServedFrom = 'kv';   // 'kv' | 'snapshot' | 'none'
+let health = null;           // health.json, or null when nothing has been published
 let activityFeedEvents = [];
 const FEED_MAX = 4;
 let feedShowing = FEED_MAX;
@@ -269,8 +280,14 @@ async function loadData() {
   } catch (err) {
     console.warn('data.json request failed:', err);
   }
-  if (fresh) {
-    data = fresh;
+  try {
+    health = await _healthReq;
+  } catch (e) {
+    health = null;
+  }
+  if (fresh && fresh.payload) {
+    data = fresh.payload;
+    dataServedFrom = fresh.servedFrom;
     renderAll(data);
     return;
   }
@@ -306,6 +323,39 @@ function renderClassificationWarning(aiHealth) {
   } else {
     container.style.display = 'none';
   }
+}
+
+/* ── Freshness ────────────────────────────────────────
+   The payload renders whether it is an hour or a week old; only the pipeline knows
+   whether a quiet page means a quiet news week or a job that died. health.json says
+   when the last publish happened and how long to wait before saying so out loud. */
+function renderFreshness() {
+  const el = document.getElementById('staleWarning');
+  if (!el) return;
+  const made = data?.lastUpdated || health?.generatedAt;
+  const madeDate = made ? new Date(made) : null;
+  const ageH = madeDate && !isNaN(madeDate) ? (Date.now() - madeDate.getTime()) / 3600000 : NaN;
+  const limit = (health && health.staleAfterHours) || 26;
+  const rows = [];
+  if (Number.isFinite(ageH) && ageH > limit) {
+    const when = madeDate.toLocaleDateString(currentLang === 'he' ? 'he-IL'
+      : currentLang === 'ar' ? 'ar' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+    rows.push({ icon: '⏳', title: t('staleData'), desc: t('staleDataDesc').replace('{time}', when) });
+  } else if (dataServedFrom === 'snapshot') {
+    rows.push({ icon: '🗂️', title: t('snapshotTitle'), desc: t('snapshotDesc') });
+  }
+  if (!rows.length) {
+    el.style.display = 'none';
+    el.innerHTML = '';
+    return;
+  }
+  el.style.display = 'flex';
+  el.innerHTML = rows.map(r => `
+    <span class="status-icon" aria-hidden="true">${r.icon}</span>
+    <div>
+      <strong>${esc(r.title)}</strong><br>
+      <span class="status-desc">${esc(r.desc)}</span>
+    </div>`).join('<span class="status-sep" aria-hidden="true"></span>');
 }
 
 /* ── Welcome / Momentum Banner ──────────────────────── */
@@ -1025,6 +1075,7 @@ function renderQuietTracks(data, activeIds) {
 function renderAll(data) {
   renderMomentum(data.overallMomentum);
   renderClassificationWarning(data.aiHealth);
+  renderFreshness();
 
   if (data.lastUpdated) {
     const ts = document.getElementById('lastUpdated');
@@ -1296,16 +1347,26 @@ initCollapsibles._n = 0;
   loadData();
 })();
 
-// Auto-refresh — re-fetch every 15 min; re-render only if data actually changed
+// Auto-refresh — re-fetch every 15 min; re-render only if data actually changed.
+// The freshness line is re-evaluated even when the payload did not change: that is
+// exactly the case where it can have become true.
 setInterval(async () => {
   if (!data) return;
   try {
     const res = await fetch('./data.json', { cache: 'no-store' });
-    if (!res.ok) return;
-    const fresh = await res.json();
-    if (fresh.lastUpdated !== data.lastUpdated) {
-      data = fresh;
-      renderAll(fresh);
+    if (res.ok) {
+      const fresh = await res.json();
+      dataServedFrom = res.headers.get('X-Peace-Paths-Data') || 'kv';
+      if (fresh.lastUpdated !== data.lastUpdated) {
+        data = fresh;
+        renderAll(fresh);
+      } else {
+        renderFreshness();
+      }
     }
+    fetch('./health.json', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(h => { if (h) { health = h; renderFreshness(); } })
+      .catch(() => {});
   } catch (e) { /* keep current data on failure */ }
 }, 15 * 60 * 1000);

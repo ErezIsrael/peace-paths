@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.7.2-milestone-gate"
+SCRIPT_VERSION = "2.8.0-resilience"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -203,6 +203,14 @@ def _mark_seen(articles):
         _seen[_article_key(a)] = {"ts": now_iso, "outcome": outcome}
         marked += 1
     return marked
+
+
+# What the last run actually did, for health.json. A quiet page can mean a quiet
+# world or a dead pipeline, and the only honest source for that is the run that last
+# published.
+_FETCH_STATS = {}     # feeds, feedErrors, items, kept, tooOld, noDate, junkTitles, dupes, alreadySeen
+_CLASSIFY_STATS = {}  # prefiltered, forLlm, hints
+_FEED_ERRORS = []     # feeds that did not answer at all
 
 
 LOCK_HEARTBEAT_INTERVAL = 60   # seconds between heartbeat writes
@@ -706,6 +714,7 @@ def fetch_rss(url, source, max_items):
     except Exception as e:
         print(f"  ⚠ {source}: {e}")
         return []
+        _FEED_ERRORS.append({"source": source, "error": str(e)[:120]})
     if "<html" in xml[:200] or "<!DOCTYPE html" in xml[:200]:
         return []
 
@@ -1005,11 +1014,21 @@ def fetch_all_feeds(age_hours=None, skip_seen=False):
     print(f"  → {len(unique)} unique articles ({len(fetched) - len(unique)} filtered: "
           f"{too_old} too old, {no_date} no date, {junk_titles} link digests/tickers, "
           f"{len(all_articles) - len(unique)} dupes)")
+    skipped_seen = 0
     if skip_seen and _seen:
         fresh = [a for a in unique if _article_key(a) not in _seen]
-        print(f"  ♻️ {len(unique) - len(fresh)} already classified in an earlier run (skipped), "
+        skipped_seen = len(unique) - len(fresh)
+        print(f"  ♻️ {skipped_seen} already classified in an earlier run (skipped), "
               f"{len(fresh)} new")
         unique = fresh
+
+    global _FETCH_STATS
+    _FETCH_STATS = {
+        "feeds": len(feeds), "feedErrors": len(_FEED_ERRORS),
+        "items": len(fetched), "kept": len(unique), "tooOld": too_old,
+        "noDate": no_date, "junkTitles": junk_titles,
+        "dupes": len(all_articles) - len(unique), "alreadySeen": skipped_seen,
+    }
     return unique
 
 
@@ -1350,6 +1369,8 @@ def classify_articles(articles, system_prompt, valid_ids, source_profiles=None):
             kw_hinted += 1
         remaining.append(article)
 
+    global _CLASSIFY_STATS
+    _CLASSIFY_STATS = {"prefiltered": pre_filtered, "forLlm": len(remaining), "hints": kw_hinted}
     print(f"  Pass 1: {pre_filtered} pre-filtered, {len(remaining)} for the LLM"
           f" ({kw_hinted} keyword hints)")
 
@@ -3209,6 +3230,21 @@ def _publish_view(data):
     return payload, archives
 
 
+def _kv_get(key):
+    """Read one value from the peace-data namespace (None on any failure)."""
+    import urllib.request, urllib.parse
+    kv_id = "badf4fb7acfe4d1c905db77ed8d5e70f"
+    url = (f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT}"
+           f"/storage/kv/namespaces/{kv_id}/values/{urllib.parse.quote(key, safe='')}")
+    try:
+        req = urllib.request.Request(url, method="GET")
+        req.add_header("Authorization", f"Bearer {CLOUDFLARE_TOKEN}")
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.read().decode("utf-8")
+    except Exception:
+        return None
+
+
 def _kv_put(key, body, max_retries=3):
     """PUT one value into the peace-data KV namespace. Returns True on success."""
     import urllib.request, urllib.parse
@@ -3234,7 +3270,7 @@ def _kv_put(key, body, max_retries=3):
     return False
 
 
-def upload_to_cloudflare(data):
+def upload_to_cloudflare(data, health=None):
     """Publish the split payload — event archives first, then data.json, whose
     `eventsFiles` flag only says True when every archive really landed. The
     payload is built from `data` in memory, never read back off disk, so a stale
@@ -3245,6 +3281,21 @@ def upload_to_cloudflare(data):
         return False
 
     payload, archives = _publish_view(data)
+
+    # Snapshot first: a run that publishes something broken (bad JSON, an emptied
+    # solution list, a partial publish) then has a last-good copy for
+    # functions/data.json.js to answer with, instead of a 503 and a blank page.
+    snapshot = False
+    previous = _kv_get("data.json")
+    if previous and previous.lstrip().startswith("{"):
+        snapshot = _kv_put("data.json.prev", previous.encode("utf-8"), max_retries=2)
+        print(f"  📌 KV snapshot: data.json -> data.json.prev ({len(previous) // 1024} KB)"
+              if snapshot else "  ⚠ KV snapshot failed — no fallback for this publish")
+    if health is not None:
+        health["snapshot"] = snapshot
+        if not snapshot:
+            health.setdefault("warnings", []).append("no-kv-snapshot")
+
     ok, arch_bytes = 0, 0
     for sid, arc in archives.items():
         evs = arc["events"] if isinstance(arc, dict) else arc
@@ -3263,7 +3314,19 @@ def upload_to_cloudflare(data):
     if os.path.exists(DATA_JSON_FILE):
         print(f"  📦 publishing {len(content) // 1024} KB + {ok}/{len(archives)} event files "
               f"({arch_bytes // 1024} KB)  (local data.json is {os.path.getsize(DATA_JSON_FILE) // 1024} KB)")
-    return _kv_put("data.json", content)
+    published = _kv_put("data.json", content)
+
+    # health.json last, so it describes a publish that really happened.
+    if health is not None:
+        health["published"] = published
+        health["archives"] = {"expected": len(archives), "written": ok}
+        if not published:
+            health.setdefault("warnings", []).append("data.json-put-failed")
+        if ok != len(archives):
+            health.setdefault("warnings", []).append(f"{len(archives) - ok} event files failed")
+        _kv_put("health.json", json.dumps(health, ensure_ascii=False,
+                                          separators=(",", ":")).encode("utf-8"), max_retries=2)
+    return published
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -3861,9 +3924,41 @@ def main():
     
     # Upload to KV
     _write_heartbeat(os.getpid(), mode, "uploading")
+    health = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "mode": mode,
+        "scriptVersion": SCRIPT_VERSION,
+        "durationSec": round(time.time() - start, 1),
+        "classificationMethod": classification_method,
+        "counts": {
+            "articles": len(articles),
+            "relevant": len(classified_pairs),
+            "dropped": max(len(articles) - len(classified_pairs), 0),
+            "refusals": ai_refusals,
+            "keywordFallback": kw_fallback,
+            "prefiltered": _CLASSIFY_STATS.get("prefiltered", 0),
+            "llmJudged": _CLASSIFY_STATS.get("forLlm", 0),
+            "keywordHints": _CLASSIFY_STATS.get("hints", 0),
+            "solutions": len(data.get("solutions", [])),
+            "events": sum(len(s.get("events") or []) for s in data.get("solutions", [])),
+        },
+        "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
+        "staleAfterHours": 26,   # a daily runs every 24 h; past this something is broken
+        "warnings": [],
+    }
+    if _FEED_ERRORS:
+        health["warnings"].append(f"{len(_FEED_ERRORS)} feeds failed to fetch")
+    if ai_refusals:
+        health["warnings"].append(f"{ai_refusals} LLM refusals")
+    if classification_method != "ai":
+        health["warnings"].append(f"classification: {classification_method}")
+    for sol in data.get("solutions", []):
+        if not (sol.get("events") or []):
+            health["warnings"].append(f"{sol['id']}: no events")
+
     if not args.skip_upload:
         print(f"\n🚀 Uploading data.json to Cloudflare KV...")
-        upload_to_cloudflare(data)
+        upload_to_cloudflare(data, health)
     else:
         print(f"\nℹ Upload skipped.")
     

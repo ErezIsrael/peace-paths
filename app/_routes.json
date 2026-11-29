@@ -2,6 +2,7 @@
   "version": 1,
   "include": [
     "/data.json",
+    "/health.json",
     "/events/*"
   ],
   "exclude": []
