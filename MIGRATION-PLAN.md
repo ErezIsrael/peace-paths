@@ -7,7 +7,7 @@
 | Component | Location | Details |
 |-----------|----------|---------|
 | AI pipeline (`ai-analyze-prod.py`) | Windows laptop | Runs via Windows Task Scheduler |
-| llama.cpp server | Ubuntu VM (`192.168.2.121`) | LLM inference endpoint |
+| llama.cpp server | Ubuntu VM (`<AI_SERVER_IP>`) | LLM inference endpoint |
 | Cloudflare KV upload | Windows laptop | Via `npx wrangler` (Node.js) |
 | Config files (`.env`, `rss-feeds.json`, `categories.json`) | Windows laptop | Git-ignored, local only |
 | Frontend (`app/`) | GitHub repo | Auto-deploys via Cloudflare Pages |
@@ -16,7 +16,7 @@
 
 ## Target Setup (after migration)
 
-All update logic runs on the **Ubuntu VM** (`192.168.2.121`, user `erez`). The Windows laptop is a passive development machine only.
+All update logic runs on the **Ubuntu VM** (`<AI_SERVER_IP>`, user `erez`). The Windows laptop is a passive development machine only.
 
 | Component | Location | Details |
 |-----------|----------|---------|
@@ -100,7 +100,7 @@ stakeholders.json — Stakeholder data (in git)
 
 ```bash
 # On Windows, from the project directory:
-scp .env rss-feeds.json categories.json ubuntu-user@192.168.2.xx:~/peace-paths/
+scp .env rss-feeds.json categories.json ubuntu-user@<AI_SERVER_IP>:~/peace-paths/
 ```
 
 Or copy via any shared method (USB, cloud, etc.).
@@ -366,7 +366,7 @@ Remove or archive: `auto-fast-update.bat`, `auto-daily-update.bat`, `setup-tasks
 When you modify `categories.json`, `rss-feeds.json`, or `.env` on Windows, copy them to the Ubuntu VM:
 
 ```bash
-scp categories.json rss-feeds.json ubuntu-user@192.168.2.xx:~/peace-paths/
+scp categories.json rss-feeds.json ubuntu-user@<AI_SERVER_IP>:~/peace-paths/
 ```
 
 Or set up a simple sync script on the VM that pulls from GitHub (for files that ARE in git).
