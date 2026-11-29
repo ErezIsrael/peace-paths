@@ -107,11 +107,19 @@ def main():
     ap.add_argument("--fixture")
     ap.add_argument("--save")
     ap.add_argument("--since", help="only judge milestones dated on/after YYYY-MM-DD")
+    ap.add_argument("--only-new", metavar="BEFORE.json",
+                    help="judge only milestones that are not in this earlier snapshot "
+                         "(a milestone's date is the date of the event, not the date it was "
+                         "proposed, so a snapshot diff is how new proposals are isolated)")
     args = ap.parse_args()
 
     rows = json.load(io.open(args.fixture, encoding="utf-8")) if args.fixture else collect(args.since)
     if args.since and args.fixture:
         rows = [r for r in rows if (r.get("date") or "") >= args.since]
+    if args.only_new:
+        old = {(r.get("tracker"), (r.get("en") or "").strip().lower())
+               for r in json.load(io.open(args.only_new, encoding="utf-8"))}
+        rows = [r for r in rows if (r["tracker"], (r.get("en") or "").strip().lower()) not in old]
     if not rows:
         print("no milestones")
         return 1
