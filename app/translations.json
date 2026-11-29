@@ -104,7 +104,9 @@
     "contextWord": "around it",
     "phaseForward": "phase advanced",
     "phaseBackward": "phase regressed",
-    "attestedBy": "also reported by other outlets"
+    "attestedBy": "also reported by other outlets",
+    "timelineHeading": "Timeline",
+    "weeklyReview": "Weekly review"
   },
   "he": {
     "siteTitle": "נתיבי השלום",
@@ -211,7 +213,9 @@
     "contextWord": "סביבה",
     "phaseForward": "השלב התקדם",
     "phaseBackward": "השלב נסוג",
-    "attestedBy": "דווח גם על ידי כלי תקשורת נוספים"
+    "attestedBy": "דווח גם על ידי כלי תקשורת נוספים",
+    "timelineHeading": "ציר זמן",
+    "weeklyReview": "סיכום שבועי"
   },
   "ar": {
     "siteTitle": "مسارات السلام",
@@ -318,6 +322,8 @@
     "contextWord": "حولها",
     "phaseForward": "تقدّمت المرحلة",
     "phaseBackward": "تراجعت المرحلة",
-    "attestedBy": "ورد أيضًا في وسائل إعلام أخرى"
+    "attestedBy": "ورد أيضًا في وسائل إعلام أخرى",
+    "timelineHeading": "الخط الزمني",
+    "weeklyReview": "مراجعة أسبوعية"
   }
 }

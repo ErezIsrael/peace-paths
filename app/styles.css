@@ -958,6 +958,44 @@ button.section-header {
    would silently clip — this layer grows to fit instead. */
 .lc-layer-archive .collapsible-body.open { max-height: none; }
 
+/* Milestone timeline and weekly review, published inside each solution's archive.
+   Logical properties, so the spine sits on the correct side in RTL (he/ar). */
+.lc-tl-head {
+  font-family: var(--font-head);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 12px 0 4px;
+}
+.lc-timeline {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  border-inline-start: 2px solid var(--border);
+}
+.lc-tl-item { position: relative; padding: 3px 12px 7px 12px; }
+.lc-tl-item::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -5px;
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lc-tl-week::before { background: var(--border); }
+.lc-tl-date {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lc-tl-text { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.lc-tl-week .lc-tl-text { font-style: italic; }
+
 /* Signal score badge */
 .lc-signal {
   font-family: var(--font-head);

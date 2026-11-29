@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.0';
+const APP_VERSION = 'v0.8.1';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -493,7 +493,7 @@ function typeBadge(type) {
    listed the rest. The recent ones the feed needs stay inline; the full history
    of a solution now lives in KV at events/<id>.json and is fetched on demand
    (only when data.eventsFiles says the pipeline published them). */
-const eventArchive = new Map();   // solutionId -> events[]
+const eventArchive = new Map();   // solutionId -> {events, milestones, weeklyHistory}
 
 async function fetchEventArchive(solutionId) {
   if (eventArchive.has(solutionId)) return eventArchive.get(solutionId);
@@ -501,9 +501,12 @@ async function fetchEventArchive(solutionId) {
     const res = await fetch(`events/${encodeURIComponent(solutionId)}.json`, { headers: { accept: 'application/json' } });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    const list = Array.isArray(json) ? json : (json.events || []);
-    eventArchive.set(solutionId, list);
-    return list;
+    // KV used to publish a bare array; an archive cached before this change still renders.
+    const arc = Array.isArray(json)
+      ? { events: json, milestones: [], weeklyHistory: [] }
+      : { events: json.events || [], milestones: json.milestones || [], weeklyHistory: json.weeklyHistory || [] };
+    eventArchive.set(solutionId, arc);
+    return arc;
   } catch (err) {
     console.warn('event archive unavailable:', solutionId, err.message);
     return null;   // not cached, so the next click retries
@@ -536,6 +539,38 @@ function archiveTierNote(list) {
   return `<div class="lc-archive-note">${init} ${esc(t('initiativeWord'))} · ${ctx} ${esc(t('contextWord'))}</div>`;
 }
 
+// The archive used to be only a list of reports. The pipeline keeps a milestone timeline
+// and a weekly review per solution — they used to stay in its own memory, in English, and
+// were never published — so now they arrive with the archive and give the list a spine.
+function archiveTimeline(arc) {
+  const rows = (when, text, cls) =>
+    `<li class="lc-tl-item ${cls}">` +
+    (when ? `<span class="lc-tl-date">${esc(when)}</span>` : '') +
+    `<p class="lc-tl-text">${esc(text)}</p></li>`;
+  let html = '';
+  const ms = (arc.milestones || []).filter(m => getLangText(m, ''));
+  if (ms.length) {
+    html += `<h4 class="lc-tl-head">${esc(t('timelineHeading'))}</h4><ul class="lc-timeline">` +
+      ms.slice(0, 8).map(m =>
+        rows(m.date ? formatTime(m.date) : '', getLangText(m, ''), 'lc-tl-milestone')).join('') +
+      `</ul>`;
+  }
+  const weeks = (arc.weeklyHistory || []).filter(h => getLangText(h, ''));
+  if (weeks.length) {
+    html += `<h4 class="lc-tl-head">${esc(t('weeklyReview'))}</h4><ul class="lc-timeline">` +
+      weeks.slice(0, 3).map(h =>
+        rows(h.date ? formatTime(h.date) : (h.week || ''), getLangText(h, ''), 'lc-tl-week')).join('') +
+      `</ul>`;
+  }
+  return html;
+}
+
+function archiveHtml(solution, arc) {
+  const list = arc.events || [];
+  return archiveTimeline(arc) + archiveTierNote(list) +
+    list.map(ev => archiveEventRow({ ...ev, solutionId: solution.id })).join('');
+}
+
 function buildArchiveLayer(solution) {
   const total = solution.eventCount != null ? solution.eventCount : (solution.events || []).length;
   if (!(data && data.eventsFiles) || total <= 0) return null;
@@ -553,17 +588,17 @@ function buildArchiveLayer(solution) {
   body.innerHTML = `<div class="lc-archive-note" role="status">${esc(t('loadingArchive'))}</div>`;
 
   let loaded = eventArchive.get(solution.id);
-  if (loaded) body.innerHTML = archiveTierNote(loaded) + loaded.map(archiveEventRow).join('');
+  if (loaded) body.innerHTML = archiveHtml(solution, loaded);
 
   btn.addEventListener('click', async () => {
     if (body.dataset.loaded) return;
-    const list = await fetchEventArchive(solution.id);
-    if (!list) {
+    const arc = await fetchEventArchive(solution.id);
+    if (!arc) {
       body.innerHTML = `<div class="lc-archive-note">${esc(t('archiveError'))}</div>`;
       return;
     }
     body.dataset.loaded = '1';
-    body.innerHTML = archiveTierNote(list) + list.map(ev => archiveEventRow({ ...ev, solutionId: solution.id })).join('');
+    body.innerHTML = archiveHtml(solution, arc);
   });
 
   layer.append(btn, body);
