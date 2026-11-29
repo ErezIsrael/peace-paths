@@ -17,7 +17,7 @@ AI-powered tracker of concrete peace initiatives across the Middle East.
 ```
 
 - **AI Pipeline** (`ai-analyze-prod.py`): Fetches 75 RSS feeds → keyword filter + batch LLM classifies articles → groups by solution → generates narratives, phases, momentum → writes `app/data.json` → uploads to Cloudflare KV. All text is trilingual (`{en, he, ar}`).
-- **Pages Function** (`functions/data.json.js`): Serves `data.json` from KV at `/data.json`.
+- **Pages Function** (`functions/data.json.js`): Serves `data.json` from KV at `/data.json`, falling back to the `data.json.prev` snapshot. `functions/health.json.js` serves the pipeline run report at `/health.json`; `functions/events/[id].json.js` serves per-solution archives.
 - **Frontend** (`app/`): Static HTML/JS/CSS. Default language is Hebrew (RTL). Deployed via GitHub → Cloudflare Pages auto-deploy.
 - **Admin Panel** (`admin/`): Local-only UI to manage categories, run analysis, and deploy data.
 
@@ -98,7 +98,10 @@ peace-paths/
 │   ├── prompts.json        # AI prompts
 │   └── source-profiles.json
 ├── functions/
-│   └── data.json.js        # Pages Function — serves data.json from KV
+│   ├── data.json.js        # Pages Function — data.json from KV, snapshot fallback
+│   ├── health.json.js      # Pages Function — pipeline run report
+│   └── events/
+│       └── [id].json.js    # Pages Function — events/<id>.json archive
 ├── admin/                  # Admin panel (local only, committed)
 └── staging/                # Intermediate pipeline outputs
 ```
@@ -280,6 +283,34 @@ Rules that keep this working:
   `not classified_pairs and llm_answered == 0`. Triggering it on "nothing was relevant" re-inserts
   keyword verdicts and publishes `classificationMethod: "keyword-fallback"`, which turns on the
   warning banner in the live UI.
+- **Publish order is snapshot → archives → `data.json` → `health.json`.** `upload_to_cloudflare(data,
+  health=…)` copies the value currently in KV to `data.json.prev` *before* replacing `data.json`, and
+  writes the health report *last* — if a run dies before publishing, the previous report stays in KV
+  and its age is what makes the banner fire. Never publish without snapshotting, and never move the
+  health write earlier. Snapshot is one generation deep; `events/<id>.json` has no snapshot.
+- **`functions/data.json.js` owns the fallback chain and the `X-Peace-Paths-Data: kv | snapshot |
+  none` header — `app.js` reads that header for the rescue banner.** Unusable means: <1000 bytes, no
+  leading `{`, no trailing `}`, no `"solutions"`, `"solutions":[]`, or it does not parse (the shape
+  check is trusted only if the value also parses). Snapshot responses keep a 15 s cache, not 120 s.
+  Both unusable → 503 + `no-store`. Do not make the checks cheaper to "save CPU".
+- **`/health.json` is the only evidence the site has about the pipeline.** `functions/health.json.js`
+  answers 404 when there is no report — that is *unknown*, not healthy. `renderFreshness()` compares
+  `data.lastUpdated` (falling back to `health.generatedAt`) against `health.staleAfterHours`, default
+  **26 h** (a daily runs every 24 h; a skipped fast run is normal, a missed daily is the fault). Keep
+  the banner re-evaluated on the 15-min refresh even when `lastUpdated` is unchanged — that is when it
+  becomes true. Labels: `staleData`/`staleDataDesc`/`snapshotTitle`/`snapshotDesc`, all three languages.
+- **`node tools/test-functions.mjs` is the repo's only runnable test — run it after touching anything
+  in `functions/`.** It drives the real function code against a stubbed KV (11 cases: truncated,
+  missing, not-JSON, `"solutions":[]`, too short, nothing in KV, both broken, corrupt-middle
+  pass-through, health 404/200, events id guard). Its one deliberate assertion is the pass-through
+  limit: corruption with a valid head *and* tail is served as-is.
+- **Cache-busting:** `app/index.html` must load `app.js?v=X` and `styles.css?v=X` at the current
+  `APP_VERSION`. They drifted to `?v=0.7.3` while the app was `v0.8.1`, so returning visitors kept
+  old JS/CSS.
+- **Server deploys:** a file that exists *untracked* on the server and becomes tracked in the repo
+  makes `git pull --ff-only` print `Aborting` and leave the tree behind (seen with
+  `MIGRATION-PLAN.md`, whose bytes matched the committed copy). When a deploy appears to no-op, check
+  `git status` and `git rev-parse --short HEAD` on the server.
 
 ### Content invariants (measured with `tools/eval-content.py`, do not regress silently)
 
@@ -393,7 +424,9 @@ Copy `.env.example` → `.env` and fill in:
 
 ## Debug Checklist
 
-1. **No data on page?** Upload `data.json` to KV.
+1. **No data on page?** Check `https://peace-paths.pages.dev/health.json` (last run, duration, feed
+   errors) and the `X-Peace-Paths-Data` header on `/data.json` (`kv` | `snapshot` | `none`). Upload
+   `data.json` to KV if the payload itself is missing — the pipeline snapshots the old one automatically.
 2. **AI failing?** Verify `LLAMA_CPP_URL` in `.env` → reachable llama.cpp server.
 3. **Wrong translations?** Check `_batch_translate_dual` glossary in pipeline.
 4. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
