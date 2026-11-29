@@ -347,6 +347,24 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   name in `article["feed"]`. Filing those items under the feed name destroyed cross-source
   attestation, mislabelled bias for the classifier, and made the site report 4 "publishers" where
   there were 48.
+- **A feed's name is not its publisher either.** 23 of the 72 feeds are a section or topic of one
+  outlet ("Haaretz - Domestic", "BBC - Yemen", "Washington Times - Iran"); those rows carry a 4th
+  element naming the publisher. Iterate feeds through `_feed_entry()`, never
+  `for name, url, tag in feeds`. `_publisher_label` / `_fix_event_publishers` repair rows written
+  before that, at publish time — no migration, no hand-editing of state. A second label for the same
+  publisher becomes a `reprint`, never an attestation: measured live, "Haaretz - Domestic" had been
+  counted as a second source for "Haaretz".
+- **Feed fetch failures must be recorded before returning.** `fetch_rss` used to
+  `print(…); return []` and only then append to `_FEED_ERRORS` — unreachable, so `health.json`'s
+  `feeds.failing` could only ever be `[]`. Any new early return there must record first.
+- **`sourceMix` is a published contract, not a debug field.** Computed per solution from the **full
+  archive after `_fix_event_publishers`** (`publishers`, `reported`, `attested`, `topShare`,
+  `top[5]`, `leans[6]`); `buildSourceMix` in `app.js` renders it under the card header. Lean labels
+  live in `app/translations.json → leanLabels` (en/he/ar) — a new `lean` value in
+  `source-profiles.json` needs a label there or the UI shows the raw slug; publishers with no profile
+  show `unclassified` rather than disappearing. Show the attestation number **even when it is zero**
+  (hiding zeros turns evidence into decoration), keep numbers in `<bdi>` for RTL, and never invent a
+  row for a payload that has no `sourceMix`.
 - **Attestation is one entry per publisher**, compared with `_norm_name`. Same-publisher duplicates
   go to `event["reprints"]` — never counted as confirmation, never dropped. Profile lookups go
   through `_profile_for()` (normalised), not `source in source_profiles`.
