@@ -281,6 +281,51 @@ Rules that keep this working:
   keyword verdicts and publishes `classificationMethod: "keyword-fallback"`, which turns on the
   warning banner in the live UI.
 
+### Content invariants (measured with `tools/eval-content.py`, do not regress silently)
+
+Baseline fixture: `tests/fixtures/published-events-2026-11-28.json` (199 events). Re-measure with
+`python tools/eval-content.py` (live) or `--fixture <file>` after any prompt, model or taxonomy
+change. Scope judging moves ±2 points between runs at temperature 0.
+
+- **Tier, not just topic.** Every event carries `tier: "initiative" | "context"` — the initiative
+  itself, or the war/politics around it. The user's product decision: *war escalation is content for
+  a peace tracker, but it must be labelled context and must never count as initiative progress.*
+  Keyword verdicts, `_fallback_classify` and `--fetch-only` output are always `context`. Do not let
+  anything default to `initiative`.
+- **The classifier must not see a tracker's own recent headlines.** `_make_classifier_prompt(cat_map)`
+  is called without `solution_contexts` in `main()`. Injecting them made a mislabelled bucket recruit
+  more of the same (measured: the Costa Rica/Albanese saga reproduced 8/8). Phase and narrative
+  prompts may still use context.
+- **Scope rules live in `prompts.json` *and* `_DEFAULT_PROMPTS`.** Keep them in sync — a missing
+  `prompts.json` silently reverts to the topic-matching prompt that produced the drift.
+- **Archive resolution:** `_dedupe_events` (threshold 0.55, 8-day window, entity gate) runs when fast
+  runs merge into memory. Do not lower the threshold below ~0.52: measured at 0.45 it merged two
+  distinct two-state diplomacy items. A false merge here silently deletes an event.
+- **Title hygiene is applied at ingest** (`_clean_title`) — before dedup, classification and
+  clustering. Outlet suffixes are only stripped when the tail is a publisher we know
+  (`source-profiles.json` + `rss-feeds.json` + `_EXTRA_OUTLETS`). Never strip a trailing fragment you
+  cannot name; it may be part of the headline.
+- **Metrics must mean what they look like they mean.** `confidence` is `_evidence_confidence()`
+  (volume + outlet diversity + attestation share + initiative share), not an event-count test —
+  `len(events) > 5` returned "high" for all seven trackers. `compute_direction()` reads
+  initiative-tier events when there are ≥3, with a wider dead zone when it must use context.
+  `keyMetric` is developments; `initiativeCount`/`contextCount` are written into `app/data.json` and
+  the publish view, and the card header uses them (a bare row count read as progress was the bug).
+- **`article["source"]` names the publisher, never the aggregator.** Google News items carry
+  `<source url=…>Name</source>`; `fetch_rss` must take the publisher from the item and keep the feed
+  name in `article["feed"]`. Filing those items under the feed name destroyed cross-source
+  attestation, mislabelled bias for the classifier, and made the site report 4 "publishers" where
+  there were 48.
+- **Attestation is one entry per publisher**, compared with `_norm_name`. Same-publisher duplicates
+  go to `event["reprints"]` — never counted as confirmation, never dropped. Profile lookups go
+  through `_profile_for()` (normalised), not `source in source_profiles`.
+- **The seen store is written by daily *and* fast**, never by `--fetch-only` (keyword verdicts stay
+  retryable). A fast run skipping an article the daily already judged is correct: the daily already
+  clustered it into the archive.
+- **Phase transitions are structured** (`shifts[].type == "phase"` with `from`/`to`/indices). Never
+  put a pipeline log sentence into narrative text: it gets machine-translated into the Hebrew/Arabic
+  editorial content and can contradict the direction chip.
+
 ### Pipeline runtime state (`.state/`, gitignored, server-owned)
 
 Never hand-edit or commit these; they are the pipeline's memory between runs, and the server's
