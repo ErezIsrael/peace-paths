@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.2';
+const APP_VERSION = 'v0.8.3';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -356,6 +356,45 @@ function renderFreshness() {
       <strong>${esc(r.title)}</strong><br>
       <span class="status-desc">${esc(r.desc)}</span>
     </div>`).join('<span class="status-sep" aria-hidden="true"></span>');
+}
+
+/* ── Source mix ──────────────────────────────────────────────────────
+   The card used to speak with one anonymous voice. sourceMix comes from the tracker's
+   whole archive: how many publishers stand behind it, how many of its developments a
+   second publisher confirmed, and what share comes from its single biggest outlet.
+   Twelve events from one outlet are not twelve reports, so the second-source number is
+   shown even when it is zero — "0 confirmed" is the honest reading, not a blank. */
+function leanLabel(key) {
+  const map = (translations[currentLang] || {}).leanLabels
+    || (translations.en || {}).leanLabels || {};
+  return map[key] || key;   // an unknown lean is shown as-is, never dropped
+}
+
+function buildSourceMix(solution) {
+  const mix = solution.sourceMix;
+  if (!mix || !mix.publishers) return null;
+  const attested = mix.attested || 0;
+  const parts = [
+    `<span class="lc-ev"><bdi>${mix.publishers}</bdi> <small>${esc(t('sourceMixPublishers'))}</small></span>`,
+    `<span class="lc-ev"><bdi>${attested}</bdi> <small>${esc(t('sourceMixAttested'))}</small></span>`,
+  ];
+  if (mix.topShare) {
+    parts.push(`<span class="lc-ev"><bdi>${mix.topShare}%</bdi> <small>${esc(t('sourceMixTopShare'))}</small></span>`);
+  }
+  const leans = (mix.leans || []).slice(0, 4).map(l =>
+    `<span class="lc-lean">${esc(leanLabel(l.lean))} <bdi>${l.n}</bdi></span>`).join('');
+  const el = document.createElement('div');
+  el.className = 'lc-evidence';
+  el.setAttribute('aria-label', t('sourceMixSummary')
+    .replace('{publishers}', mix.publishers)
+    .replace('{attested}', attested)
+    .replace('{topShare}', mix.topShare || 0));
+  el.innerHTML = parts.join('<span class="lc-ev-sep" aria-hidden="true">·</span>')
+    + (leans ? `<span class="lc-ev-leans">${leans}</span>` : '');
+  if (mix.top && mix.top.length) {
+    el.title = mix.top.map(p => `${p.name} ×${p.n}`).join(', ');
+  }
+  return el;
 }
 
 /* ── Welcome / Momentum Banner ──────────────────────── */
@@ -736,6 +775,9 @@ function buildLayeredCard(solution) {
     <span class="lc-direction ${solution.direction}">${esc(dirLabel)}</span>
   `;
   wrapper.appendChild(header);
+
+  const evidence = buildSourceMix(solution);
+  if (evidence) wrapper.appendChild(evidence);
 
   // Progress track
   const path = buildPeacePath(solution);
