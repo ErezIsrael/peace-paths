@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.8.0-resilience"
+SCRIPT_VERSION = "2.8.1-feed-errors"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -713,9 +713,13 @@ def fetch_rss(url, source, max_items):
             xml = _read_response(f)
     except Exception as e:
         print(f"  ⚠ {source}: {e}")
-        return []
+        # A soft failure is still a failure: health.json's feeds.failing is the only
+        # signal the site has about feed drift, and the append below used to sit after
+        # `return []`, so it never ran and the report always said "failing: []".
         _FEED_ERRORS.append({"source": source, "error": str(e)[:120]})
+        return []
     if "<html" in xml[:200] or "<!DOCTYPE html" in xml[:200]:
+        _FEED_ERRORS.append({"source": source, "error": "answered HTML, not XML"})
         return []
 
     # RSS 2.0 (<item>) and Atom (<entry>) — Atom feeds were silently dropped before.
