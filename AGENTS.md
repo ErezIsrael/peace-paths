@@ -322,6 +322,15 @@ change. Scope judging moves ±2 points between runs at temperature 0.
 - **The seen store is written by daily *and* fast**, never by `--fetch-only` (keyword verdicts stay
   retryable). A fast run skipping an article the daily already judged is correct: the daily already
   clustered it into the archive.
+- **Long-term memory (`narrative.milestones`, `narrative.weeklyHistory`) is deduped, trilingual
+  and published — in the archive file, not in `data.json`.** `_dedupe_milestones` runs on update
+  *and* at publish (40% of the live timeline slots were verbatim repeats). `_localize_memory`
+  adds `he`/`ar` under a time budget (900 s daily / 240 s fast) so a fast run cannot exceed its
+  15-min systemd timeout. Do not hand-edit memory on the server and do not add these fields back
+  to `_DROP_NARRATIVE`/`data.json`: `_publish_view` ships them inside `events/<id>.json`, and
+  `app.js` accepts both the object and the older bare-array form.
+- **Translation chunks are bounded by characters (≤10 lines / ≤3000 chars), not just count.**
+  Long text in big batches makes the model drop entries and takes minutes.
 - **Phase transitions are structured** (`shifts[].type == "phase"` with `from`/`to`/indices). Never
   put a pipeline log sentence into narrative text: it gets machine-translated into the Hebrew/Arabic
   editorial content and can contradict the direction chip.
