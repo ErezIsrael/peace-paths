@@ -329,6 +329,17 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   15-min systemd timeout. Do not hand-edit memory on the server and do not add these fields back
   to `_DROP_NARRATIVE`/`data.json`: `_publish_view` ships them inside `events/<id>.json`, and
   `app.js` accepts both the object and the older bare-array form.
+- **A milestone must reference an eligible event.** `milestoneUpdates` items carry
+  `"index"`, the 1-based number in `EVENTS_TEXT`; `_add_milestones` discards anything whose
+  index is missing/zero/negative/non-numeric/out-of-range or points at a `[context]` event.
+  Wording-only rules were measured to fail (2.7.1: 0 milestones proposed, 54 legacy day
+  reports untouched). Keep the prompt structure line in `prompts.json` and `_DEFAULT_PROMPTS`
+  in step with the gate, and never index `featured[...]` with a raw user-supplied integer —
+  `featured[-1]` is a silent false accept.
+- **Milestone quality is measured**, not assumed: `python tools/eval-memory.py`
+  (baseline: 28% turning points / 70% day reports, fixture
+  `tests/fixtures/memory-2026-11-29.json`; use `--only-new <fixture>` to judge only the
+  additions from a given run).
 - **Translation chunks are bounded by characters (≤10 lines / ≤3000 chars), not just count.**
   Long text in big batches makes the model drop entries and takes minutes.
 - **Phase transitions are structured** (`shifts[].type == "phase"` with `from`/`to`/indices). Never
