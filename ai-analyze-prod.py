@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.7.1-milestone-policy"
+SCRIPT_VERSION = "2.7.2-milestone-gate"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -507,14 +507,14 @@ _DEFAULT_PROMPTS = {
             "Generate JSON with en/he/ar translations:\n"
             '{"longTerm": {"en":"...","he":"...","ar":"..."}, "weeklyHighlight": {...},\n'
             ' "keyEventIndices": [...], "keyOpinionIndices": [...], "shifts": [...],\n'
-            ' "milestoneUpdates": [{"date":"YYYY-MM-DD","en":"..."}]}\n\n'
+            ' "milestoneUpdates": [{"index":<int>,"date":"YYYY-MM-DD","en":"..."}]}\n\n'
             "Field rules:\n"
             "longTerm (3-6 sentences): The initiative's trajectory over its FULL history — origin, key turning points (draw on the milestones and weekly history), and where it stands now. Rewrite it by incorporating the last 7 days' developments; do NOT merely repeat the previous longTerm. Only revise the overall trajectory if it fundamentally shifted.\n"
             "weeklyHighlight (4-8 sentences): A detailed report of the LAST 7 DAYS from the events above: main developments with dates and named actors, new proposals or statements, setbacks or violence, and what to watch next week.\n"
             "keyEventIndices: indices [i] of the top 3-5 reporting/analysis by effective_signal.\n"
             "keyOpinionIndices: indices [i] of the top 2-3 opinion pieces.\n"
             "shifts: Narrative-changing events in the last 7 days.\n"
-            "milestoneUpdates: at most 0-2, and only if the last 7 days changed the COURSE of this initiative: an agreement signed or collapsed, a new party or forum, a phase change, a recognition, a sanctions or prisoner deal, a plan formally adopted, a process revived or killed. Never a strike, attack, casualty count, arrest or statement - those belong in weeklyHighlight. Prefer an empty array to a filler entry. Events are marked [initiative] or [context]; only an [initiative] event can become a milestone.\n"
+            "milestoneUpdates: at most 0-2, and only if the last 7 days changed the COURSE of this initiative: an agreement signed or collapsed, a new party or forum, a phase change, a recognition, a sanctions or prisoner deal, a plan formally adopted, a process revived or killed. Never a strike, attack, casualty count, arrest or statement - those belong in weeklyHighlight. Prefer an empty array to a filler entry. Events are marked [initiative] or [context]; only an [initiative] event can become a milestone. Every milestone must carry the number of that event in the index field; a milestone with a missing, out-of-range or [context] index is discarded by the pipeline.\n"
             "Translate longTerm and weeklyHighlight to en, he, ar. Use effective_signal to prioritize."
         ),
     },
@@ -1962,12 +1962,11 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             result.pop("keyOpinionIndices", None)
             
             # Update long-term memory: milestones + rolling weekly history
-            milestones = _dedupe_milestones(
-                list(prev_milestones) +
-                [{"date": str(mu.get("date", ""))[:10], "en": str(mu["en"])[:300]}
-                 for mu in (result.pop("milestoneUpdates", []) or [])
-                 if isinstance(mu, dict) and mu.get("en")])
+            milestones, added_ms = _add_milestones(
+                prev_milestones, result.pop("milestoneUpdates", []) or [], featured)
             result["milestones"] = milestones[-15:]
+            if added_ms:
+                print(f"    + {added_ms} milestone(s) added to the timeline")
             
             wh_obj = result.get("weeklyHighlight", {})
             wh_en = wh_obj.get("en", "") if isinstance(wh_obj, dict) else str(wh_obj)
@@ -1990,6 +1989,50 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             print(f"  ⚠ {cat['name']}: fallback narrative")
     
     return narratives
+
+
+def _add_milestones(prev_milestones, updates, featured):
+    """Fold this run's milestone proposals into the timeline, index-gated.
+
+    A proposal must name the numbered event it comes from, and that event must be
+    initiative-tier. Asking nicely was not enough: judged against each tracker's own
+    description, 70% of published milestones were day reports (the Iran-US *peace
+    process* timeline led with "Iran fired drones at a US radar in Bahrain for the third
+    time in five days"), and tightening the wording alone made the model stop proposing
+    milestones at all (2026-11-29, one full daily: 0 additions). A reference the pipeline
+    can check is the difference between a rule and a wish.
+
+    Returns (milestones, added).
+    """
+    fresh, rejected = [], 0
+    for mu in updates or []:
+        if not isinstance(mu, dict):
+            rejected += 1
+            continue
+        raw_idx = mu.get("index", mu.get("eventIndex", 0))
+        try:
+            idx = int(raw_idx)
+        except (TypeError, ValueError):
+            rejected += 1
+            continue
+        if idx < 1 or idx > len(featured):      # no negative indexing: a missing index
+            rejected += 1                        # must not silently pick the last event
+            continue
+        ev = featured[idx - 1]
+        if ev.get("tier") != "initiative":
+            rejected += 1
+            continue
+        en = str(mu.get("en") or "").strip() or (ev.get("title") or "").strip()
+        if not en:
+            rejected += 1
+            continue
+        date = str(mu.get("date") or "")[:10] or (ev.get("date") or "")[:10]
+        fresh.append({"date": date, "en": en[:300]})
+    if rejected:
+        print(f"    \u26d4 {rejected} milestone proposal(s) discarded: no valid "
+              "[initiative] event behind them")
+    merged = _dedupe_milestones(list(prev_milestones) + fresh)
+    return merged, len(merged) - len(_dedupe_milestones(list(prev_milestones)))
 
 
 def _dedupe_milestones(milestones):
