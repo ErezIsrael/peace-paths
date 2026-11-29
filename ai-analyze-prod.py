@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.9.0-source-truth-2"
+SCRIPT_VERSION = "2.9.1-source-mix"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -2447,6 +2447,60 @@ def _evidence_confidence(events):
     return "high" if score >= 6 else "medium" if score >= 3 else "low"
 
 
+def _source_mix(events, top_n=5, lean_n=6):
+    """Who actually stands behind a tracker's evidence (roadmap item 20).
+
+    The card spoke with one anonymous voice: attestation was computed per event and shown
+    as a small +N, while the thing a reader actually needs is the aggregate — how many
+    distinct publishers a tracker's story rests on, how many of its developments a second
+    publisher confirmed, how much of it is one outlet talking to itself, and what lean
+    that evidence comes from. Twelve events from one outlet are not twelve reports.
+
+    Counted over the whole archive of the solution (primary publisher plus attestations,
+    de-duplicated by normalised name — `reprints` are the same publisher again and are
+    not counted as a second voice).
+    """
+    counts = {}
+    leans = {}
+    attested = 0
+    reported = 0
+    for ev in events or []:
+        publishers = []
+        primary = (ev.get("source") or "").strip()
+        if primary:
+            publishers.append(primary)
+        for att in ev.get("attestations") or []:
+            name = (att.get("source") or "").strip()
+            if name:
+                publishers.append(name)
+        seen = set()
+        for name in publishers:
+            n = _norm_name(name)
+            if not n or n in seen:
+                continue
+            seen.add(n)
+            counts[name] = counts.get(name, 0) + 1
+            lean = ((_profile_for(name) or {}).get("lean")) or "unclassified"
+            leans[lean] = leans.get(lean, 0) + 1
+        if publishers:
+            reported += 1
+        if ev.get("attestations"):
+            attested += 1
+    if not counts:
+        return None
+    top = sorted(counts.items(), key=lambda kv: (-kv[1], _norm_name(kv[0])))[:top_n]
+    biggest = top[0][1] if top else 0
+    return {
+        "publishers": len(counts),
+        "reported": reported,
+        "attested": attested,
+        "topShare": int(round(100.0 * biggest / reported)) if reported else 0,
+        "top": [{"name": n, "n": c} for n, c in top],
+        "leans": sorted(({"lean": k, "n": v} for k, v in leans.items()),
+                         key=lambda d: (-d["n"], d["lean"]))[:lean_n],
+    }
+
+
 _DEVELOPMENTS_LABEL = {"en": "developments", "he": "התפתחויות", "ar": "تطورات"}
 
 
@@ -3302,6 +3356,8 @@ def _publish_view(data):
         initiative = sum(1 for ev in evs if ev.get("tier") == "initiative")
         sol["initiativeCount"] = initiative
         sol["contextCount"] = len(evs) - initiative
+        # Computed from the full archive, before the inline trim below.
+        sol["sourceMix"] = _source_mix(evs)
         if sol.get("keyMetric"):
             sol["keyMetric"]["value"] = str(len(evs))
         # Compat floor: an app.js copy cached before this change still builds its
