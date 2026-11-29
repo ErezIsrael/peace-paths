@@ -46,6 +46,7 @@
   "Radio Free Europe - Iran": { "lean": "anti-regime", "region": "us" },
   "Radio Free Europe - Farda": { "lean": "anti-regime", "region": "us" },
   "RFI - ME": { "lean": "neutral", "region": "european" },
+  "RFI": { "lean": "neutral", "region": "european" },
   "Iran International": { "lean": "anti-regime", "region": "uk" },
   "PNN": { "lean": "pro-palestinian", "region": "palestine" },
   "LA Times - Israel-Hamas": { "lean": "neutral", "region": "us" },

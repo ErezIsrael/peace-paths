@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.8.1-feed-errors"
+SCRIPT_VERSION = "2.9.0-source-truth-2"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -702,7 +702,7 @@ def _feed_link(block):
     return m.group(1).strip() if m else ""
 
 
-def fetch_rss(url, source, max_items):
+def fetch_rss(url, source, max_items, publisher=""):
     try:
         req = Request(url, headers={
             "User-Agent": "Mozilla/5.0 (compatible; PeaceMeter/1.0)",
@@ -754,7 +754,9 @@ def fetch_rss(url, source, max_items):
         pub_name, pub_domain = _item_publisher(block) if agg_feed else ("", "")
         articles.append({
             "title": title, "link": link, "date": date_str,
-            "source": pub_name or source,
+            # Item-level <source> wins (aggregators name the real publisher there), then
+            # the feed's declared publisher, then the feed name.
+            "source": pub_name or publisher or source,
             "feed": source,
             "source_domain": pub_domain,
             "snippet": snippet,
@@ -815,9 +817,11 @@ def _outlet_names():
         except Exception:
             pass
         try:
-            for _name, _url, ft in load_rss_feeds():
+            for _name, _url, ft, _pub in map(_feed_entry, load_rss_feeds()):
                 names.add(_norm_name(ft or _name))
                 names.add(_norm_name(_name))
+                if _pub:
+                    names.add(_norm_name(_pub))
         except Exception:
             pass
         _OUTLET_NAMES = {n for n in names if len(n) >= 2}
@@ -950,6 +954,80 @@ def _profile_for(source, source_profiles=None):
     return None
 
 
+def _feed_entry(feed):
+    """(name, url, tag, publisher) for one row of rss-feeds.json.
+
+    The feed's name is not always its publisher. 23 of the 72 feeds are a section or
+    topic of one outlet ("Haaretz - Domestic", "Washington Times - Iran", "BBC - Yemen"),
+    and their items were filed under the feed name. One publisher then looked like
+    several: the publisher count was inflated, an outlet's coverage was split across
+    labels in every aggregate, and — the part that actually broke a feature — an outlet
+    could confirm *itself*: "Haaretz - Domestic" counted as a second source for
+    "Haaretz" (seen live in the archive). A 4th element names the publisher when the
+    feed's own name does not.
+    """
+    tag = feed[2] if len(feed) > 2 else "media"
+    publisher = feed[3] if len(feed) > 3 and feed[3] else ""
+    return feed[0], feed[1], tag, publisher
+
+
+_FEED_PUBLISHERS = None
+
+
+def _feed_publisher_map():
+    """feed name -> publisher, for feeds whose name is a section of an outlet."""
+    global _FEED_PUBLISHERS
+    if _FEED_PUBLISHERS is None:
+        table = {}
+        try:
+            for feed in load_rss_feeds():
+                name, _url, _tag, publisher = _feed_entry(feed)
+                if publisher and _norm_name(publisher) != _norm_name(name):
+                    table[_norm_name(name)] = publisher
+        except Exception:
+            pass
+        _FEED_PUBLISHERS = table
+    return _FEED_PUBLISHERS
+
+
+def _publisher_label(source):
+    """Repair a publisher label that is really a section-feed name."""
+    if not source:
+        return source
+    return _feed_publisher_map().get(_norm_name(source)) or source
+
+
+def _fix_event_publishers(ev):
+    """Normalise an archived event's publishers and remove self-confirmation.
+
+    The archive was built while section feeds were filed under their feed name, so old
+    events carry labels like "Haaretz - Domestic". Repairing them in the pipeline (never
+    by hand-editing runtime state) lets the one-entry-per-publisher attestation rule apply
+    to rows that were written before it existed. A second label for the same publisher
+    becomes a reprint, which is what it always was.
+    """
+    ev["source"] = _publisher_label(ev.get("source"))
+    primary = _norm_name(ev.get("source") or "")
+    atts = ev.get("attestations") or []
+    if not atts:
+        return
+    kept = []
+    for att in atts:
+        att["source"] = _publisher_label(att.get("source"))
+        n = _norm_name(att.get("source") or "")
+        if not n:
+            continue
+        if n == primary:
+            ev.setdefault("reprints", []).append({"source": att.get("source"),
+                                                  "link": att.get("link", "")})
+            continue
+        if any(_norm_name(k.get("source")) == n for k in kept):
+            continue
+        kept.append(att)
+    if kept != atts:
+        ev["attestations"] = kept
+
+
 def fetch_all_feeds(age_hours=None, skip_seen=False):
     feeds = load_rss_feeds()
     print(f"\U0001f4e1 Fetching {len(feeds)} RSS feeds...")
@@ -959,8 +1037,8 @@ def fetch_all_feeds(age_hours=None, skip_seen=False):
     fetched = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as executor:
         futures = {
-            executor.submit(fetch_rss, url, name, MAX_ARTICLES_PER_FEED): (name, url, ft)
-            for name, url, ft in feeds
+            executor.submit(fetch_rss, url, name, MAX_ARTICLES_PER_FEED, publisher): (name, url, ft)
+            for name, url, ft, publisher in map(_feed_entry, feeds)
         }
         try:
             for future in concurrent.futures.as_completed(futures, timeout=45):
@@ -3211,6 +3289,8 @@ def _publish_view(data):
     memory = _memory_by_solution(data)
     for sol in payload.get("solutions", []):
         evs = sorted(sol.get("events") or [], key=_event_sort_key, reverse=True)
+        for ev in evs:
+            _fix_event_publishers(ev)   # archive rows written before the label fix
         for ev in evs:
             ev["solutionId"] = sol["id"]     # the feed labels each item by solution
         if evs:

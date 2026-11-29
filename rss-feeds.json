@@ -57,12 +57,14 @@
   [
     "Haaretz - ME",
     "https://www.haaretz.com/srv/middle-east-news-rss",
-    "media"
+    "media",
+    "Haaretz"
   ],
   [
     "Haaretz - Domestic",
     "https://www.haaretz.com/srv/israel-news-rss",
-    "media"
+    "media",
+    "Haaretz"
   ],
   [
     "JPost",
@@ -152,37 +154,44 @@
   [
     "Le Monde - ME",
     "https://www.lemonde.fr/en/middle-east/rss_full.xml",
-    "media"
+    "media",
+    "Le Monde"
   ],
   [
     "Le Monde - Israel/Palestine",
     "https://www.lemonde.fr/en/israel-palestine/rss_full.xml",
-    "media"
+    "media",
+    "Le Monde"
   ],
   [
     "Euronews - ME",
     "https://www.euronews.com/rss?level=tag&name=middle-east",
-    "media"
+    "media",
+    "Euronews"
   ],
   [
     "The Diplomat - Iran",
     "https://thediplomat.com/countries/iran/feed/",
-    "thinktank"
+    "thinktank",
+    "The Diplomat"
   ],
   [
     "The Intercept - Iran",
     "https://theintercept.com/series/targeting-iran/feed/",
-    "media"
+    "media",
+    "The Intercept"
   ],
   [
     "Radio Free Europe - Iran",
     "https://www.rferl.org/api/z-oiievgii",
-    "media"
+    "media",
+    "Radio Free Europe"
   ],
   [
     "RFI - ME",
     "https://www.rfi.fr/en/tag/middle-east/rss",
-    "media"
+    "media",
+    "RFI"
   ],
   [
     "Iran International",
@@ -197,12 +206,14 @@
   [
     "LA Times - Israel-Hamas",
     "https://www.latimes.com/topic/israel-hamas.rss",
-    "media"
+    "media",
+    "LA Times"
   ],
   [
     "The Conversation - ME",
     "https://theconversation.com/topics/middle-east-361/articles.atom",
-    "thinktank"
+    "thinktank",
+    "The Conversation"
   ],
   [
     "Center for Human Rights in Iran",
@@ -217,57 +228,68 @@
   [
     "Global Voices - Palestine",
     "https://globalvoices.org/-/world/middle-east-north-africa/palestine/feed/",
-    "media"
+    "media",
+    "Global Voices"
   ],
   [
     "Juan Cole - Iran",
     "https://www.juancole.com/mideast/iran/feed",
-    "thinktank"
+    "thinktank",
+    "Juan Cole"
   ],
   [
     "BBC - Syria",
     "https://feeds.bbci.co.uk/news/topics/cx1m7zg0w5zt/rss.xml",
-    "media"
+    "media",
+    "BBC"
   ],
   [
     "BBC - Iran",
     "https://feeds.bbci.co.uk/news/topics/cjnwl8q4ggwt/rss.xml",
-    "media"
+    "media",
+    "BBC"
   ],
   [
     "BBC - Yemen",
     "https://feeds.bbci.co.uk/news/topics/c77jz3mdq72t/rss.xml",
-    "media"
+    "media",
+    "BBC"
   ],
   [
     "BBC - Iran-US",
     "https://feeds.bbci.co.uk/news/topics/cv3nj70d4mqt/rss.xml",
-    "media"
+    "media",
+    "BBC"
   ],
   [
     "Politico - Israel",
     "https://www.politico.eu/country/israel/feed/",
-    "media"
+    "media",
+    "Politico"
   ],
   [
     "The Independent - Iran",
     "https://www.independent.co.uk/topic/iran/rss",
-    "media"
+    "media",
+    "The Independent"
   ],
   [
     "The Independent - Gaza",
     "https://www.independent.co.uk/topic/gaza/rss",
-    "media"
+    "media",
+    "The Independent"
   ],
   [
     "Washington Times - Iran",
     "https://www.washingtontimes.com/rss/topics/iran/350/",
-    "media"
+    "media",
+    "The Washington Times"
   ],
   [
     "The War Zone - Iran",
     "https://www.twz.com/category/iran/feed",
-    "media"
+    "media",
+    "The War Zone"
   ],
   [
     "Search for Common Ground",
@@ -322,7 +344,8 @@
   [
     "The War Zone - ME",
     "https://www.twz.com/category/middle-east/feed",
-    "media"
+    "media",
+    "The War Zone"
   ],
   [
     "Google News - Gaza",
