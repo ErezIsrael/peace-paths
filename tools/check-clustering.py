@@ -12,6 +12,10 @@ Prints how many merge groups each rule produces and lists the groups that only
 one of them makes, so a metric change can be judged instead of guessed at.
 Measured baseline (2026-11-27, 266 articles / 48 h): old rule 5 groups, new rule
 6 — the extra one being a real cross-outlet paraphrase, with no group lost.
+Re-measured 2026-11-29 after source truth (publishers instead of aggregator feeds):
+same 261/5 vs 260/6, and 4 of the 6 new-rule groups are confirmed by a *different*
+publisher — the other 2 are one outlet reporting the same event twice (wire copy, or
+a live-blog update of its own big story), which is no longer counted as an attestation.
 """
 import argparse
 import collections
@@ -113,15 +117,24 @@ def main():
         return title_by_link.get(ev.get("link")) or ev.get("text") or "?"
 
     new_groups = []
+    attested = 0
     for sol, evs in new_by.items():
         for ev in evs:
+            size = ev.get("cluster_size") or 1
+            if size < 2:
+                continue
             atts = ev.get("attestations") or []
+            reps = ev.get("reprints") or []
             if atts:
-                members = [title_of(ev)] + [title_by_link.get(a.get("link"), "?") for a in atts]
-                new_groups.append((sol, tuple(sorted(members))))
+                attested += 1
+            members = [title_of(ev)] + [title_by_link.get(a.get("link"), "?") for a in atts + reps]
+            new_groups.append((sol, tuple(sorted(members))))
 
     print(f"\nold rule : {old_total} clusters, {len(old_groups)} merged groups")
-    print(f"new rule : {len(new_all)} clusters, {len(new_groups)} merged groups")
+    print(f"new rule : {len(new_all)} clusters, {len(new_groups)} merged groups "
+          f"({attested} confirmed by a second publisher)")
+    print("note: a group is 'merged' when the rule folds reports into one event; attestation is a")
+    print("stricter count — the same outlet twice (wire copy, reprints) is not a second source.")
 
     old_set = {g for _, g in old_groups}
     new_set = {g for _, g in new_groups}

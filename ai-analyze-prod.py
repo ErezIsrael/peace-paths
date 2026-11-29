@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.5.0-scope-tiers"
+SCRIPT_VERSION = "2.6.0-source-truth"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -713,6 +713,7 @@ def fetch_rss(url, source, max_items):
     item_blocks = re.findall(r"<item\b[^>]*>(.*?)</item>", xml, re.DOTALL)
     if not item_blocks:
         item_blocks = re.findall(r"<entry\b[^>]*>(.*?)</entry>", xml, re.DOTALL)
+    agg_feed = _is_aggregator(url)
     articles = []
     for block in item_blocks[:max_items]:
         title_raw = _tag(block, ("title",))
@@ -737,9 +738,13 @@ def fetch_rss(url, source, max_items):
         # Parse RSS date (RFC 822, ISO 8601, localized month name, or other)
         date_str = _parse_rss_date(date_raw) if date_raw else None
 
+        pub_name, pub_domain = _item_publisher(block) if agg_feed else ("", "")
         articles.append({
             "title": title, "link": link, "date": date_str,
-            "source": source, "snippet": snippet,
+            "source": pub_name or source,
+            "feed": source,
+            "source_domain": pub_domain,
+            "snippet": snippet,
         })
     return articles
 
@@ -806,7 +811,7 @@ def _outlet_names():
     return _OUTLET_NAMES
 
 
-def _clean_title(title):
+def _clean_title(title, publisher=None):
     """Strip publisher chrome. Returns "" for link digests and ticker fragments."""
     t = (title or "").strip()
     if not t or _LINK_DIGEST.search(t):
@@ -818,6 +823,15 @@ def _clean_title(title):
         if stripped == t:
             break
         t = stripped
+    # An aggregator item tells us exactly who published it — strip that suffix by name,
+    # which works for outlets we have never seen before.
+    pub_norm = _norm_name(publisher) if publisher else ""
+    if len(pub_norm) >= 2:
+        for _ in range(2):
+            mt = _OUTLET_SUFFIX.search(t)
+            if not mt or _norm_name(mt.group(1)) != pub_norm:
+                break
+            t = t[:mt.start()].strip()
     names = _outlet_names()
     for _ in range(2):
         mt = _OUTLET_SUFFIX.search(t)
@@ -830,6 +844,97 @@ def _clean_title(title):
     t = _HASHTAG.sub(" ", t)
     t = re.sub(r"\s{2,}", " ", t).strip(" -–—|:. ")
     return t
+
+
+# ── source truth ───────────────────────────────────────────────────────────
+# 8 of our 72 feeds are Google News search feeds. Each of their items carries the
+# real publisher in <source url="…">Name</source>, but the pipeline recorded the feed
+# name instead, so five outlets describing one development were all "Google News - Gaza":
+# cross-source attestation could not accumulate (4 of 132 events had a second source),
+# and the classifier was told the bias profile of a search feed instead of Haaretz or
+# Al Jazeera. Take the publisher from the item; keep the feed name for diagnostics.
+_AGGREGATOR_HOSTS = ("news.google.com", "news.google.co.il", "aggregator.google.com",
+                     "www.bing.com", "bing.com", "feedburner.com")
+_ITEM_SOURCE = re.compile(r"<source\b[^>]*>(.*?)</source>", re.I | re.DOTALL)
+_ITEM_SOURCE_URL = re.compile(r"<source\b[^>]*url=['\"]([^'\"]+)", re.I)
+
+
+def _url_host(value):
+    from urllib.parse import urlsplit
+    try:
+        host = (urlsplit(value or "").netloc or "").lower()
+    except Exception:
+        return ""
+    return host[4:] if host.startswith("www.") else host
+
+
+def _is_aggregator(url):
+    host = _url_host(url)
+    return any(host == h or host.endswith("." + h) for h in _AGGREGATOR_HOSTS)
+
+
+def _item_publisher(block):
+    """(publisher name, publisher domain) for one feed item, when the feed names one."""
+    mt = _ITEM_SOURCE.search(block)
+    if not mt:
+        return "", ""
+    name = html.unescape(re.sub(r"<[^>]+>", "", mt.group(1))).strip()
+    # Google ships taglines inside the publisher name: "CSIS | Center for Strategic and
+    # International Studies", "ABC News - Breaking News, Latest News and Videos".
+    name = re.split(r"\s[|\u2013]\s", name)[0].strip()
+    if len(name) > 26:
+        name = re.split(r"\s-\s", name)[0].strip()
+    url_mt = _ITEM_SOURCE_URL.search(block)
+    return name, _url_host(url_mt.group(1) if url_mt else "")
+
+
+_PROFILE_INDEX = None
+
+
+def _profile_index():
+    """source-profiles.json keyed by normalised publisher name (built once)."""
+    global _PROFILE_INDEX
+    if _PROFILE_INDEX is None:
+        try:
+            raw = load_source_profiles() or {}
+        except Exception:
+            raw = {}
+        idx = {}
+        for key, val in raw.items():
+            n = _norm_name(key)
+            if n and isinstance(val, dict):
+                idx.setdefault(n, val)
+        _PROFILE_INDEX = idx
+    return _PROFILE_INDEX
+
+
+def _profile_for(source, source_profiles=None):
+    """Bias profile for a publisher name.
+
+    The config is keyed by *feed* names, while after source normalisation the pipeline
+    carries publishers, so an exact dict lookup matched almost nothing. Match the
+    normalised name, and allow a prefix only on a word boundary ("aljazeera english"
+    matches "aljazeera", "israel" alone does not match "israel hayom").
+    """
+    if not source:
+        return None
+    if source_profiles:
+        hit = source_profiles.get(source)
+        if isinstance(hit, dict):
+            return hit
+    n = _norm_name(source)
+    if not n:
+        return None
+    idx = _profile_index()
+    hit = idx.get(n)
+    if hit:
+        return hit
+    for key, val in idx.items():
+        if len(key) >= 6 and n.startswith(key + " "):
+            return val
+        if len(n) >= 6 and key.startswith(n + " "):
+            return val
+    return None
 
 
 def fetch_all_feeds(age_hours=None, skip_seen=False):
@@ -873,7 +978,8 @@ def fetch_all_feeds(age_hours=None, skip_seen=False):
         except Exception:
             no_date += 1
             continue
-        cleaned = _clean_title(a.get("title", ""))
+        publisher = a.get("source") if a.get("feed") and a.get("source") != a.get("feed") else None
+        cleaned = _clean_title(a.get("title", ""), publisher)
         if not cleaned:
             junk_titles += 1
             continue
@@ -1016,8 +1122,8 @@ def _batch_classify(articles, system_prompt, valid_ids, source_profiles=None, ba
     for j, a in enumerate(articles):
         source = a.get("source", "")
         profile = ""
-        if source_profiles and source in source_profiles:
-            sp = source_profiles[source]
+        sp = _profile_for(source, source_profiles)
+        if sp:
             profile = f" (bias: {sp.get('lean','unknown')}, {sp.get('region','unknown')})"
         hint = hints.get(id(a))
         hint_line = f"\n<hint-category>{hint}</hint-category>" if hint else ""
@@ -1114,8 +1220,8 @@ def _classify_article(article, system_prompt, valid_ids, source_profiles=None, h
     # Source profile context
     source_name = article.get("source", "")
     source_profile = "N/A"
-    if source_profiles and source_name in source_profiles:
-        sp = source_profiles[source_name]
+    sp = _profile_for(source_name, source_profiles)
+    if sp:
         source_profile = f"lean={sp.get('lean','unknown')}, region={sp.get('region','unknown')}"
 
     user_prompt = PROMPTS["article_user"]["user"].format(
@@ -1668,23 +1774,35 @@ def _make_cluster(cluster_items, source_profiles):
     sw = rep_class.get("source_weight", 2)
     effective_signal = sig * (sw / 2)
     
-    # Attestations
+    # Attestations — one per publisher, counted on the normalised name so that
+    # "Haaretz" and "Haaretz - Domestic" are not treated as two confirmations.
     attestations = []
+    reprints = []
+    att_sources = set()
     source_leans = set()
     rep_source = rep_article.get("source", "")
-    if source_profiles and rep_source in source_profiles:
-        source_leans.add(source_profiles[rep_source].get("lean", "unknown"))
-    
+    att_sources.add(_norm_name(rep_source))
+    rep_profile = _profile_for(rep_source, source_profiles)
+    if rep_profile:
+        source_leans.add(rep_profile.get("lean", "unknown"))
+
     for article, classification, _, eff_signal in cluster_items[1:]:
-        attestations.append({
-            "source": article.get("source", ""),
-            "link": article.get("link", ""),
-            "signal_score": classification.get("signal_score", 5),
-            "source_weight": classification.get("source_weight", 2),
-        })
         src = article.get("source", "")
-        if source_profiles and src in source_profiles:
-            source_leans.add(source_profiles[src].get("lean", "unknown"))
+        if _norm_name(src) not in att_sources:
+            att_sources.add(_norm_name(src))
+            attestations.append({
+                "source": src,
+                "link": article.get("link", ""),
+                "signal_score": classification.get("signal_score", 5),
+                "source_weight": classification.get("source_weight", 2),
+            })
+        else:
+            # Same publisher again (wire copy, a reprint under a new headline). Part of the
+            # event, but not a second source — recorded so nothing is silently dropped.
+            reprints.append({"source": src, "link": article.get("link", "")})
+        src_profile = _profile_for(src, source_profiles)
+        if src_profile:
+            source_leans.add(src_profile.get("lean", "unknown"))
     
     # Cross-attestation bonus
     has_cross_bonus = len(source_leans) >= 2
@@ -1712,6 +1830,7 @@ def _make_cluster(cluster_items, source_profiles):
         "risk": rep_class.get("risk", 5),
         "tier": rep_class.get("tier") if rep_class.get("tier") in ("initiative", "context") else "context",
         "attestations": attestations,
+        "reprints": reprints,
         "cross_attestation_bonus": has_cross_bonus,
         "cluster_size": len(cluster_items),
     }
@@ -3030,20 +3149,25 @@ def _absorb_event(host, incoming, source_profiles=None):
     attestation and the feature the UI was built for never fired.
     """
     src = incoming.get("source", "")
+    known = lambda: {_norm_name(x) for x in ([host.get("source", "")] +
+                                            [a.get("source", "") for a in host.get("attestations", [])])}
     if src:
-        known = {host.get("source", "")} | {a.get("source", "") for a in host.get("attestations", [])}
-        if src not in known:
+        if _norm_name(src) not in known():
             host.setdefault("attestations", []).append({
                 "source": src,
                 "link": incoming.get("link", ""),
                 "signal_score": incoming.get("signal_score", 5),
                 "source_weight": incoming.get("source_weight", 2),
             })
+        else:
+            host.setdefault("reprints", []).append({"source": src, "link": incoming.get("link", "")})
     # Keep whatever confirmation the absorbed report had already gathered.
     for att in incoming.get("attestations", []) or []:
-        known = {host.get("source", "")} | {a.get("source", "") for a in host.get("attestations", [])}
-        if att.get("source") and att.get("source") not in known:
+        if att.get("source") and _norm_name(att.get("source")) not in known():
             host.setdefault("attestations", []).append(dict(att))
+    for rep in incoming.get("reprints", []) or []:
+        if rep.get("link"):
+            host.setdefault("reprints", []).append(dict(rep))
     # A development labelled 'initiative' by any report is initiative content.
     if incoming.get("tier") == "initiative" and host.get("tier") != "initiative":
         host["tier"] = "initiative"
@@ -3058,8 +3182,9 @@ def _absorb_event(host, incoming, source_profiles=None):
     host["cluster_size"] = (host.get("cluster_size") or 1) + 1
     leans = set()
     for name in [host.get("source", "")] + [a.get("source", "") for a in host.get("attestations", [])]:
-        if source_profiles and name in source_profiles:
-            leans.add(source_profiles[name].get("lean", "unknown"))
+        sp = _profile_for(name, source_profiles)
+        if sp:
+            leans.add(sp.get("lean", "unknown"))
     if len(leans) >= 2 and not host.get("cross_attestation_bonus"):
         host["cross_attestation_bonus"] = True
         host["effective_signal"] = round((host.get("effective_signal") or 0) + 2, 1)
@@ -3412,7 +3537,11 @@ def main():
             kw_fallback = len(classified_pairs)
     # Save classified pairs (serializable form)
     _save_stage("classified", [{"article": a, "classification": c} for a, c in classified_pairs])
-    if age_hours is not None:
+    # Record verdicts in both modes: a daily reads a 7-day window and a fast run re-reads
+    # the last 6 h of it, so without this the articles a daily already judged got judged
+    # again hours later. --fetch-only is excluded: keyword verdicts are advisory and must
+    # stay retryable.
+    if not args.fetch_only:
         marked = _mark_seen(articles)
         _save_seen_store()
         print(f"  ♻️ Seen store: {marked} articles recorded ({len(_seen)} total)")
