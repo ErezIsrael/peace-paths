@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.1.0-narrative-contract"
+SCRIPT_VERSION = "3.1.1-trilingual-memory"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -2397,8 +2397,12 @@ def _narrative_pair(cat, current_phase, phase_index, phase_count, direction, fea
         print(f"    ⚠ {cat['name']}: the week's report still names no date")
     _NARRATIVE_STATS["shiftsKept"] += len(prose["shifts"])
     out = dict(sel)
-    out["longTerm"] = prose["longTerm"]
-    out["weeklyHighlight"] = prose["weeklyHighlight"]
+    # The rest of the pipeline and the site expect {en, he, ar} here: shipping a bare
+    # English string makes the Hebrew page render English prose, and the translation
+    # stage silently has nothing to fill in. Measured live on 2026-11-30 — the first run
+    # after the prose call asked for English came out with 0 Hebrew narrative fields.
+    out["longTerm"] = {"en": prose["longTerm"], "he": "", "ar": ""}
+    out["weeklyHighlight"] = {"en": prose["weeklyHighlight"], "he": "", "ar": ""}
     out["shifts"] = prose["shifts"]
     return out
 
@@ -2646,12 +2650,16 @@ def _add_milestones(prev_milestones, updates, featured):
 def _milestone_doc(m):
     """Token/entity profile of a milestone line, for the archive similarity rule."""
     blob = (m.get("en") or "").strip()
-    return {"toks": set(_event_tokens(blob)), "ents": _event_entities(blob),
+    # "Israel's security cabinet" and "Israel approved" name the same actor; as tokens
+    # they share nothing, which hid a real duplicate in the Gaza timeline.
+    ents = {re.sub(r"['’]s$|['’]$", "", e) for e in _event_entities(blob)}
+    return {"toks": set(_event_tokens(blob)), "ents": ents, "wide": set(_event_tokens(blob)),
             "norm": _normalize_title(blob)}
 
 
-MILESTONE_WINDOW_HOURS = 36     # a re-proposal arrives the next run, a day later
-MILESTONE_SIM_THRESHOLD = 0.35  # only ever with a shared entity — see _dedupe_milestones
+MILESTONE_WINDOW_HOURS = 36      # a re-proposal arrives the next run, a day later
+MILESTONE_SIM_THRESHOLD = 0.20   # words decide how much, entities decide whether at all
+MILESTONE_SHARED_ENTITIES = 3    # measured: see _dedupe_milestones
 
 
 def _dedupe_milestones(milestones):
@@ -2666,12 +2674,23 @@ def _dedupe_milestones(milestones):
     Two rules, because one is not enough. The title rule catches verbatim repeats. The
     paraphrase rule ("Israel bombed a Hezbollah underground missile site in the Bekaa
     Valley" / "Israel struck a Hezbollah stronghold in the Bekaa Valley", same day) needs
-    the archive similarity rule — but *only* with a shared entity inside a short window:
-    without the entity gate, "Israel and Kazakhstan signed a double taxation agreement"
-    and "Saudi Arabia and Syria signed a defense cooperation agreement" score 0.63 on
-    words alone and would be merged into one false turning point; without the date gate,
-    two genuinely separate escalations four days apart (Bahrain base attacked on the 15th,
-    missiles on Kuwait and Bahrain on the 18th) merge too.
+    the archive similarity rule — but with a gate on how many actors the two lines have in
+    common, inside a short window.
+
+    Measured on the live timelines on 2026-11-30, after two runs both proposed the Gaza
+    stabilisation-force decision a day apart:
+      fold  "Israel's security cabinet approved a pilot deployment of the International
+            Stabilization Force" / "Israel approved the initial pilot deployment of the
+            International Stabilization Force to disarm Hamas" — 0.269 on words, sharing
+            israel, international, stabilization, force (4 entities).
+      keep  "Saudi Arabia and Syria signed a defense cooperation agreement" / "The Turkish
+            Parliament approved the joint defense pact with Saudi Arabia and Pakistan" —
+            0.204 on words, sharing only saudi, arabia (2 entities): the two agreements
+            have different parties, so they are two turning points.
+    A single shared entity used to be enough, which is why the threshold had to sit at
+    0.35 — and at 0.35 the real duplicate (0.269) survived. Words alone are not enough
+    either: without the entity gate the Kazakhstan and Saudi agreements score 0.63. Keep
+    both gates and judge any change with tools/check-archive-dedupe.py.
     """
     docs = {id(m): _milestone_doc(m) for m in milestones}
     df = collections.Counter()
@@ -2695,7 +2714,7 @@ def _dedupe_milestones(milestones):
                 break
             if _hours_between(m.get("date"), k.get("date")) > MILESTONE_WINDOW_HOURS:
                 continue
-            if not (doc["ents"] & kdoc["ents"]):
+            if len(doc["ents"] & kdoc["ents"]) < MILESTONE_SHARED_ENTITIES:
                 continue
             if _doc_sim(doc, kdoc, wt) >= MILESTONE_SIM_THRESHOLD:
                 dup = True
@@ -3487,6 +3506,9 @@ def _validate_and_fix_data(data):
             continue
 
         for key in ['longTerm', 'weeklyHighlight']:
+            if key in narr and isinstance(narr[key], str) and narr[key].strip():
+                # A bare English string here means a Hebrew page renders English prose.
+                narr[key] = {"en": narr[key].strip(), "he": "", "ar": ""}
             if key in narr and isinstance(narr[key], dict):
                 narr[key] = _fix_trilingual(narr[key])
 
@@ -3528,11 +3550,15 @@ def _translate_narrative_fields(solutions):
 
         # longTerm
         lt = narr.get("longTerm", {})
+        if isinstance(lt, str) and lt.strip():
+            narr["longTerm"] = lt = {"en": lt.strip(), "he": "", "ar": ""}
         if _needs_translation(lt):
             texts_to_translate.append((lt["en"], lambda t, obj=lt: obj.update({"he": t.get("he", ""), "ar": t.get("ar", "")})))
 
         # weeklyHighlight
         wh = narr.get("weeklyHighlight", {})
+        if isinstance(wh, str) and wh.strip():
+            narr["weeklyHighlight"] = wh = {"en": wh.strip(), "he": "", "ar": ""}
         if _needs_translation(wh):
             texts_to_translate.append((wh["en"], lambda t, obj=wh: obj.update({"he": t.get("he", ""), "ar": t.get("ar", "")})))
 

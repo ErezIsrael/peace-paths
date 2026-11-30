@@ -47,6 +47,49 @@ def find(evs, needle):
     return hits[0] if hits else None
 
 
+# The same rule applies to the milestone timeline, and it has its own failure modes: a
+# re-proposed turning point makes one event occupy two slots of a 15-item memory, while a
+# false merge deletes a turning point permanently.
+MEMORY_FOLD = [
+    (("2026-11-29",
+      "Israel's security cabinet approved a pilot deployment of the International "
+      "Stabilization Force to Gaza, marking the first concrete step toward disarmament."),
+     ("2026-11-30",
+      "Israel approved the initial pilot deployment of the International Stabilization "
+      "Force to disarm Hamas, marking a critical step in the 20-point plan.")),
+    (("2026-11-19", "Israel bombed a Hezbollah underground missile site in the Bekaa Valley."),
+     ("2026-11-19", "Israel struck a Hezbollah stronghold in the Bekaa Valley.")),
+]
+MEMORY_STAY = [
+    (("2026-11-25", "Saudi Arabia and Syria signed a defense cooperation agreement."),
+     ("2026-11-26", "The Turkish Parliament approved the joint defense pact with Saudi "
+                    "Arabia and Pakistan.")),
+    (("2026-11-20", "Israel and Kazakhstan signed a double taxation agreement."),
+     ("2026-11-21", "Saudi Arabia and Syria signed a defense cooperation agreement.")),
+    (("2026-11-20", "Israel and Kazakhstan signed a double taxation agreement."),
+     ("2026-11-22", "Turkey and Qatar signed a mutual defense agreement.")),
+    (("2026-11-15", "Iran fired drones at a US radar in Bahrain."),
+     ("2026-11-18", "Iran fired missiles at targets in Kuwait and Bahrain.")),
+]
+
+
+def check_memory_pairs():
+    """Fold the re-proposals, keep the separate agreements. Returns the failure count."""
+    print("\nmilestone memory pairs")
+    fails = 0
+    for a, b in MEMORY_FOLD:
+        out = P._dedupe_milestones([{"date": a[0], "en": a[1]}, {"date": b[0], "en": b[1]}])
+        ok = len(out) == 1
+        print(f"  [{'OK  ' if ok else 'FAIL'}] must fold into one turning point: {a[1][:42]} / {b[1][:42]}")
+        fails += 0 if ok else 1
+    for a, b in MEMORY_STAY:
+        out = P._dedupe_milestones([{"date": a[0], "en": a[1]}, {"date": b[0], "en": b[1]}])
+        ok = len(out) == 2
+        print(f"  [{'OK  ' if ok else 'FAIL'}] must stay two turning points: {a[1][:42]} / {b[1][:42]}")
+        fails += 0 if ok else 1
+    return fails
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", default=DEFAULT_FIXTURE)
@@ -110,6 +153,7 @@ def main():
         ok = ex is not ey
         print(f"  [{'OK  ' if ok else 'FAIL'}] must stay separate: {x[:44]} / {y[:44]}")
         fails += 0 if ok else 1
+    fails += check_memory_pairs()
     print(f"\n{'all checks passed' if not fails else str(fails) + ' CHECK(S) FAILED'}"
           f"  (rule: title tokens vs title+snippet tokens, whichever matches better)")
     return 1 if fails else 0
