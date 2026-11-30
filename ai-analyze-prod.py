@@ -9,7 +9,7 @@ Pipeline:
                                           [me_relevant:true]    [me_relevant:false]
                                                 |                       |
                                         [classify category]     [silently drop]
-                                        + type, signal_score    |
+                                        + type, signal_level    |
                                         + source_weight         |
                                                 |
                                       [Event Clustering]
@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.9.4-clean-snippets"
+SCRIPT_VERSION = "3.0.0-signal-levels"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -455,7 +455,29 @@ _DEFAULT_PROMPTS = {
             "court rulings, leadership changes)\n"
             "- sentiment: positive | negative | neutral\n"
             "- type: reporting | analysis | opinion\n"
-            "- signal_score: integer 1-10\n\n"
+            "- signal_level: exactly one of major | notable | minor\n\n"
+            "SIGNAL LEVEL RUBRIC - how much this article MOVES the initiative, not how dramatic it "
+            "sounds:\n"
+            "- major: a decision, agreement, document, vote, deployment, sanction or framework that "
+            "changes what the initiative is or what it can do. This is rare: 0-2 per tracker per week. "
+            "If you are not sure, it is notable.\n"
+            "- If the article says an agreement, plan, resolution, sanction or appointment was signed, "
+            "approved, adopted or formally announced by a body with the authority to change the "
+            "initiative's terms - a government, a cabinet, a parliament, a mediation group, a court of "
+            "competent jurisdiction - that is major even if its consequences are disputed or it may "
+            "collapse. Attacks, deportations, arrests and troop movements are actions by parties to a "
+            "war, not decisions about an initiative: they are judged by how much they change the "
+            "initiative's odds, which is minor, or notable at most.\n"
+            "- notable: real movement that could still be reversed or ignored: terms on the table, a "
+            "draft, a new backer or opponent, an implementation fight, a serious warning from an "
+            "institutional body, a ruling that changes facts on the ground.\n"
+            "- minor: day-to-day noise around the initiative: casualty counts, strikes, arrests, one "
+            "statement by one official, opinion pieces, re-runs of older news.\n"
+            "Violence and casualties are never major on their own, however serious: judge what "
+            "happened to the initiative, not how many people were hurt.\n"
+            "`tier` and `signal_level` are independent. An initiative-tier article can be minor, and a "
+            "context-tier article can be notable. Never answer 'context' to mean unimportant, and never "
+            "answer 'minor' to mean 'not about the initiative'.\n\n"
             "CRITICAL RULES:\n"
             "1. Hezbollah/Lebanon articles are NOT about Gaza.\n"
             "2. Gaza in passing while about Lebanon → use Lebanon or me_relevant=false.\n"
@@ -478,14 +500,14 @@ _DEFAULT_PROMPTS = {
             "[SOURCE] {SOURCE}\n"
             "[PROFILE] {SOURCE_PROFILE}\n\n"
             '[OUTPUT]\n{"me_relevant": bool, "category": "id|null", "tier": "initiative|context", '
-            '"sentiment": "str", "type": "str", "signal_score": int}'
+            '"sentiment": "str", "type": "str", "signal_level": "major|notable|minor"}'
         ),
     },
     "batch_user": {
         "user": (
             "Classify these {BATCH_SIZE} articles.\n\n"
             "{ARTICLES_TEXT}\n\n"
-            "For EACH: me_relevant, category, tier, sentiment, type, signal_score.\n"
+            "For EACH: me_relevant, category, tier, sentiment, type, signal_level.\n"
             "Use ONLY these category IDs: {CATEGORY_IDS}\n"
             "Output JSON array in SAME ORDER. No article_num field."
         ),
@@ -1169,8 +1191,53 @@ def propose_taxonomy(articles, core_cats=None):
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# Phase 2: AI Classification (with source_weight + signal_score + type)
+# Phase 2: AI Classification (with source_weight + signal_level + type)
 # ═══════════════════════════════════════════════════════════════════════
+
+SIGNAL_LEVELS = ("major", "notable", "minor")
+SIGNAL_VALUE = {"major": 9, "notable": 5, "minor": 2}   # internal ranking weight only
+
+
+def _level_from_score(score, tier=None):
+    """Fold an old 1-10 grade into the three levels (archive rows predate the levels)."""
+    try:
+        s = float(score)
+    except (TypeError, ValueError):
+        return "notable"
+    if s >= 8 and tier != "context":
+        return "major"
+    return "notable" if s >= 5 else "minor"
+
+
+def _signal_of(obj, tier=None):
+    """Normalise one verdict onto three levels, and derive the number used for ranking.
+
+    The 1-10 scale was fake precision: across 158 published events a quarter sat exactly on 5,
+    nothing reached 9 or 10, and the two things that consumed it — the card order and the
+    "major development" badge, gated at signal_score >= 9 — were sorted by volume and never
+    fired respectively. Three levels with a written rubric is a question a model answers the
+    same way twice. Both shapes are accepted here: archived rows carry only a number, and a
+    parse gap still needs a default, so signal_score is derived from the level, never the other
+    way round, and is never published as a grade.
+
+    A context-tier verdict is capped at notable. This is the same rule the prompt states, put in
+    code as well because the prompt can be reworded by anyone editing prompts.json while the
+    reader's card cannot: only initiative-tier content may be called the biggest kind of
+    development, so a strike or a casualty report can never push a tracker to the top of the
+    page. Measured before the cap: one batch of anchor headlines promoted "two Italians killed in
+    an Iranian drone attack" to major on its own.
+    """
+    lvl = str(obj.get("signal_level") or "").strip().lower()
+    tier = tier if tier in ("initiative", "context") else obj.get("tier")
+    if lvl not in SIGNAL_LEVELS:
+        score = obj.get("signal_score")
+        lvl = _level_from_score(score, tier) if score is not None else "notable"
+    elif lvl == "major" and tier == "context":
+        lvl = "notable"
+    obj["signal_level"] = lvl
+    obj["signal_score"] = SIGNAL_VALUE[lvl]
+    return lvl
+
 
 def _make_classifier_prompt(cat_map, solution_contexts=None):
     cat_ids = list(cat_map.keys())
@@ -1326,8 +1393,8 @@ def _batch_classify(articles, system_prompt, valid_ids, source_profiles=None, ba
         results = []
         for item in parsed:
             item.setdefault("type", "reporting")
-            item.setdefault("signal_score", 5)
             item.setdefault("source_weight", 2)
+            _signal_of(item)
             results.append(item)
         return results
 
@@ -1346,7 +1413,7 @@ def _batch_classify(articles, system_prompt, valid_ids, source_profiles=None, ba
 
 
 def _classify_article(article, system_prompt, valid_ids, source_profiles=None, hint=None):
-    """Classify single article. Returns dict with type, signal_score, source_weight."""
+    """Classify one article. Returns dict with type, signal_level, source_weight."""
     snippet = article.get("snippet", "")
     context = snippet if snippet else article["title"]
     source_line = f"\n<source>{article['source']}</source>" if article.get("source") else ""
@@ -1401,8 +1468,8 @@ def _classify_article(article, system_prompt, valid_ids, source_profiles=None, h
             if "me_relevant" in obj:
                 # Ensure new fields exist
                 obj.setdefault("type", "reporting")
-                obj.setdefault("signal_score", 5)
                 obj.setdefault("source_weight", 2)
+                _signal_of(obj)
                 return obj
         except json.JSONDecodeError:
             pass
@@ -1525,7 +1592,8 @@ def classify_articles(articles, system_prompt, valid_ids, source_profiles=None):
                             if cat_id:
                                 result = {"me_relevant": True, "category": cat_id,
                                           "sentiment": "neutral", "type": "reporting",
-                                          "signal_score": 5, "source_weight": 2,
+                                          "signal_level": "minor", "signal_score": SIGNAL_VALUE["minor"],
+                                          "source_weight": 2,
                                           "tier": "context",
                                           "classified_by": "keyword",
                                           "_kw_fallback": True}
@@ -1628,6 +1696,7 @@ def _add_classified(pairs, result, article, valid_ids):
             "risk": result.get("risk", 5),
             "type": result.get("type", "reporting"),
             "signal_score": result.get("signal_score", 5),
+            "signal_level": result.get("signal_level") if result.get("signal_level") in SIGNAL_LEVELS else "notable",
             "source_weight": result.get("source_weight", 2),
             # Item 13: record who decided, so a keyword-only judgement can never be
             # mistaken for a model judgement (see the keyword fallback above).
@@ -1676,7 +1745,8 @@ def keyword_classify(articles, kw_map):
             sentiment = "positive" if pos > neg else "negative" if neg > pos else "neutral"
             results.append((article, {
                 "solution": cat, "sentiment": sentiment, "risk": 5,
-                "type": "reporting", "signal_score": 5, "source_weight": 2,
+                "type": "reporting", "signal_level": "minor", "signal_score": SIGNAL_VALUE["minor"],
+                "source_weight": 2,
                 # A keyword match can place an article near a tracker; it cannot say the
                 # initiative moved. Never mark keyword output as initiative content.
                 "tier": "context", "classified_by": "keyword",
@@ -1961,6 +2031,7 @@ def _make_cluster(cluster_items, source_profiles):
         "type": rep_class.get("type", "reporting"),
         "sentiment": rep_class.get("sentiment", "neutral"),
         "signal_score": sig,
+        "signal_level": rep_class.get("signal_level") if rep_class.get("signal_level") in SIGNAL_LEVELS else _level_from_score(sig, rep_class.get("tier")),
         "source_weight": sw,
         "effective_signal": round(effective_signal, 1),
         "risk": rep_class.get("risk", 5),
@@ -2083,6 +2154,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                 {"title": {"en": e["title"], "he": "", "ar": ""},
                  "link": e.get("link", ""), "source": e.get("source", ""), "date": e.get("date", ""),
                  "type": e.get("type", "reporting"), "signal_score": e.get("signal_score", 5),
+                 "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score", 5), e.get("tier")),
                  "source_weight": e.get("source_weight", 2), "effective_signal": e.get("effective_signal", 5),
                  "attestations": e.get("attestations", [])}
                 for e in _by_indices("keyEventIndices", reporting[:3])
@@ -2091,6 +2163,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                 {"quote": {"en": e["title"], "he": "", "ar": ""},
                  "link": e.get("link", ""), "source": e.get("source", ""), "date": e.get("date", ""),
                  "type": "opinion", "signal_score": e.get("signal_score", 5),
+                 "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score", 5), e.get("tier")),
                  "source_weight": e.get("source_weight", 2), "effective_signal": e.get("effective_signal", 5)}
                 for e in _by_indices("keyOpinionIndices", opinions[:2])
             ]
@@ -2334,6 +2407,7 @@ def _fallback_narrative(cat, events, prev_long_term):
                 "title": {"en": e["title"], "he": "", "ar": ""},
                 "link": e["link"], "source": e["source"], "date": e["date"],
                 "type": e["type"], "signal_score": e["signal_score"],
+                "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score"), e.get("tier")),
                 "source_weight": e["source_weight"],
                 "effective_signal": e["effective_signal"],
                 "attestations": e.get("attestations", []),
@@ -2345,6 +2419,7 @@ def _fallback_narrative(cat, events, prev_long_term):
                 "quote": {"en": e["title"], "he": "", "ar": ""},
                 "link": e["link"], "source": e["source"], "date": e["date"],
                 "type": "opinion", "signal_score": e["signal_score"],
+                "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score"), e.get("tier")),
                 "source_weight": e["source_weight"],
                 "effective_signal": e["effective_signal"],
             }
@@ -2427,9 +2502,11 @@ def detect_shifts(current_solutions, previous_solutions):
                     "date": now,
                 })
         
-        # High-signal articles (signal_score >= 9)
+        # The biggest developments of the window, by level rather than by an unused
+        # numeric band. "major" is the rubric the classifier now answers with; the >= 9
+        # test is kept so rows written before the levels can still be recognised.
         for ev in cur.get("narrative", {}).get("keyEvents", []):
-            if ev.get("signal_score", 0) >= 9:
+            if ev.get("signal_level") == "major" or ev.get("signal_score", 0) >= 9:
                 # Check if this event was in previous data
                 prev_titles = set()
                 for e in prev.get("events", []):
@@ -3278,6 +3355,7 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
                 "ai_risk": ev.get("risk", 5),
                 "type": ev.get("type", "reporting"),
                 "signal_score": ev.get("signal_score", 5),
+                "signal_level": ev.get("signal_level") or _level_from_score(ev.get("signal_score", 5), ev.get("tier")),
                 "source_weight": ev.get("source_weight", 2),
                 "effective_signal": ev.get("effective_signal", 0),
                 "tier": ev.get("tier") if ev.get("tier") in ("initiative", "context") else "context",
@@ -3370,7 +3448,7 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
 _DROP_EVENT = ("snippet", "cluster_size", "ai_risk", "source_weight")
 _DROP_NARRATIVE = ("milestones", "weeklyHistory")
 _DROP_ITEM = ("source_weight",)          # inside narrative.keyEvents/keyOpinions
-_DROP_ATTESTATION = ("signal_score", "source_weight")
+_DROP_ATTESTATION = ("signal_score", "signal_level", "source_weight")
 
 # How much of the event history rides inside data.json.
 RECENT_EVENTS_INLINE = 40         # activity-feed items shipped inline
@@ -3401,6 +3479,19 @@ def _slim_for_publish(data):
     return slim
 
 
+def _signal_counts(events):
+    """How many major / notable / minor developments a tracker actually has.
+
+    Published rather than a count of rows, because that is what tells a reader whether a quiet
+    tracker is quiet because nothing happened or because nothing important happened — and it
+    gives the card order something honest to sort on once the 1-10 mush is gone.
+    """
+    out = {lv: 0 for lv in SIGNAL_LEVELS}
+    for ev in events:
+        out[_signal_of(ev, ev.get("tier"))] += 1
+    return out
+
+
 def _publish_view(data):
     """Split what gets published: data.json keeps only what the first screen needs,
     each solution's full event history becomes a separate KV key.
@@ -3420,6 +3511,14 @@ def _publish_view(data):
         for ev in evs:
             _fix_event_publishers(ev)   # archive rows written before the label fix
             _fix_event_snippet(ev)      # rows whose snippet was a redirect blob
+            # Rows written before the three levels existed carry only a 1-10 number. Repair
+            # them here so the archive and the card can render a level for every row, and so
+            # the counts below read the level rather than re-deriving it row by row.
+            _signal_of(ev, ev.get("tier"))
+        # Computed over the full archive, before the inline trim below, and before the
+        # archive object is built: the levels are written into the rows as they are counted.
+        mix = _source_mix(evs)
+        sig = _signal_counts(evs)
         for ev in evs:
             ev["solutionId"] = sol["id"]     # the feed labels each item by solution
         if evs:
@@ -3431,8 +3530,8 @@ def _publish_view(data):
         initiative = sum(1 for ev in evs if ev.get("tier") == "initiative")
         sol["initiativeCount"] = initiative
         sol["contextCount"] = len(evs) - initiative
-        # Computed from the full archive, before the inline trim below.
-        sol["sourceMix"] = _source_mix(evs)
+        sol["sourceMix"] = mix
+        sol["signalCounts"] = sig
         if sol.get("keyMetric"):
             sol["keyMetric"]["value"] = str(len(evs))
         # Compat floor: an app.js copy cached before this change still builds its
@@ -3643,7 +3742,7 @@ def _absorb_event(host, incoming, source_profiles=None):
     if incoming.get("tier") == "initiative" and host.get("tier") != "initiative":
         host["tier"] = "initiative"
     if (incoming.get("effective_signal") or 0) > (host.get("effective_signal") or 0):
-        for key in ("signal_score", "effective_signal", "sentiment", "type"):
+        for key in ("signal_score", "effective_signal", "sentiment", "type", "signal_level"):
             if key in incoming:
                 host[key] = incoming[key]
     # Keep the earliest coverage — that is when the development happened.
