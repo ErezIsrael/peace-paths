@@ -148,7 +148,8 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
         date: "2026-11-24T09:00:00+00:00", source: "Blog", tier: "context", signal_level: "minor", type: "opinion" },
     ],
     milestones: [{ date: "2026-11-25", en: "Four states recognised the PLO in one week", he: "ארבע מדינות הכירו באש" },
-                 { date: "2026-11-19", en: "A turning point recorded only in English" }],
+                 { date: "2026-11-19", en: "A turning point recorded only in English" },
+                 { date: "2026-11-25", en: "A second turning point on the same day" }],
     weeklyHistory: [{ week: "2026-11-23", en: "Recognition wave stalled", he: "גל ההכרות נעצר" }],
   });
   const store = { "data.json": payload, "events/geneva-initiative.json": archive };
@@ -168,6 +169,19 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   check("/s/<id> CSP set (functions do not inherit _headers)",
         (good.headers.get("Content-Security-Policy") || "").includes("default-src 'self'"),
         good.headers.get("Content-Security-Policy")?.slice(0, 40) || "MISSING");
+  // The structured data promises anchors; the document has to contain them, or a search
+  // result that deep-links a turning point lands at the top of an unrelated page.
+  const fragments = [...html.matchAll(/"url":"https:\/\/peace-paths\.pages\.dev\/s\/[^"\\]+#([^"\\]+)/g)].map((m) => m[1]);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  check("/s/<id> JSON-LD anchors exist in the document",
+        fragments.length > 0 && fragments.every((f) => ids.includes(f)),
+        `${fragments.length} promised anchors, present: ${fragments.filter((f) => ids.includes(f)).length}`);
+  check("/s/<id> element ids are unique even when two turning points share a date",
+        ids.length === new Set(ids).size, `${ids.length} ids, ${new Set(ids).size} distinct`);
+  check("/s/<id> structured data uses absolute urls",
+        html.includes('"item":"https://peace-paths.pages.dev/s/geneva-initiative"') &&
+        html.includes('"url":"https://peace-paths.pages.dev/s/geneva-initiative#'),
+        "schema.org item/url must not be root-relative");
   // The page renders in one language, with a fall-back to English for text the pipeline
   // never managed to translate — both are asserted, because a reader on a Hebrew page
   // should still see every turning point, just in the language that exists.

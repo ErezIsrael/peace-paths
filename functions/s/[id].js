@@ -136,6 +136,20 @@ async function loadStrings(request, env) {
   return FALLBACK;
 }
 
+function milestoneId(m, i, used) {
+  // The JSON-LD ItemList points at these anchors, so a search result that lands on a
+  // turning point actually scrolls to it. One helper for both, or they drift and the
+  // markup promises an anchor the document does not have. Dates repeat - two turning
+  // points can land on the same day - so a repeated date gets a suffix rather than a
+  // duplicate id, which would be invalid HTML and would send every link to the first one.
+  const d = String((m && m.date) || "").replace(/[^0-9-]/g, "");
+  let id = `m-${d || String(i)}`;
+  let n = 1;
+  while (used && used.has(id)) id = `m-${d || String(i)}-${++n}`;
+  if (used) used.add(id);
+  return id;
+}
+
 function fmtDate(value, lang) {
   const d = new Date(value);
   if (isNaN(d)) return value || "";
@@ -179,10 +193,12 @@ function solutionPage(sol, archive, strings, lang, canonical, updated) {
     || pickText(sol.summary, lang)
     || `${t.pageOf} ${name} — Peace Paths`;
 
+  const msIds = (() => { const used = new Set(); return milestones.map((m, i) => milestoneId(m, i, used)); })();
+
   const timeline = milestones.length
     ? `<h2 class="lc-page-heading">${esc(t.timelineHeading)}</h2>
-       <ol class="lc-timeline">${milestones.map((m) => `
-         <li class="lc-tl-item lc-tl-milestone">
+       <ol class="lc-timeline">${milestones.map((m, i) => `
+         <li class="lc-tl-item lc-tl-milestone" id="${esc(msIds[i])}">
            <span class="lc-tl-date">${esc(fmtDate(m.date, lang))}</span>
            <p class="lc-tl-text">${esc(pickText(m, lang))}</p>
          </li>`).join("")}
@@ -232,12 +248,12 @@ function solutionPage(sol, archive, strings, lang, canonical, updated) {
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Peace Paths", item: `${SITE}/` },
-      { "@type": "ListItem", position: 2, name, item: canonical },
+      { "@type": "ListItem", position: 2, name, item: `${SITE}${canonical}` },
     ],
   };
   const items = milestones.slice(0, 10).map((m, i) => ({
     "@type": "ListItem", position: i + 1, name: pickText(m, lang),
-    url: `${canonical}#m-${esc(m.date || String(i))}`,
+    url: `${SITE}${canonical}#${msIds[i]}`,
   }));
   const itemList = items.length ? {
     "@context": "https://schema.org", "@type": "ItemList", name: `${t.timelineHeading}: ${name}`,
