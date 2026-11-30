@@ -414,6 +414,35 @@ change. Scope judging moves ±2 points between runs at temperature 0.
 - **Phase transitions are structured** (`shifts[].type == "phase"` with `from`/`to`/indices). Never
   put a pipeline log sentence into narrative text: it gets machine-translated into the Hebrew/Arabic
   editorial content and can contradict the direction chip.
+- **Importance is three levels — `major | notable | minor` — never a 1-10 grade.** The grade was
+  measured as mush (25% of 158 published events sat exactly on the default 5, 9 and 10 were never
+  used, and the one consumer that looked for "something big", `signal_score >= 9`, had never fired
+  once in any run). `event.signal_level` is the published contract; `signal_score` survives only as
+  a derived ranking weight from `SIGNAL_VALUE` (`_signal_of` writes the level first and the number
+  second — never the other way round) and is dropped from attestation entries by
+  `_DROP_ATTESTATION`. Do not reintroduce a numeric grade in a prompt or in the UI.
+- **The rubric lives in two places and must say the same thing in both** (`prompts.json`
+  `classifier.system` + `batch_user.user`, and `_DEFAULT_PROMPTS` in `ai-analyze-prod.py`). The
+  server reads `prompts.json`; a laptop without it reads `_DEFAULT_PROMPTS` — drift means the two
+  classify different news. `python tools/check-signal-levels.py` asserts the helpers, the contract
+  strings in both copies, and that `signal_level` is neither dropped from published rows nor
+  carried on attestations. `--live` sends the anchor headlines through the router.
+- **A `[context]` verdict can never be `major`.** The prompt says it and `_signal_of` enforces it,
+  because prompts.json is editable by anyone and the reader's card is not. Measured while writing
+  the tie-breaker sentence: the model alone promoted "Two Italians killed in Iranian drone attack
+  on Kuwait" to major; with the authority-bounded wording plus the code cap it comes back minor.
+- **Rows written before the levels existed are repaired at publish**, in `_publish_view`'s repair
+  loop (`_signal_of(ev, ev.get("tier"))`, next to `_fix_event_publishers`/`_fix_event_snippet`).
+  `_level_from_score` folds an old grade (≥8 initiative → major, ≥5 → notable, else minor) and
+  refuses major for context rows. No migration, no hand-editing of `app/data.json`.
+- **The frontend shows no chip rather than inventing a grade** (`signalChip` returns `''` when
+  `signal_level` is absent), labels come from `translations.json → signalLevels` and follow the
+  reader's language, and the rubric sentence is the chip's `title`. Card order reads
+  `signalCounts` (major×1000 + notable×100 + minor×10 + initiativeCount) — the old sum of
+  `keyEvents` scores rewarded volume and is kept only as the fallback for a cached payload.
+- **Any state-coloured sentence at 15px or more uses the `--*-text` variables, not the chip fills.**
+  The chip fills are only legible inside their own tint; the summary sentence measured 4.39:1
+  (light, advancing) and 4.29:1 (dark, reversing). The `-text` pair is the AA-tuned one.
 
 ### Pipeline runtime state (`.state/`, gitignored, server-owned)
 

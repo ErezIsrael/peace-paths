@@ -158,6 +158,17 @@ def scope_judge(mod, name, description, events, reading):
     return ins, off
 
 
+def _fold_score(score, tier=None):
+    """A fixture written before the three levels existed: fold its 1-10 grade."""
+    try:
+        s = float(score)
+    except (TypeError, ValueError):
+        return "(unscored)"
+    if s >= 8 and tier != "context":
+        return "major"
+    return "notable" if s >= 5 else "minor"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", help="JSON: {solutions: {id: [events]}} or {id: [events]}")
@@ -182,10 +193,12 @@ def main():
     sent = collections.Counter()
     sigs, hygiene = [], {"outlet": 0, "tracker": 0, "roundup": 0, "ticker": 0}
     tiers = collections.Counter()
+    levels = collections.Counter()
     attest = 0
     for e in all_events:
         sent[e.get("sentiment")] += 1
         sigs.append(e.get("signal_score") or 0)
+        levels[e.get("signal_level") or _fold_score(e.get("signal_score"), e.get("tier"))] += 1
         tiers[e.get("tier", "(untiered)")] += 1
         if e.get("attestations"):
             attest += 1
@@ -203,6 +216,15 @@ def main():
     print(f"  sentiment : {dict(sent)}  → negative share {100*sent['negative']/n:.0f}%")
     print(f"  signal    : min {min(sigs)} median {statistics.median(sigs)} max {max(sigs)}; "
           f"exactly 5 (the default): {100*sigs.count(5)/n:.0f}%; ≥9: {100*sum(1 for s in sigs if s>=9)/n:.0f}%")
+    # The three levels replaced that number. A scale where `major` is never used is the same
+    # failure in a new costume, so it is printed next to the distribution, not below it.
+    lv = [levels.get(k, 0) for k in ("major", "notable", "minor")]
+    print(f"  levels    : major {lv[0]} ({100*lv[0]/n:.0f}%)  notable {lv[1]} ({100*lv[1]/n:.0f}%)  "
+          f"minor {lv[2]} ({100*lv[2]/n:.0f}%)")
+    if lv[0] == 0:
+        print("              ⚠ 'major' is never used — the top of the scale is unreachable")
+    if lv[2] == 0:
+        print("              ⚠ 'minor' is never used — the scale is mush again")
     print(f"  tiers     : {dict(tiers)}")
     print(f"  attestations: {attest}/{n} events ({100*attest/n:.0f}%) carry a second source")
     print(f"  text hygiene: outlet-suffixed {hygiene['outlet']} ({100*hygiene['outlet']/n:.0f}%), "
