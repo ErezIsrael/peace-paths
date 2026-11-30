@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.9.1-source-mix"
+SCRIPT_VERSION = "2.9.2-dedupe-one-development"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -2138,6 +2138,17 @@ def _add_milestones(prev_milestones, updates, featured):
     return merged, len(merged) - len(_dedupe_milestones(list(prev_milestones)))
 
 
+def _milestone_doc(m):
+    """Token/entity profile of a milestone line, for the archive similarity rule."""
+    blob = (m.get("en") or "").strip()
+    return {"toks": set(_event_tokens(blob)), "ents": _event_entities(blob),
+            "norm": _normalize_title(blob)}
+
+
+MILESTONE_WINDOW_HOURS = 36     # a re-proposal arrives the next run, a day later
+MILESTONE_SIM_THRESHOLD = 0.35  # only ever with a shared entity — see _dedupe_milestones
+
+
 def _dedupe_milestones(milestones):
     """One entry per turning point, oldest first.
 
@@ -2146,17 +2157,47 @@ def _dedupe_milestones(milestones):
     duplicates ("Iran fired drones at a US radar in Bahrain for the third time in five
     days." appeared twice) and pushed real history out of the memory that feeds the
     narrative prompt. Deduping here also cleans up memory written before the rule existed.
+
+    Two rules, because one is not enough. The title rule catches verbatim repeats. The
+    paraphrase rule ("Israel bombed a Hezbollah underground missile site in the Bekaa
+    Valley" / "Israel struck a Hezbollah stronghold in the Bekaa Valley", same day) needs
+    the archive similarity rule — but *only* with a shared entity inside a short window:
+    without the entity gate, "Israel and Kazakhstan signed a double taxation agreement"
+    and "Saudi Arabia and Syria signed a defense cooperation agreement" score 0.63 on
+    words alone and would be merged into one false turning point; without the date gate,
+    two genuinely separate escalations four days apart (Bahrain base attacked on the 15th,
+    missiles on Kuwait and Bahrain on the 18th) merge too.
     """
+    docs = {id(m): _milestone_doc(m) for m in milestones}
+    df = collections.Counter()
+    for d in docs.values():
+        df.update(d["toks"])
+    n = max(len(docs), 1)
+
+    def wt(term):
+        return 1.0 / (1.0 + df[term] / n)
+
     kept = []
     for m in sorted(milestones, key=lambda x: (x.get("date") or "", x.get("en") or "")):
         en = (m.get("en") or "").strip()
         if not en:
             continue
-        norm = _normalize_title(en)
-        if any(_title_similarity(norm, _normalize_title(k["en"])) >= 0.62 for k in kept):
-            continue
-        kept.append(dict(m))
-    return kept
+        doc = docs[id(m)]
+        dup = False
+        for k, kdoc in kept:
+            if _title_similarity(doc["norm"], _normalize_title(k["en"])) >= 0.62:
+                dup = True
+                break
+            if _hours_between(m.get("date"), k.get("date")) > MILESTONE_WINDOW_HOURS:
+                continue
+            if not (doc["ents"] & kdoc["ents"]):
+                continue
+            if _doc_sim(doc, kdoc, wt) >= MILESTONE_SIM_THRESHOLD:
+                dup = True
+                break
+        if not dup:
+            kept.append((dict(m), doc))
+    return [k for k, _ in kept]
 
 
 def _localize_memory(solutions, budget_s=240):
@@ -3924,6 +3965,23 @@ def main():
     _write_heartbeat(os.getpid(), mode, "clustering")
     all_clustered, clustered_by_solution = cluster_events(classified_pairs, source_profiles=source_profiles)
     _save_stage("clustered", [{"solution": s, "events": len(e)} for s, e in clustered_by_solution.items()])
+
+    # 4.5 One development, one row. Clustering only merges reports that arrive within six
+    # hours of each other, so the same development published by three outlets across one
+    # day became three rows — measured on the live archive, 4 of 43 rows in the 20-point
+    # plan were the stabilisation-force approval, and 3 of 53 in the Iran-US tracker were
+    # repeats. Archive resolution (stricter 0.55 rule, 8-day window, entity gate) folds the
+    # losers into the survivor as attestations, which is also where cross-source
+    # confirmation comes from. It used to run only on the fast merge path, so the daily
+    # build re-introduced the duplicates on every overwrite.
+    resolved = 0
+    for cid in list(clustered_by_solution):
+        clustered_by_solution[cid], merged = _dedupe_events(clustered_by_solution[cid],
+                                                            source_profiles=source_profiles)
+        resolved += merged
+    if resolved:
+        print(f"  \U0001f517 Archive resolution after clustering: {resolved} repeat report(s) "
+              f"folded into the survivor")
     
     # 5. AI Phase Determination (daily only)
     _write_heartbeat(os.getpid(), mode, "phases")
