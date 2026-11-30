@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.7';
+const APP_VERSION = 'v0.8.8';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -879,7 +879,7 @@ function buildLayeredCard(solution) {
     if (!hasFreshEvents) {
       title.textContent = `⚡ ${t('recentItems')} ${t('archived')}`;
     } else {
-      title.textContent = `⚡ ${t('weekly')} ${t('signals')}`;
+      title.textContent = `⚡ ${t('signalsHeading')}`;
     }
     layer.appendChild(title);
 
