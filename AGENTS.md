@@ -300,10 +300,33 @@ Rules that keep this working:
   the banner re-evaluated on the 15-min refresh even when `lastUpdated` is unchanged — that is when it
   becomes true. Labels: `staleData`/`staleDataDesc`/`snapshotTitle`/`snapshotDesc`, all three languages.
 - **`node tools/test-functions.mjs` is the repo's only runnable test — run it after touching anything
-  in `functions/`.** It drives the real function code against a stubbed KV (11 cases: truncated,
-  missing, not-JSON, `"solutions":[]`, too short, nothing in KV, both broken, corrupt-middle
-  pass-through, health 404/200, events id guard). Its one deliberate assertion is the pass-through
+  in `functions/`.** It drives the real function code against a stubbed KV and stubbed `ASSETS`
+  (27 cases: truncated, missing, not-JSON, `"solutions":[]`, too short, nothing in KV, both broken,
+  corrupt-middle pass-through, health 404/200, events id guard, and 15 cases for `/s/<id>` +
+  `/sitemap.xml` + the translation key sets). Its one deliberate assertion is the pass-through
   limit: corruption with a valid head *and* tail is served as-is.
+- **`/s/<id>` is a published route with a status contract** (`functions/s/[id].js`): 200 for a
+  tracker that exists in the payload, 404 with the site's own 404 document (`robots: noindex`) for
+  an unknown **or malformed** id — a malformed id must never reach KV, or the route becomes a key
+  prober — and 503 with `X-Peace-Paths-Data: none` when nothing is published. `_routes.json` must
+  keep `/s/*` and `/sitemap.xml` in `include`.
+- **A Function response does not inherit `app/_headers`.** `/s/<id>` sets its own CSP, `nosniff`,
+  `X-Frame-Options` and `Referrer-Policy`. If a new function serves HTML, copy those headers.
+- **Every published string reaching that page is escaped, and its UI words come from
+  `app/translations.json`** (read through `ASSETS.fetch`, with a small built-in fallback). The test
+  asserts all three language blocks carry identical key sets (124 × 3), so a key added for English
+  cannot ship untranslated. Do not add page-specific strings to the function.
+- **Structured data is only allowed to promise what the same render emits.** JSON-LD `item`/`url`
+  must be absolute, and any `#anchor` in it must be an id produced by `milestoneId()` in the same
+  response (dates repeat, so it suffixes). Three real defects — root-relative URLs, anchors that
+  existed nowhere, duplicate element ids — were found only by asserting the page's own bytes.
+- **`/sitemap.xml` is derived, never hand-written** (`functions/sitemap.xml.js` reads the payload:
+  home + every tracker × 3 languages, with `lastmod` and `hreflang`). It answers 503 rather than
+  publish a plausible sitemap of pages that would 404. Same rule for the card links: every tracker
+  card name links to `/s/<id>` — a route with no inbound link is not indexable.
+- **`app/robots.txt` is the live robots.txt** (measured 2026-11-30: the repo file is served and the
+  Cloudflare dashboard's generated robots did *not* override it). Re-check with
+  `curl -s https://peace-paths.pages.dev/robots.txt` if the dashboard's Robots setting is touched.
 - **Cache-busting:** `app/index.html` must load `app.js?v=X` and `styles.css?v=X` at the current
   `APP_VERSION`. They drifted to `?v=0.7.3` while the app was `v0.8.1`, so returning visitors kept
   old JS/CSS.
@@ -501,3 +524,7 @@ Copy `.env.example` → `.env` and fill in:
 4. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
 5. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
 6. **Frontend broken?** Commit + push to GitHub → auto-deploys.
+7. **`/s/<tracker>` 404s?** That id must exist in the published payload (`/data.json` →
+   `solutions[].id`). Check `/data.json` is served (`X-Peace-Paths-Data: kv`), that `_routes.json`
+   still includes `/s/*`, then run `node tools/test-functions.mjs` and
+   `node tools/render-pages.mjs` to see the page locally.
