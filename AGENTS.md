@@ -437,7 +437,9 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   refuses major for context rows. No migration, no hand-editing of `app/data.json`.
 - **The frontend shows no chip rather than inventing a grade** (`signalChip` returns `''` when
   `signal_level` is absent), labels come from `translations.json → signalLevels` and follow the
-  reader's language, and the rubric sentence is the chip's `title`. Card order reads
+  reader's language, and the rubric sentence is the chip's `title`. The activity feed marks
+  **only `major` rows** — 40 rows carrying three chips each is a table, not a news list — while the
+  card and the archive show all three, where rows are compared against one another. Card order reads
   `signalCounts` (major×1000 + notable×100 + minor×10 + initiativeCount) — the old sum of
   `keyEvents` scores rewarded volume and is kept only as the fallback for a cached payload.
 - **Any state-coloured sentence at 15px or more uses the `--*-text` variables, not the chip fills.**

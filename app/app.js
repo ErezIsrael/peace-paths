@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.5';
+const APP_VERSION = 'v0.8.6';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -476,10 +476,14 @@ function renderActivityFeed() {
     const item = document.createElement('div');
     item.className = `activity-item sentiment-${ev.sentiment || 'neutral'}`;
     const evText = esc(getLangText(ev.text));
+    /* The feed carries the exception, not the rule: 40 rows with three chips each is a table,
+       not a news list. Only `major` is marked here - the rows where the initiative itself moved.
+       notable/minor are readable in the card and in the archive, where they are compared. */
     item.innerHTML = `
       <span class="activity-time">${formatTime(ev.date)}</span>
       <span class="activity-solution">${esc(ev.solutionName)}</span>
       ${ev.tier === 'context' ? `<span class="lc-tier-chip">${esc(t('contextBadge'))}</span>` : ''}
+      ${ev.signal_level === 'major' ? signalChip(ev) : ''}
       ${ev.link ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener" class="activity-link">${evText}</a>` : `<span class="activity-text">${evText}</span>`}
     `;
     container.appendChild(item);
