@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.1.1-trilingual-memory"
+SCRIPT_VERSION = "3.1.2-translation-observability"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -3292,6 +3292,18 @@ def _batch_translate(texts, target_lang):
     # Map back to original order
     return [all_translations.get(t, t) for t in texts]
 
+# What the batch translation stage actually managed, published in the health report.
+# Measured on 56 real published texts (11.5 KB) on 2026-11-30: every chunk came back
+# complete (56/56 Hebrew, 56/56 Arabic), so the "chunk returned 6 of 10 lines" failure
+# mode is gone since chunks were bounded by characters as well as by count. Forcing
+# JSON grammar for this call changed nothing about completeness and took the same time,
+# but it made the model write Hebrew abbreviations with a double quote (ארצ"הב, כטב"ם)
+# instead of the geresh the prompt asks for — so json_mode is deliberately NOT used here.
+# The counters exist so a regression in any of that is visible in /health.json.
+_TRANSLATION_STATS = {"batches": 0, "pairs": 0, "batchShort": 0,
+                      "lineRejected": 0, "singleFallbacks": 0}
+
+
 def _batch_translate_dual(texts):
     """Translate a list of English texts to both Hebrew and Arabic in batch.
     Returns dict {text: {en, he, ar}}.
@@ -3360,6 +3372,7 @@ Civil Society → المجتمع المدني"""
 
     for chunk in _group(todo):
         input_json = json.dumps(chunk, ensure_ascii=False)
+        _TRANSLATION_STATS["batches"] += 1
 
         prompt = f"""Translate each English news line to BOTH Hebrew and Arabic.
 
@@ -3399,6 +3412,10 @@ Rules:
         for orig, he, ar in zip(chunk, he_lines, ar_lines):
             he = he.strip()
             ar = ar.strip()
+            _TRANSLATION_STATS["pairs"] += 1
+            if not he or not ar:
+                _TRANSLATION_STATS["batchShort"] += 1
+
             def _clean(s, script_lo, script_hi):
                 if not s or s == orig:
                     return None
@@ -3415,8 +3432,16 @@ Rules:
                     if script_lo == '\u0600' and o in range(0x0590, 0x0600):
                         return None
                 return s
-            he = _clean(he, '\u0590', '\u05FF') or _translate(orig, "hebrew")
-            ar = _clean(ar, '\u0600', '\u06FF') or _translate(orig, "arabic")
+            clean_he = _clean(he, '\u0590', '\u05FF')
+            clean_ar = _clean(ar, '\u0600', '\u06FF')
+            if clean_he is None:
+                _TRANSLATION_STATS["lineRejected"] += 1
+                _TRANSLATION_STATS["singleFallbacks"] += 1
+            if clean_ar is None:
+                _TRANSLATION_STATS["lineRejected"] += 1
+                _TRANSLATION_STATS["singleFallbacks"] += 1
+            he = clean_he or _translate(orig, "hebrew")
+            ar = clean_ar or _translate(orig, "arabic")
 
             trilingual_map[orig] = {"en": orig, "he": he, "ar": ar}
             _translation_cache[_tcache_key("he", orig)] = he
@@ -4834,6 +4859,7 @@ def main():
         "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
         "narratives": dict(_NARRATIVE_STATS),
         "phases": dict(_PHASE_STATS),
+        "translation": dict(_TRANSLATION_STATS),
         "staleAfterHours": 26,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
     }
@@ -4859,6 +4885,13 @@ def main():
     if _PHASE_STATS["rejected"]:
         health["warnings"].append(
             f"{_PHASE_STATS['rejected']} phase answer(s) rejected as out of range or unknown")
+    if _TRANSLATION_STATS["batches"] and _TRANSLATION_STATS["singleFallbacks"]:
+        # Each fallback is one LLM call for one line: slower, and without the batch's
+        # context. Worth a warning when it stops being rare.
+        health["warnings"].append(
+            f"{_TRANSLATION_STATS['singleFallbacks']} of "
+            f"{2 * _TRANSLATION_STATS['pairs']} translation line(s) fell back to a "
+            "one-line call")
     for sol in data.get("solutions", []):
         if not (sol.get("events") or []):
             health["warnings"].append(f"{sol['id']}: no events")
