@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "2.9.2-dedupe-one-development"
+SCRIPT_VERSION = "2.9.4-clean-snippets"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -599,13 +599,31 @@ def _parse_rss_date(date_str):
 # ═══════════════════════════════════════════════════════════════════════
 
 def _extract_text(raw_html):
+    """Visible text of an RSS description/encoded content block.
+
+    Google News wraps its headline in an anchor whose href is a ~300-character base64
+    redirect, and escapes the markup inside the CDATA. BeautifulSoup unescapes it while
+    parsing and therefore hands the anchor back as *text* — which is how every snippet
+    from the eight Google News feeds reached the classifier and the archive as a redirect
+    blob instead of prose (measured: the first 170 characters of a Gaza item were
+    `<a href="https://news.google.com/rss/articles/CBMimgFBVV95cUxOSE1lWjBpMF8…`). It also
+    invented "entities" (CBMitgJBVV95…, nzkxcgzoyuhmbznoedlav) that the resolution rule's
+    entity gate then treated as names.
+
+    So: unescape (twice, because some feeds double-escape), strip tags, drop URL debris.
+    Snippets are prose context — the link itself is stored separately in `link`.
+    """
+    txt = raw_html or ""
+    for _ in range(2):
+        un = html.unescape(txt)
+        if un == txt:
+            break
+        txt = un
     if HAS_BS4:
-        soup = BeautifulSoup(raw_html, "html.parser")
-        text = soup.get_text(separator=" ", strip=True)
-    else:
-        text = html.unescape(raw_html)
-        text = re.sub(r"<[^>]+>", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+        txt = BeautifulSoup(txt, "html.parser").get_text(separator=" ", strip=True)
+    txt = re.sub(r"<[^>]+>", " ", txt)
+    txt = re.sub(r"https?://\S+", " ", txt)
+    return re.sub(r"\s+", " ", txt).strip()
 
 
 def _read_response(f):
@@ -995,6 +1013,21 @@ def _publisher_label(source):
     if not source:
         return source
     return _feed_publisher_map().get(_norm_name(source)) or source
+
+
+def _fix_event_snippet(ev):
+    """Re-clean an archived snippet written before `_extract_text` handled escaped markup.
+
+    Memory rows keep the snippet for archive resolution, and for eight feeds that field was
+    a Google News redirect blob. Cleaning it here (in the pipeline, not by hand) lets the
+    archive converge without a migration.
+    """
+    snip = ev.get("snippet")
+    if not snip:
+        return
+    clean = _extract_text(snip)
+    if clean != snip:
+        ev["snippet"] = clean[:1200]
 
 
 def _fix_event_publishers(ev):
@@ -3386,6 +3419,7 @@ def _publish_view(data):
         evs = sorted(sol.get("events") or [], key=_event_sort_key, reverse=True)
         for ev in evs:
             _fix_event_publishers(ev)   # archive rows written before the label fix
+            _fix_event_snippet(ev)      # rows whose snippet was a redirect blob
         for ev in evs:
             ev["solutionId"] = sol["id"]     # the feed labels each item by solution
         if evs:
@@ -3523,11 +3557,20 @@ def _ev_plain_text(ev):
 
 
 def _ev_doc(ev):
+    """Token profile of a stored event — two sets, because they answer different questions.
+
+    `toks` is the headline alone. When another outlet re-phrases a development it keeps the
+    headline's substance and swaps the blurb: the Gaza stabilisation-force decision scored
+    0.58 on headlines and 0.40 once the blurbs were included, so the blurb was hiding the
+    match and four copies of one cabinet decision stayed in the archive.
+    `wide` is headline+snippet, which catches a headline too short or too generic to decide
+    on its own. `_doc_sim` takes whichever measure matches better.
+    """
     raw = _ev_plain_text(ev)
     snip = ev.get("snippet") or ""
     blob = f"{raw} . {snip[:200]}"
-    return {"toks": set(_event_tokens(blob)), "ents": _event_entities(blob),
-            "norm": _normalize_title(raw)}
+    return {"toks": set(_event_tokens(raw)), "wide": set(_event_tokens(blob)),
+            "ents": _event_entities(blob), "norm": _normalize_title(raw)}
 
 
 def _hours_between(d1, d2):
@@ -3537,8 +3580,23 @@ def _hours_between(d1, d2):
     return abs((a - b).total_seconds()) / 3600
 
 
+def _weighted_jaccard(ta, tb, wt):
+    if not ta or not tb:
+        return 0.0
+    inter = ta & tb
+    if not inter:
+        return 0.0
+    return sum(wt(t) for t in inter) / sum(wt(t) for t in ta | tb)
+
+
 def _doc_sim(a, b, wt):
-    """Same similarity rule as cluster_events, applied to stored events."""
+    """Same similarity rule as cluster_events, applied to stored events.
+
+    Whichever of the two measures matches better wins — headline alone, or headline plus
+    snippet — because the failure modes are opposites: blurbs dilute a re-phrased match
+    (see _ev_doc), while a terse headline can only be resolved by its body. The entity gate
+    still halves the score when the two rows name no entity in common.
+    """
     ta, tb = a["toks"], b["toks"]
     if not ta or not tb:
         return 0.0
@@ -3547,10 +3605,8 @@ def _doc_sim(a, b, wt):
     small, big = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
     if len(small) >= 4 and small <= big:
         return 1.0
-    inter = ta & tb
-    if not inter:
-        return 0.0
-    score = sum(wt(t) for t in inter) / sum(wt(t) for t in ta | tb)
+    score = max(_weighted_jaccard(ta, tb, wt),
+                _weighted_jaccard(a.get("wide") or ta, b.get("wide") or tb, wt))
     if a["ents"] and b["ents"] and not (a["ents"] & b["ents"]):
         score *= 0.5
     return score
@@ -3607,39 +3663,83 @@ def _absorb_event(host, incoming, source_profiles=None):
 
 ARCHIVE_SIM_THRESHOLD = 0.55      # stricter than clustering: a false merge deletes an event
 ARCHIVE_DEDUP_WINDOW_HOURS = 24 * 8
+ARCHIVE_DEDUP_MAX_PASSES = 4
+
+
+def _group_doc(idxs, docs):
+    """The combined identity of everything folded into one archive row.
+
+    Phrasings chain: "Israel approves 'pilot' deployment of Gaza stabilisation force"
+    matches the survivor at 0.58, while "Israel says it will accept international force in
+    Gaza" only matches at 0.43 against that survivor's headline — but clears the bar
+    against the pair of headlines taken together. A row that carries the token sets of
+    everything it absorbed is what folds five reports of one decision into one row instead
+    of three.
+    """
+    return {"toks": set().union(*[docs[i]["toks"] for i in idxs]),
+            "wide": set().union(*[docs[i].get("wide") or docs[i]["toks"] for i in idxs]),
+            "ents": set().union(*[docs[i]["ents"] for i in idxs]),
+            "norm": docs[idxs[0]]["norm"]}
 
 
 def _dedupe_events(events, source_profiles=None, threshold=ARCHIVE_SIM_THRESHOLD,
                    window_hours=ARCHIVE_DEDUP_WINDOW_HOURS):
-    """Resolve one development once per archive, oldest coverage as the survivor."""
+    """Resolve one development once per archive, oldest coverage as the survivor.
+
+    Two properties this has to have, both learned from the live archive:
+    - **iterate to a fixed point.** IDF weights are computed over the rows in front of
+      them, so duplicate phrasings drag each other's weight down; once the first fold
+      removes them, the same rule finds pairs the first pass missed (measured: passes of
+      3 then 0 on the Gaza tracker). One pass is not enough.
+    - **merge groups, not rows**, so an absorbed phrasing keeps counting towards the
+      survivor (see _group_doc).
+
+    The threshold stays at 0.55 for a reason: at 0.50 the rule merged "Kazakhstan's
+    pharmaceutical ambitions could shape Israel's next chapter in the Abraham Accords"
+    with "Kazakhstan seeks higher oil output capacity estimate ahead of 2027 OPEC+ quota"
+    — one word shared, two different developments. Judge any change with
+    `python tools/check-archive-dedupe.py`.
+    """
     if len(events) < 2:
         return events, 0
     docs = [_ev_doc(e) for e in events]
-    df = collections.Counter()
-    for d in docs:
-        df.update(d["toks"])
-    n = max(len(docs), 1)
+    groups = [[i] for i in sorted(range(len(events)),
+                                 key=lambda i: events[i].get("date") or "")]
+    merged = 0
+    for _ in range(ARCHIVE_DEDUP_MAX_PASSES):
+        keys = sorted(range(len(groups)),
+                      key=lambda k: min(events[i].get("date") or "" for i in groups[k]))
+        df = collections.Counter()
+        for k in keys:
+            df.update(_group_doc(groups[k], docs)["toks"])
+        n = max(len(keys), 1)
 
-    def wt(term):
-        return 1.0 / (1.0 + df[term] / n)
+        def wt(term, _df=df, _n=n):
+            return 1.0 / (1.0 + _df[term] / _n)
 
-    order = sorted(range(len(events)), key=lambda i: events[i].get("date") or "")
-    used = [False] * len(events)
-    kept, merged = [], 0
-    for i in order:
-        if used[i]:
-            continue
-        used[i] = True
-        for j in order:
-            if used[j]:
-                continue
-            if _hours_between(events[i].get("date"), events[j].get("date")) > window_hours:
-                continue
-            if _doc_sim(docs[i], docs[j], wt) >= threshold:
-                used[j] = True
-                _absorb_event(events[i], events[j], source_profiles)
-                merged += 1
-        kept.append(events[i])
+        hit = None
+        for a in range(len(keys)):
+            for b in range(a + 1, len(keys)):
+                ka, kb = keys[a], keys[b]
+                dates = [events[i].get("date") or "" for i in groups[ka] + groups[kb]]
+                if _hours_between(min(dates), max(dates)) > window_hours:
+                    continue
+                if _doc_sim(_group_doc(groups[ka], docs), _group_doc(groups[kb], docs), wt) >= threshold:
+                    hit = (ka, kb)
+                    break
+            if hit:
+                break
+        if not hit:
+            break
+        ka, kb = hit
+        host = events[groups[ka][0]]
+        for j in groups[kb]:
+            _absorb_event(host, events[j], source_profiles)
+            merged += 1
+        groups[ka].extend(groups[kb])
+        groups[kb] = []
+        groups = [g for g in groups if g]
+    kept = [events[g[0]] for g in groups]
     kept.sort(key=lambda e: e.get("date") or "", reverse=True)
     return kept, merged
 

@@ -1,0 +1,1663 @@
+{
+ "fixture": "archive-2026-11-30",
+ "note": "published events of 2026-11-30, as archived in the pipeline memory on the AI server. Judge archive resolution against this: a false merge deletes an event, a missed merge leaves the same development counted twice.",
+ "solutions": [
+  {
+   "id": "iran-us-peace-process",
+   "name": {
+    "en": "Iran-US Peace Process",
+    "he": "תהליך השלום בין איראן לארה\"ב",
+    "ar": "عملية السلام الإيرانية الأمريكية"
+   },
+   "events": [
+    {
+     "date": "2026-11-30T06:59:05+02:00",
+     "text": {
+      "en": "Iran demands IAEA condemn US and Israeli strikes before inspections",
+      "he": "איראן דורשת מסוכנות האנרגיה האטומית הבינלאומית לגנות את התקיפות האמריקאיות והישראליות לפני הפיקוח",
+      "ar": "إيران تطالب الوكالة الدولية للطاقة الذرية بإدانة الضربات الأمريكية والإسرائيلية قبل عمليات التفتيش"
+     },
+     "sentiment": "negative",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437426",
+     "snippet": "Iran's nuclear chief insists the IAEA must condemn American and Israeli strikes on Iranian nuclear facilities before demanding access to the damaged sites.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T06:31:32+00:00",
+     "text": {
+      "en": "US claims to destroy Iranian mine-laying vessel in Hormuz",
+      "he": "ארה\"ב טוענת שהשמידה כלי שיט איראני שמוקש מוקשים במיצרי הורמוז",
+      "ar": "واشنطن تدعي تدمير سفينة إيرانية لزرع الألغام في مضيق هرمز"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxNbTFRV0Q4QTNwcHFjVGtvZ0NlSXpDZHpjWkxXeFlNdEYyQmZhWUY2RVotaVFtZnJjUlF3R1RlWXdUeC1ZNy1KYjFYdFpMTHJSNnNYVU9VOHlHTkU1eE5kVWgwWG9HLWVYeVhoSS1vdjhvMndqRkxJYm81R3hmQ0lnN2N2N3ByMTZDQXVIMkZxc3RPR0I3TUQ0VFdQd2YwU0x1MUVJTWNQdVZONGRQdHI1YkVkYlNQWnRLN1pn0gHAAUFVX3lxTFA1bGxkYUFYZGFpSGlPOGw2bzVkVlN5TWRNeDhqWktaa3pnYlBoaVROU29iQ0EtTTZqVjNSSmc2TkY4WUY0d0VJYm15bFhYSk1vQUJJVFE5TGhiQnJTZmozbXpZUWZnTGxDQU1lNHl2RVl0QUxDU2wwRGJkVXBVVTg2dXV4RlI1cVBCMmF2cGF5RGJVS1V2dEJ1eU1rUUR1ZE14SmVFTFFNZ3owWFRlRHZIbWRrdGNZODl6MVdQWVROOQ?oc=5",
+     "snippet": "Iran war live: US claims to destroy Iranian mine-laying vessel in Hormuz Al Jazeera",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T06:24:35+00:00",
+     "text": {
+      "en": "US strikes Iranian vessel, says it was laying sea mines",
+      "he": "ארה\"ב תקפה כלי שיט איראני וציינה כי הוא הניח מוקשים ימיים",
+      "ar": "الولايات المتحدة تضرب سفينة إيرانية وتقول إنها كانت تزرع ألغاما بحرية"
+     },
+     "sentiment": "negative",
+     "source": "Al Bawaba",
+     "link": "https://www.albawaba.com/news/us-strikes-iranian-vessel-says-it-was-1642392",
+     "snippet": "ALBAWABA - U.S. Central Command (CENTCOM) announced on Monday that American forces attacked a vessel in the Strait of Hormuz on Sunday...",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T06:01:13+02:00",
+     "text": {
+      "en": "U.S. economic pressure is wearing down Iranian society, but may not spark protests in the streets",
+      "he": "הלחץ הכלכלי האמריקאי שוחק את החברה האיראנית, אך עשוי לא לעורר הפגנות ברחובות",
+      "ar": "الضغط الاقتصادي الأمريكي يستنزف المجتمع الإيراني، لكنه قد لا يشعل احتجاجات في الشوارع"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/middle-east-news/iran/2026-11-30/ty-article/.premium/u-s-pressure-deepens-irans-economic-woes-but-may-not-spark-mass-protests/000001a2-28af-d4e3-a3a6-fbaf95ba0000",
+     "snippet": "The Trump administration is learning that the path from sanctions to regime collapse is longer than it seems. The economic hardship intended to drive Iranians into the streets may instead force them to focus on the daily struggle to survive",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T05:44:27+00:00",
+     "text": {
+      "en": "US destroys Iranian unmanned vessel attempting to lay mines in Strait of Hormuz, CENTCOM says",
+      "he": "קנטקום: ארה\"ב השמידה כלי טיס בלתי מאויש איראני שניסה להניח מוקשים במצר הורמוז",
+      "ar": "القيادة المركزية الأمريكية (سنتكوم): تدمير سفينة إيرانية غير مأهولة حاولت زرع ألغام في مضيق هرمز"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/middle-east/iran-news/article-916548",
+     "snippet": "According to CENTCOM, US forces identified Iran's IRGC as the operator of the vessel and destroyed it with precision strikes before it could lay mines.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T05:09:26+00:00",
+     "text": {
+      "en": "US Jet Destroys Iranian Drone Boat Planting Mines in Hormuz Strait",
+      "he": "מטוס קרב אמריקאי השמיד ספינת ריחוף איראנית שהניחה מוקשים במיצר הורמוז",
+      "ar": "طائرة أمريكية تدمر زورقا إيرانيا بدون طيار يزرع ألغاما في مضيق هرمز"
+     },
+     "sentiment": "negative",
+     "source": "JFeed",
+     "link": "https://www.jfeed.com/middleeast/us-jet-destroys-iranian-mine-boat-hormuz",
+     "snippet": "A US fighter jet destroyed an unmanned vessel belonging to Iran's Islamic Revolutionary Guard Corps (IRGC) as it tried to lay naval mines in the Strait of Hormuz, US Central Command (CENTCOM) announced on Sunday, November 29. According to CENTCOM, the jet struck the vessel before it was able to plant the mines. The US military said more than 4,000 commercial vessels have sailed through the strait under American protection in recent months. It said the main shipping lanes remain free of mines and that CENTCOM forces are continuing to work to stop Iranian attempts to endanger freedom of navigation in the area. The strike comes amid rising tension in the Persian Gulf as Iran tries to challenge the naval blockade the United States imposed on it in April. Figures identified with the Revolutionary Guards have issued sharp threats, warning that any American attempt to stop Iranian convoys will be met with attacks on the oil and energy facilities of the Gulf states. The blockade shut Iran's two main ports, Bandar Abbas and Chabahar, which together handled about 80% of the country's trade. Since then, Iran has been looking for alternative land and sea crossings. These include seven main rou",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T04:56:18+00:00",
+     "text": {
+      "en": "Haley Demands Trump End Iran Talks as Iran Rules Out Uranium Transfer - https://houseofsaud.com/",
+      "he": "היילי דורשת מטראמפ לסיים את המשא ומתן עם איראן; טהרן שוללת העברת אורניום - houseofsaud.com",
+      "ar": "هايلي تطالب ترامب بإنهاء المحادثات مع إيران؛ وطهران تستبعد نقل اليورانيوم - houseofsaud.com"
+     },
+     "sentiment": "negative",
+     "source": "https://houseofsaud.com/",
+     "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTE9TUENHZ253Z1laamoxaXQxNVExUEtXY3dFSWg0WmtOa0lRWXpUS0FnTXlpN1daczFTbWJ6aEFCcWVMbEVadTNkblhpbEFsRjYtSWY4RjFsb0xYQkNTLWNVSzJNZWxHVk5CRGFrRDhNN1NoeXhU?oc=5",
+     "snippet": "Haley Demands Trump End Iran Talks as Iran Rules Out Uranium Transfer",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T04:25:31+00:00",
+     "text": {
+      "en": "Saudi civil defence lift threat alerts in Najran city, Wadi al-Dawasir and As-Sulayyil governorates",
+      "he": "ההגנה האזרחית בסעודיה ביטלה את התראות האיום בעיר נג'ראן ובמחוזות ואדי א-דוואסיר וא-סוליייל",
+      "ar": "الدفاع المدني السعودي يرفع حالة التأهب في مدينة نجران ومحافظتي وادي الدواسر والسليل"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/saudi-civil-defence-lift-threat-alerts-najran-city-wadi-al-dawasir-and",
+     "snippet": "Saudi civil defence lift threat alerts in Najran city, Wadi al-Dawasir and As-Sulayyil governorates Saudi Arabia's civil defence said that threats passed in Najran city, Wadi al-Dawasir and As-Sulayyil governorates shortly after issuing alerts of potential danger.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T04:15:14+00:00",
+     "text": {
+      "en": "מציאות עגומה: יותר ממחצית מההורים נפגעו כלכלית במלחמה עם איראן | סקר",
+      "he": "מציאות קשה: יותר ממחצית מההורים נפגעו כלכלית במלחמה עם איראן | סקר",
+      "ar": "واقع مرير: أكثر من نصف الآباء تضرروا اقتصادياً في الحرب مع إيران | استطلاع"
+     },
+     "sentiment": "negative",
+     "source": "Walla",
+     "link": "https://www.walla.co.il/news/israel/383963700",
+     "snippet": "יותר ממחצית מההורים לילדים בגיל הרך שהשתתפו בסקר שערך מרכז טאוב דיווחו על פגיעה כלכלית במשפחתם במהלך מלחמת ישראל-איראן השנייה, ורבים מהם העידו על ירידה בסבלנות כלפי ילדיהם, ביכולת הריכוז ובתפקוד בעבודה. ממצאי הסקר, שמתפרסם היום (שני), מצביעים על העומס הכלכלי, התעסוקתי והנפשי שעמו התמודדו המשפחות במהלך מבצע \"שאגת הארי\".",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T03:57:40+00:00",
+     "text": {
+      "en": "Iran’s ‘two-day proposal’ to open Strait of Hormuz on table, Araghchi says",
+      "he": "אראג'צ'י: הצעת איראן לפתיחת מצר הורמוז במשך יומיים נמצאת על השולחן",
+      "ar": "أراغجي: مقترح إيران لفتح مضيق هرمز لمدة يومين مطروح على الطاولة"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/news/2026/11/30/irans-two-day-proposal-to-open-strait-of-hormuz-on-table-araghchi-says?traffic_source=rss",
+     "snippet": "Iran's navy also says three oil tankers hit mines in the Strait of Hormuz, blaming 'misleading assurances' from the US.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T02:29:35+00:00",
+     "text": {
+      "en": "Incoming US lawmakers urge Iran war diplomacy, back Hegseth impeachment",
+      "he": "מחוקקים אמריקאים נכנסים דוחפים לדיפלומטיה מול איראן ותומכים בהדחת הגסט",
+      "ar": "مشرعون أمريكيون جدد يحثون على الدبلوماسية مع إيران ويدعمون عزل هيغسيث"
+     },
+     "sentiment": "positive",
+     "source": "Iran International",
+     "link": "https://www.iranintl.com/en/202611301719",
+     "snippet": "Three incoming Democratic members of Congress with military backgrounds called for a diplomatic resolution to the Iran war and backed the impeachment of Defense Secretary Pete Hegseth in interviews aired by ABC News on Sunday.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T02:18:11+00:00",
+     "text": {
+      "en": "Trump says 'it's possible' Iran had access to Starlink services despite denials from SpaceX, Pentagon",
+      "he": "טראמפ: 'ייתכן' שאיראן גישה לשירותי סטארלינק למרות הכחשות ספייס-אקס והפנטגון",
+      "ar": "ترامب: 'من الممكن' أن تكون إيران قد حصلت على خدمات ستارلينك رغم نفي سبيس إكس والبنتاغون"
+     },
+     "sentiment": "neutral",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/trump-says-its-possible-iran-had-access-starlink-services-despite",
+     "snippet": "Trump says 'it's possible' Iran had access to Starlink services despite denials from SpaceX, Pentagon US president Donald Trump said that Iran could have had access to SpaceX’s Starlink satellite internet system at the start of the conflict following a report by the Washington Post. Reporters outside the White House on Sunday questioned the American president about the report, with Trump answering: \"It’s possible that they would. Yeah.\" \"And we have access to everything that everybody has, whether it’s China or Russia. We have more access than anybody,\" he added. SpaceX denied the allegations in the report that Iran used Starlink's internet services to respond to US and",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T01:52:15+00:00",
+     "text": {
+      "en": "OPEC+ delays 2027 oil quota decision amid Iran war",
+      "he": "אופק+ דוחה את ההחלטה על מכסות הנפט ל-2027 בעיצומה של מלחמת איראן",
+      "ar": "أوبك+ تؤجل قرار حصص النفط لعام 2027 وسط حرب إيران"
+     },
+     "sentiment": "negative",
+     "source": "Iran International",
+     "link": "https://www.iranintl.com/en/202611302813",
+     "snippet": "OPEC+ deferred a decision on oil production quotas on Sunday as seven of its members warned that attacks on energy infrastructure and disruptions to shipping during the Iran war were hampering efforts to stabilize global oil markets.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T23:48:50+00:00",
+     "text": {
+      "en": "Trump says ‘it’s possible’ Iran used Starlink against US after major pushback from State Department",
+      "he": "טראמפ: 'יתכן' שאיראן השתמשה בסטארלינק נגד ארה'ב, לאחר התנגדות משרד החוץ",
+      "ar": "ترامب: 'من الممكن' أن تكون إيران استخدمت ستارلينك ضد الولايات المتحدة بعد رفض قوي من وزارة الخارجية"
+     },
+     "sentiment": "negative",
+     "source": "The Independent",
+     "link": "https://www.independent.co.uk/news/world/americas/us-politics/iran-starlink-trump-elon-musk-b3093604.html",
+     "snippet": "Trump’s admission came after the State Department and SpaceX denied reporting that Iran used Starlink without permission to launch attacks against U.S. bases in the Middle East",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T23:22:45+00:00",
+     "text": {
+      "en": "Trio of incoming Dems say ending Iran war and booting Hegseth are top priorities",
+      "he": "שלושה חברי קונגרס דמוקרטים נכנסים אמרו שסיום המלחמה עם אירן והדחת הגסט הם בראש סדר העדיפויות",
+      "ar": "ثلاثة أعضاء ديمقراطيين جدد في الكونغرس يقولون إن إنهاء الحرب مع إيران وإقالة هيغسيث أولويات قصوى"
+     },
+     "sentiment": "neutral",
+     "source": "The Independent",
+     "link": "https://www.independent.co.uk/news/world/americas/us-politics/house-democrats-impeach-hegseth-iran-war-midterms-b3093593.html",
+     "snippet": "Representative-elects Cait Conley of New York, Nancy Lacore of South Carolina and JoAnna Mendoza of Arizona gave their candid thoughts on the Pentagon chief as military veterans",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T22:31:40+00:00",
+     "text": {
+      "en": "Nikki Haley urges Trump to end Iran war through economic pressure, abandon negotiations",
+      "he": "ניקי היילי קוראת לטראמפ לסיים את המלחמה עם איראן באמצעות לחץ כלכלי ולנטוש את המשא ומתן",
+      "ar": "نيكي هيلي تحث ترامب على إنهاء حرب إيران عبر الضغط الاقتصادي ونبذ المفاوضات"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/middle-east/article-916524",
+     "snippet": "“They’re running out of money. They are running out of time. They know they’re desperate. We need to make sure we finish this and end this war once and for all,\" Haley told NBC.",
+     "ai_risk": 5,
+     "type": "opinion",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T19:20:42+00:00",
+     "text": {
+      "en": "How Eisenkot's potential rise to power could reshape Israel's approach to striking Iran - analysis",
+      "he": "כיצד עלייתו הפוטנציאלית של איזנקוט לשלטון עשויה לשנות את גישת ישראל לתקיפת איראן - ניתוח",
+      "ar": "كيف يمكن لصعود آيزنكوت المحتمل للسلطة أن يعيد تشكيل نهج إسرائيل تجاه ضرب إيران - تحليل"
+     },
+     "sentiment": "neutral",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/defense-news/article-916514",
+     "snippet": "Like Netanyahu, Eisenkot opposes a deal that merely delays Iran's nuclear threat, but prefers to challenge Washington behind closed doors rather than publicly.",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T17:30:04+00:00",
+     "text": {
+      "en": "Elon Musk’s SpaceX hits back at report that Starlink was used by Iranian forces against US",
+      "he": "ספייס אקס של מוסק דוחה דיווחים כי כוחות איראניים השתמשו בסטארלינק נגד ארה'ב",
+      "ar": "سبيس إكس تنفي تقارير استخدام القوات الإيرانية لستارلينك ضد الولايات المتحدة"
+     },
+     "sentiment": "negative",
+     "source": "The Independent",
+     "link": "https://www.independent.co.uk/news/world/americas/elon-musk-spacex-iranian-forces-starlink-washington-post-b3093510.html",
+     "snippet": "In October, the Tesla billionaire was responsible for the slowdown of Starlink, which restricted the Ukrainian army’s ability to carry out attacks against Russia at the time",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T16:41:22+00:00",
+     "text": {
+      "en": "Netanyahu asks to stay on as PM over possible Iran \"security incident\"",
+      "he": "נתניהו מבקש להישאר בתפקיד ראש הממשלה בעקבות 'אירוע ביטחוני' אפשרי מול איראן",
+      "ar": "نتنياهو يطلب البقاء في منصب رئيس الوزراء على خلفية 'حادثة أمنية' محتملة مع إيران"
+     },
+     "sentiment": "negative",
+     "source": "Al Bawaba",
+     "link": "https://www.albawaba.com/news/netanyahu-asks-stay-pm-over-possible-1642343",
+     "snippet": "ALBAWABA - According to the Israeli website Ynet, Netanyahu would like to stay on as PM until any imminent \"security incident\" with Iran and its repercussions are over...",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T15:20:54+02:00",
+     "text": {
+      "en": "Israeli developers threaten to abandon Iran war reconstruction projects",
+      "he": "מפתחים ישראליים מאיימים לנטוש פרויקטי שיקום בעקבות המלחמה באיראן",
+      "ar": "مطورون إسرائيليون يهددون بترك مشاريع إعادة الإعمار المرتبطة بالحرب مع إيران"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/israel-news/business/2026-11-29/ty-article/.premium/developers-pull-back-from-govt-plan-to-rebuild-sites-struck-by-iranian-missiles/000001a2-26a4-d62c-adb7-2eefc57b0000",
+     "snippet": "The plan is facing mounting trouble, with developers threatening to abandon at least two projects in central Israel over concerns about profitability, municipal planning disputes and tight deadlines",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T14:52:00+00:00",
+     "text": {
+      "en": "Tehran urges Iraq to prevent use of its territory for attacks on Iran",
+      "he": "טהראן קוראת לעיראק למנוע שימוש בשטחה לתקיפות נגד איראן",
+      "ar": "طهران تحث بغداد على منع استخدام أراضيها لشن هجمات ضد إيران"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261129-tehran-urges-iraq-to-prevent-use-of-its-territory-for-attacks-on-iran/",
+     "snippet": "Iranian Foreign Minister Abbas Araghchi urged Iraq on Sunday to prevent third parties from using its territory to launch attacks against Iran, the official IRNA news agency reported, Anadolu reports. Speaking with Iraqi envoy Qasim al-Aboudi, Araghchi accused the US, Israel and their proxies of previously using the territory and airspace of regional countries, including Iraq, to prepare and carry out military attacks and “unlawful” operations against Iran. “Preventing third parties and terrorist elements from using a country’s territory to attack another country is an obligation under international law and something one friendly neighbor expects of another,” Araghchi said. Al-Aboudi, for his part, stressed that Baghdad would “not allow Iraqi territory or airspace to be used as a launchpad to […]",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T14:43:40+00:00",
+     "text": {
+      "en": "US disputes report alleging Iranian military used Starlink during operations against American forces",
+      "he": "ארה\"ב מכחישה דיווח על שימוש צבא איראן ב'סטארלינק' במהלך מבצעים נגד כוחות אמריקאים",
+      "ar": "واشنطن تنفي تقريراً يتهم الجيش الإيراني باستخدام 'ستارلينك' خلال عمليات ضد القوات الأمريكية"
+     },
+     "sentiment": "neutral",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261129-us-disputes-report-alleging-iranian-military-used-starlink-during-operations-against-american-forces/",
+     "snippet": "The US Defence Department on Sunday disputed a media report alleging that Iran used SpaceX’s Starlink satellite internet system during military operations against American forces, Anadolu reports. Chief Pentagon spokesman Sean Parnell said on US social media platform X that the department had “no record” of a US Central Command report sent to Defence Secretary Pete Hegseth’s office concerning the alleged use. Parnell said officials had informed The Washington Post of this before publication, “but they published anyway.” The Washington Post reported on Saturday that US billionaire Elon Musk learned in early March, following US-Israeli strikes on Iran, that both Iranian and American forces were using Starlink without authorisation. Citing sources, the newspaper reported that Tehran used the satellite network […]",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T14:01:30+00:00",
+     "text": {
+      "en": "Iran’s urban inflation hits 74.5%, goods prices more than double",
+      "he": "האינפלציה העירונית באיראן מגיעה ל-74.5%, מחירי הסחורות עולים פי שניים ויותר",
+      "ar": "التضخم الحضري في إيران يصل إلى 74.5%، وأسعار السلع تتضاعف أكثر من الضعف"
+     },
+     "sentiment": "negative",
+     "source": "Iran International",
+     "link": "https://www.iranintl.com/en/202611290404",
+     "snippet": "Iran’s annual inflation rate in urban areas reached 74.5% in the Iranian calendar month ending November 21, with consumer goods prices rising 118.3% compared with a year earlier, central bank figures released on Sunday showed.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T13:30:51+00:00",
+     "text": {
+      "en": "Two Italians killed in alleged Iranian drone attack on Kuwait; Tehran denies involvement",
+      "he": "שני איטלקים נהרגו בתקיפת כטב\"ם איראנית לכאורה בכווית; טהרן מכחישה מעורבות",
+      "ar": "مقتل إيطاليين في هجوم مزعوم بطائرات مسيّرة إيرانية على الكويت؛ طهران تنفي تورطها"
+     },
+     "sentiment": "negative",
+     "source": "Egypt Independent",
+     "link": "https://www.egyptindependent.com/two-italians-killed-in-alleged-iranian-drone-attack-on-kuwait-tehran-denies-involvement/",
+     "snippet": "Two Italian nationals were killed on Thursday in an Iranian drone attack on the Gulf nation of Kuwait, Italy’s Foreign Minister said. Tehran denied any involvement in the incident. Antonio Tajani said “several drones of Iranian origin targeted Kuwaiti military installations” including an “air defence detection station where two Italian technicians from (Rome-based defense company) Rheinmetall Italia were working.” “A powerful explosion occurred, and, according to reports reaching us from Kuwait, both of our fellow citizens have unfortunately died,” Tajani said in a statement. Kuwait’s defense ministry said its armed forces detected and engaged several hostile drones in Kuwaiti airspace. The ministry blamed what it called “Iranian aggression” for an attack on a “vital site,” saying falling shrapnel wounded two other people, a Kuwaiti national and a Pakistani national. Material damage also occurred as a result of the drone attack, it said. The defense ministry confirmed the two deaths and extended its “deepest condolences to the families of the deceased.” Iran denied carrying out the attack. Brig. Gen. Abolfazl Shekarchi, a senior spokesperson for Iran’s armed forces, said: “No milit",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T13:24:43-05:00",
+     "text": {
+      "en": "Poll shows GOP midterm voters ranked war concerns behind inflation, immigration, health care",
+      "he": "סקר: מצביעי המפלגה הרפובליקנית דירגו את הדאגות מהמלחמה אחרי האינפלציה, ההגירה והבריאות",
+      "ar": "استطلاع: ناخبو الحزب الجمهوري يصنفون مخاوف الحرب خلف التضخم والهجرة والرعاية الصحية"
+     },
+     "sentiment": "neutral",
+     "source": "The Washington Times",
+     "link": "https://www.washingtontimes.com/news/2026/nov/29/poll-shows-gop-midterm-voters-ranked-war-concerns-behind-inflation/",
+     "snippet": "Republican voters overwhelmingly rejected simply walking away from the lingering Iran war and opposed offering concessions to Tehran in exchange for a peace agreement, according to a new poll. The poll, conducted by J.L. Partners and commissioned by the nonpartisan Vandenberg Coalition, comes after a series of devastating midterm losses for …",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T10:24:34-05:00",
+     "text": {
+      "en": "'Quit trying to negotiate a deal': Nikki Haley calls for tougher military, economic pressure on Iran",
+      "he": "ניקי היילי: 'הפסיקו לנסות להגיע להסכם' – יש להפעיל לחץ צבאי וכלכלי חזק יותר על איראן",
+      "ar": "نيكي هيلي: 'توقفوا عن محاولة التفاوض على صفقة' – يجب زيادة الضغط العسكري والاقتصادي على إيران"
+     },
+     "sentiment": "negative",
+     "source": "The Washington Times",
+     "link": "https://www.washingtontimes.com/news/2026/nov/29/quit-trying-negotiate-deal-nikki-haley-calls-tougher-military/",
+     "snippet": "Former U.S. Ambassador to the United Nations Nikki Haley said she supported the U.S. military strikes on Iran aimed at destroying its military and nuclear capabilities but that negotiating a peace deal \"is futile.\" Ms. Haley refrained Sunday from the staunch criticism of President Trump that characterized her unsuccessful GOP primary …",
+     "ai_risk": 5,
+     "type": "opinion",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T10:20:39+00:00",
+     "text": {
+      "en": "Iran’s rial falls past 3 million per US dollar",
+      "he": "הריאל האיראני צנח אל מעל ל-3 מיליון לדולר אמריקאי",
+      "ar": "الريال الإيراني يتجاوز حاجز 3 ملايين مقابل الدولار الأمريكي"
+     },
+     "sentiment": "negative",
+     "source": "Iran International",
+     "link": "https://www.iranintl.com/en/202611292625",
+     "snippet": "Iran’s rial weakened past the three-million-per-dollar threshold on the open market on Sunday, extending days of losses despite the central bank’s announced readiness to intervene.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T02:21:36+00:00",
+     "text": {
+      "en": "Iran says it will return to ceasefire if US does",
+      "he": "איראן: נחזור להפסקת אש אם ארה'ב תעשה זאת",
+      "ar": "إيران: سنعود إلى وقف إطلاق النار إذا فعلت الولايات المتحدة ذلك"
+     },
+     "sentiment": "neutral",
+     "source": "DW.com",
+     "link": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNY2hHU2czOGRUamdRUjFwNks5M3E4M3pPNFFsSDU1Z3oyUFZ3R3VndXZ6QkRLaldGU0tMeEhvcS1WV000MUZkQ3lidzE0MndtZWV6Z0I2Zl9nazJqdnFqc2hEb0RkOTZyWkNvWF82OWczOUR1UnBJdHJZZWJhZWhfWlp4eFBXNHNP0gGIAUFVX3lxTE1XLWY0XzNCS044aWJ1UmpfZXpMQU13OUV1bGljb2lvQ1dTLWFJT0RRbkNVYjFTS0dwWnV3Mnl5WXRDaTFzWjdvTFRjOTg1azhicmZVWDN3bmRaVUtwTHJ1M1BLaUZiV0t3eUtrSUN4RkVlSV9FTTI4dTZmcFp6NWFsTzF1NnpvZ2M?oc=5",
+     "snippet": "Iran says it will return to ceasefire if US does DW.com",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T16:50:57+01:00",
+     "text": {
+      "en": "Security Failures Prompt Iran To Consider Widening Pool For Top Intelligence Job",
+      "he": "כשלים ביטחוניים גורמים לאיראן לשקול הרחבת מאגר המועמדים לתפקיד הבכיר ביותר במודיעין",
+      "ar": "إخفاقات أمنية تدفع إيران للنظر في توسيع دائرة المرشحين لأعلى منصب استخباراتي"
+     },
+     "sentiment": "neutral",
+     "source": "Radio Free Europe",
+     "link": "https://www.rferl.org/a/iran-intelligence-minister-cleric-change/33904963.html",
+     "snippet": "Following years of deadly security breaches, Iran is considering scrapping a requirement that its intelligence minister be an Islamic jurist. However, critics doubt it will fix the problem.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T14:44:34+00:00",
+     "text": {
+      "en": "Oil Prices Ease as Mediators Propose US-Iran Ceasefire",
+      "he": "מחירי הנפט יורדים בעקבות הצעת מתווכים להפסקת אש בין ארה'ב לאיראן",
+      "ar": "أسعار النفط تنخفض مع اقتراح الوسطاء وقف إطلاق النار بين الولايات المتحدة وإيران"
+     },
+     "sentiment": "positive",
+     "source": "EnergyNow",
+     "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxPWmYtek9OaUU1VXJaV2JHRWVGN2stRGY4aHFtcUtJYWo1bFA0NnJFOTEwb3lpcDlxS04yYnJxUEhnSUl5SEZiUjI4QWZVaGQyLXRqajhJbUJqNWQ1OXEwUkVXa1E5M0lsNlBXR0h1U0E5R2Q1ZmNkdm1wRk9TRk4wTFQ1TnEwelhqa0Z4SzVhT1hvVnFqMmNjM29xSG5EMENHbGhFQ18xX2FLWndoNGJpeEZR?oc=5",
+     "snippet": "Oil Prices Ease as Mediators Propose US-Iran Ceasefire EnergyNow",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T12:08:32+02:00",
+     "text": {
+      "en": "What a singer's flogging reveals about Iran's embattled clerical rulers",
+      "he": "מה חושפת ההלקאה של זמרת על השלטון הדתי המתקשה באיראן",
+      "ar": "ماذا تكشف عقوبة الجلد لمغنية عن وضع الحكام الدينيين المتأزمين في إيران؟"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/middle-east-news/iran/2026-11-28/ty-article-magazine/what-a-singers-flogging-reveals-about-irans-embattled-clerical-rulers/000001a2-2121-d809-adef-6beda6a30000",
+     "snippet": "Iranian singer Parastoo Ahmadi and four members of her production team received 74 lashes each. Insiders say the punishment let authorities appease hardliners without risking the backlash of a nationwide dress-code crackdown",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T09:10:43+02:00",
+     "text": {
+      "en": "U.S. forces repelled drones nearing British airbase earlier this month",
+      "he": "כוחות אמריקאים הדפו רחפנים שנתקבו בבסיס אוויר בריטי בתחילת החודש",
+      "ar": "القوات الأمريكية تصد طائرات مسيّرة اقتربت من قاعدة جوية بريطانية مطلع هذا الشهر"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/world-news/europe/2026-11-28/ty-article/.premium/report-about-half-a-dozen-drones-repelled-near-u-k-base-earlier-this-month/000001a2-20d3-d62f-a5ff-efdb169f0000",
+     "snippet": "The Financial Times reported that the U.S. repelled the attack but failed to recover any of the drones. Sources familiar with the incident claim Iran perpetrated the attack",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T15:20:07+01:00",
+     "text": {
+      "en": "British Swimmer Braves Strait Of Hormuz To Warn Of Iran War's Environmental Toll",
+      "he": "שחיין בריטי חוצה את מיצרי הורמוז כדי להזהיר מפגיעת המלחמה באיראן בסביבה",
+      "ar": "سباح بريطاني يعبر مضيق هرمز للتحذير من الأثر البيئي لحرب إيران"
+     },
+     "sentiment": "negative",
+     "source": "Radio Free Europe",
+     "link": "https://www.rferl.org/a/british-swimmer-braves-strait-of-hormuz-to-warn-of-iran-war-s-environmental-toll/33907016.html",
+     "snippet": "British endurance swimmer Lewis Pugh swam though the Strait of Hormuz to draw attention to the Iran war's lasting environmental consequences. During the swim, he witnessed attacks on oil and gas tankers. Pugh warns that the environmental threats caused by this \"will outlive all of us.\"",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 2,
+     "source_weight": 2,
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T13:08:46-05:00",
+     "text": {
+      "en": "U.S. military says it disabled another ship that attempted to breach naval blockade on Iranian ports",
+      "he": "הצבא האמריקאי הודיע שהשבית ספינה נוספת שניסתה לפרוץ את המצור הימי על נמלי איראן",
+      "ar": "الجيش الأمريكي يعلن أنه عطل سفينة أخرى حاولت اختراق الحصار البحري على الموانئ الإيرانية"
+     },
+     "sentiment": "negative",
+     "source": "The Washington Times",
+     "link": "https://www.washingtontimes.com/news/2026/nov/27/us-military-says-disabled-another-ship-attempted-breach-naval/",
+     "snippet": "WASHINGTON — The U.S. military has disabled a merchant ship in the Gulf of Oman that was trying to run its blockade of Iranian ports, U.S. Central Command said Friday. A military aircraft fired “precision munitions” at the stern of the Palau-flagged M/V Pacific Archer on Thursday, and the \"ship’s propulsion …",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T05:15:59+00:00",
+     "text": {
+      "en": "How the Arab Gulf States are Searching for a Way Out of the Iran War",
+      "he": "כיצד מדינות המפרץ הערביות מחפשות דרך לצאת מהמלחמה עם איראן",
+      "ar": "كيف تبحث دول الخليج العربية عن مخرج من حرب إيران"
+     },
+     "sentiment": "neutral",
+     "source": "Juan Cole",
+     "link": "https://www.juancole.com/2026/11/arab-states-searching.html",
+     "snippet": "By Shahram Akbarzadeh | – Melbourne (Special to Informed Comment; Feature) – The Gulf monarchies are paying for a war they did not start. When the United States and Israel struck Iran on 28 February, Tehran answered by firing on its neighbouring states in the Gulf Cooperation Council (GCC) for hosting US bases. Saudi Arabia, Qatar and Oman had lobbied Washington against the military option before the strikes, and Oman was actively mediating a nuclear deal between Iran and the United States. The last Oman-mediated round of talks took place in Geneva just two days before the combined US-Israel strikes. Within weeks, drones had hit Kuwait’s largest refinery . Iran’s closure of the Strait of Hormuz badly affected the export economies of every Gulf state except Oman, whose sea access lies outside the strait . The IMF expects GCC economies to shrink 4.8 per cent this year. Kuwait faces a 16.7 per cent contraction , Qatar 15.6 and Bahrain 11.3. These are recession figures for states that had been havens of stability. Unfortunately there is no end in sight. A US naval blockade keeps Iranian crude oil off the global market and Iran keeps the Strait of Hormuz closed to traffic it does not ap",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T04:31:32+00:00",
+     "text": {
+      "en": "Trump Says Iran War Will End ‘Whenever’ He Wants: Crypto Bettors Bet on the Date",
+      "he": "טראמפ: מלחמת אירן תסתיים 'מתי שארצה'; מהמרים בשוק הקריפטו מהמרים על התאריך",
+      "ar": "ترامب: حرب إيران ستنتهي 'متى أريد'؛ المقامرون على العملات الرقمية يتراهنون على التاريخ"
+     },
+     "sentiment": "neutral",
+     "source": "Benzinga",
+     "link": "https://news.google.com/rss/articles/CBMixgFBVV95cUxQRGRSX1FKdElKMjl5eDNLNW9nX1dwR3FsZ3VoVUNyc2ZLN1pneHpnUFR4SHA4MHVVOFZQUHFaQ0l1OWh6UkZKOGZYRnJBTkRyWk01VFkyem1UZWdDMXZhaHpqMHdQSHdqa0xPMWxyOG1DS1ZXZG1fSURmR0NUTG1mQjExelBPa09PMjYxekVVeTZXdG82OENwMFB2Nkg0c1Y5cFpRSjFPSWQ3WEdzY2V5ZWk0RWdveThzRU1VamVNWE9FSTdqeWc?oc=5",
+     "snippet": "Trump Says Iran War Will End ‘Whenever’ He Wants: Crypto Bettors Bet on the Date Benzinga",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T21:17:53+00:00",
+     "text": {
+      "en": "Two Italians killed in strike in Kuwait, as Iran denies responsibility",
+      "he": "שני איטלקים נהרגו בתקיפה בכווית; איראן מכחישה אחריות",
+      "ar": "مقتل إيطاليين في هجوم بالكويت، وطهران تنفي المسؤولية"
+     },
+     "sentiment": "negative",
+     "source": "BBC ME",
+     "link": "https://www.bbc.co.uk/news/articles/c39w9y5dx4k5o?at_medium=RSS&amp;at_campaign=rss",
+     "snippet": "The pair were technicians for German company Rheinmetall, according to Italy's foreign ministry.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T19:40:43-05:00",
+     "text": {
+      "en": "Trump phones troops during Thanksgiving: 'We have a victory at hand' over Iran",
+      "he": "טראמפ שוחח עם חיילים בחג ההודיה: 'יש לנו ניצחון על איראן'",
+      "ar": "ترامب يتصل بالجنود خلال عيد الشكر: 'لدينا نصر وشيك على إيران'"
+     },
+     "sentiment": "positive",
+     "source": "The Washington Times",
+     "link": "https://www.washingtontimes.com/news/2026/nov/26/trump-phones-troops-thanksgiving-victory-hand-iran/",
+     "snippet": "President Trump said Thursday that the U.S. has a “victory at hand” in the war against Iran. The comment came during one of several calls the president made to U.S. troops to thank them for their service, an annual Thanksgiving Day tradition. “We have victory at hand,” Mr. Trump said about Iran …",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T19:33:06+00:00",
+     "text": {
+      "en": "Two Italians Killed in Iranian Drone Attack on Kuwait, Officials Say",
+      "he": "שני איטלקים נהרגו בתקיפת כטב\"ם איראנית בכווית, כך לפי גורמים רשמיים",
+      "ar": "مقتل إيطاليين اثنين في هجوم بطائرة إيرانية مسيّرة على الكويت، حسبما قال مسؤولون"
+     },
+     "sentiment": "negative",
+     "source": "NYT ME",
+     "link": "https://www.nytimes.com/2026/11/26/world/middleeast/italians-killed-iran-drone-attack-kuwait.html",
+     "snippet": "The deaths follow a series of strikes on Gulf Arab states that host U.S. military facilities in recent weeks as talks to end the war continue to stall.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T10:44:57+01:00",
+     "text": {
+      "en": "Former US Admiral Sees Washington's 'Adversaries Working Together'",
+      "he": "אדמירל אמריקאי לשעבר: 'היריבים של וושינגטון פועלים יחד'",
+      "ar": "أميرال أمريكي سابق يرى أن 'خصوم واشنطن يتعاونون'"
+     },
+     "sentiment": "negative",
+     "source": "Radio Free Europe",
+     "link": "https://www.rferl.org/a/united-states-military-iran-russia-china/33906062.html",
+     "snippet": "Mark Montgomery, a retired US Navy rear admiral and a senior fellow at the Foundation for Defense of Democracies (FDD), spoke to RFE/RL about the conflicts in Ukraine and Iran, which he described as connected by an \"axis of adversaries\" comprising China, Russia, Iran, and North Korea.",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T10:22:33+01:00",
+     "text": {
+      "en": "Retired Rear Admiral: US 'Ignored The Lessons' From Ukraine's Battlefield",
+      "he": "אלוף-משנה במילואים: ארה'ב 'התעלמה מהלקחים' משדה הקרב באוקראינה",
+      "ar": "أميرال متقاعد: الولايات المتحدة 'تجاهلت الدروس' من ساحة المعركة في أوكرانيا"
+     },
+     "sentiment": "negative",
+     "source": "Radio Free Europe",
+     "link": "https://www.rferl.org/a/retired-us-rear-admiral-mark-montgomery-sees-coordinated-challenge-from-russia-iran-and-their-allies/33906216.html",
+     "snippet": "In an interview with RFE/RL, Retired Rear Admiral Mark Montgomery warns that Russia, China, Iran, and North Korea are increasingly coordinating their military, technological, and economic resources to challenge the West on multiple fronts.",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-25T12:14:56-05:00",
+     "text": {
+      "en": "Senate GOP open to deal with Dems to restrict Iran war funding in exchange for more defense money",
+      "he": "הרפובליקנים בסנאט פתוחים להסכם עם הדמוקרטים כדי להגביל מימון מלחמה באיראן בתמורה לתקציבי ביטחון נוספים",
+      "ar": "الجمهوريون في مجلس الشيوخ منفتحون على اتفاق مع الديمقراطيين لتقييد تمويل الحرب ضد إيران مقابل زيادة ميزانية الدفاع"
+     },
+     "sentiment": "neutral",
+     "source": "The Washington Times",
+     "link": "https://www.washingtontimes.com/news/2026/nov/25/senate-gop-open-deal-dems-restrict-iran-war-funding-exchange-defense/",
+     "snippet": "Senate Republicans are opening the door to a potential bipartisan deal on Democrats’ demand to restrict funding for the Iran war in exchange for a significant defense spending boost. The potential trade-off is not guaranteed to come to fruition, but if it does, the deal would help lawmakers avoid a government …",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-25T05:06:30+00:00",
+     "text": {
+      "en": "Trump-Xi-Putin Shenzhen Summit Left the Gulf Out of Its Peace Declaration",
+      "he": "פסגת טראמפ-שי-פוטין בשנזן השאירה את מדינות המפרץ מחוץ להצהרת השלום",
+      "ar": "قمة ترامب وشي وبوتين في شينزن استبعدت دول الخليج من إعلان السلام"
+     },
+     "sentiment": "negative",
+     "source": "Juan Cole",
+     "link": "https://www.juancole.com/2026/11/shenzhen-summit-declaration.html",
+     "snippet": "By Imran Khalid | ( Foreign Policy in Focus ) – The three men who sat together for an hour and twenty minutes at Kylin Villa in Shenzhen lead the world’s largest nuclear powers, and between them they have a say over most of the oil that leaves the Gulf. Their four-point Declaration toward Peace did not mention Iran once. In the 48 hours before they met, American jets struck a missile launch site on Qeshm Island, Kuwait activated its air defenses against drones for the first time since early September, Bahrain fended off an Iranian attack, and a tanker burned in Hormuz off the coast of Oman. None of these developments appeared in the text. The declaration found room for nuclear risk, United Nations reform, the immunity of state officials, and a pledge on boosting petroleum products . Ukraine was left out too, so the silence on Iran was no snub aimed at the Gulf. It was a measure of what three capitals could sign together. On Iran, they could sign very little. Trump said all three agreed that Tehran cannot obtain a nuclear weapon. Xi Jinping called for efforts to “safeguard global energy supply chain stability.” The war that has choked a sea lane carrying a fifth of global energy exp",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-23T12:05:47+01:00",
+     "text": {
+      "en": "Iran Braces For Winter Gas Shortages As War Damage Deepens Energy Crisis",
+      "he": "איראן מתכוננת למחסור בגז בחורף כשהנזק מהמלחמה מעמיק את משבר האנרגיה",
+      "ar": "إيران تستعد لنقص الغاز في الشتاء مع تعميق أضرار الحرب لأزمة الطاقة"
+     },
+     "sentiment": "negative",
+     "source": "Radio Free Europe",
+     "link": "https://www.rferl.org/a/iran-gas-shortages-winter-energy-crisis-war/33904024.html",
+     "snippet": "Iran is heading into winter facing a worsening natural gas shortage, as damage to key processing facilities during the war with the United States and Israel compounds years of chronic supply deficits.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    }
+   ]
+  },
+  {
+   "id": "20-point-gaza-peace-plan",
+   "name": {
+    "en": "Gaza Peace Plan",
+    "he": "תוכנית השלום בעזה",
+    "ar": "خطة السلام في غزة"
+   },
+   "events": [
+    {
+     "date": "2026-11-30T06:34:55+00:00",
+     "text": {
+      "en": "Israel approves initial international force deployment to disarm Hamas in Gaza",
+      "he": "ישראל אישרה פריסה ראשונית של כוח בינלאומי לפירוק חמאס בעזה",
+      "ar": "إسرائيل توافق على نشر أولي لقوة دولية لنزع سلاح حماس في غزة"
+     },
+     "sentiment": "positive",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/israel-approves-initial-international-force-deployment-to-disarm-hamas-in-gaza",
+     "snippet": "Israel’s Cabinet on Sunday evening approved the entry of an initial contingent of the International Stabilization Force (ISF) into Gaza with “one defined mission: disarming Hamas,” the Israeli Foreign Ministry announced. “No reconstruction in Gaza will begin before Hamas is disarmed and the entire Strip is demilitarized,” the ministry said, accusing the Palestinian terrorist group of violating agreements and obstructing progress in Gaza. The ministry said Israel would continue working with the United States and the Board of Peace on all matters relating to Gaza, while addressing the civilian population’s needs, including sanitation and winter preparedness. The cabinet decided this evening to allow an initial pilot of the International Stabilization Force (ISF) to enter Gaza with one defined mission: disarming Hamas. Israel's goal is clear and has not changed: the disarmament of Hamas. Israel thanks President Trump for his efforts… — Israel Foreign Ministry (@IsraelMFA) November 29, 2026",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T04:52:44+00:00",
+     "text": {
+      "en": "Gaza peace plan: Can international forces disarm Hamas?",
+      "he": "תוכנית השלום בעזה: האם כוחות בינלאומיים יוכלו לפזר את חמאס?",
+      "ar": "خطة السلام في غزة: هل تستطيع القوات الدولية نزع سلاح حماس؟"
+     },
+     "sentiment": "neutral",
+     "source": "The Jerusalem Post",
+     "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5DOThWdThTaGI2SThvZkNKMG11Wk45a1lYZFRZUnctUjlLVlhza05PV0stbXRLZWdPVGhfeWFMeXFhNk55RkE4M2hGaUtpaTdmdnRvWXdwZW9IaEJ2?oc=5",
+     "snippet": "Gaza peace plan: Can international forces disarm Hamas? The Jerusalem Post",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T04:24:56+02:00",
+     "text": {
+      "en": "Why labeling Hamas a 'terrorist organization' undermines the fight against it",
+      "he": "מדוע כינוי חמאס 'ארגון טרור' מחליש את המאבק בו",
+      "ar": "لماذا تصنيف حماس 'منظمة إرهابية' يقوض مكافحة الإرهاب ضدها"
+     },
+     "sentiment": "neutral",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/opinion/2026-11-30/ty-article-opinion/.premium/why-labeling-hamas-a-terrorist-organization-undermines-the-fight-against-it/000001a2-2896-d62c-adb7-2edf725a0000",
+     "snippet": "When censure replaces the understanding of Hamas as a political-military movement, it is difficult to identify the conditions that might lead it to willingly disarm",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T02:06:35+00:00",
+     "text": {
+      "en": "Israel greenlights troop deployment to disarm Hamas in major step for Trump Gaza plan",
+      "he": "ישראל אישרה פריסת כוחות לפירוק חמאס, צעד משמעותי בתוכנית טראמפ לעזה",
+      "ar": "إسرائيل توافق على نشر قوات لنزع سلاح حماس، خطوة كبيرة ضمن خطة ترامب لغزة"
+     },
+     "sentiment": "positive",
+     "source": "Fox News",
+     "link": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxNZkFmc1Q2UXFNQXVoaTd0SURxNFNaczhoTVNjRXV2RC15YmNZODdyaDNXc2gyYzlLZC12M2Y0dk5XdlJmZWR5Z2FXaHpfUWhCTHp5UnpUTXg3d2s1eXlJN2E3QmVUblhpYmZPS2tPeksyNlotUkF6N3RQV2R3MndCMUh5ZUxIUUlncVBHd214Z3F4TkhQNVo5ejlXZWpuODVhUFdUcGxDclfSAa4BQVVfeXFMT08yTHoyeUJJSGtqdTJlQTRPWUk2c3Vyc3FFOVNLMlNRYUYwTjNxc0Z1dDlJMnF4cTRwT1FPbFpqY0FFZXZ1bmUweFlnUDYxY0FXM0xmczlRTmw3bUdEcHBCMC1FR1U2T0tDY201VE81NWtaVW9OWUFqcVVrZ2VRZy1EU20tcVRtS2pibVpSeVYzU1dLZnFqZGtpZVJETlloVnF4MTUwZUlPU2R3WmV3?oc=5",
+     "snippet": "Israel greenlights troop deployment to disarm Hamas in major step for Trump Gaza plan Fox News",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 8,
+     "source_weight": 2,
+     "effective_signal": 8.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T23:49:29+00:00",
+     "text": {
+      "en": "Israel approves initial deployment of international force in Gaza after US pressure",
+      "he": "ישראל אישרה פריסה ראשונית של כוח בינלאומי בעזה בלחץ אמריקאי",
+      "ar": "إسرائيل توافق على النشر الأولي لقوة دولية في غزة بعد ضغط أمريكي"
+     },
+     "sentiment": "positive",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/israel-approves-initial-deployment-of-international-force-in-gaza-after-us-pressure/",
+     "snippet": "Hundreds of Moroccan, Ugandan troops to deploy along ceasefire line in January, giving Board of Peace progress to report on Monday to Trump; announcement mum on NCAG, police deployment, which Israel has blocked",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 8,
+     "source_weight": 2,
+     "effective_signal": 8.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T23:22:36+00:00",
+     "text": {
+      "en": "Israel says it will allow an initial pilot of International Stabilization Force into Gaza",
+      "he": "ישראל הודיעה כי תאשר פיילוט ראשוני של כוח ייצוב בינלאומי לכניסה לעזה",
+      "ar": "إسرائيل تعلن أنها ستسمح بتجربة أولية لدخول قوة استقرار دولية إلى غزة"
+     },
+     "sentiment": "positive",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/israel-approves-deployment-experimental-force-disarm-hamas-gaza",
+     "snippet": "Israel says it will allow an initial pilot of International Stabilization Force into Gaza Israel’s Foreign Ministry said the cabinet on Sunday approved the entry into Gaza of an initial pilot of the International Stabilisation Force (ISF) to enter Gaza “with one defined mission: disarming Hamas”. The ministry said on X that Israel’s goal of disarming Hamas has not changed, adding that no “reconstruction in Gaza will begin before Hamas is disarmed and the entire Strip is demilitarized.” The ministry also said Israel thanks Trump “for his efforts to strengthen Israel’s security and create a positive future for the region.”",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 8,
+     "source_weight": 2,
+     "effective_signal": 8.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T23:17:21+00:00",
+     "text": {
+      "en": "Under pressure from U.S., Israel approves Gaza peace force deployment",
+      "he": "תחת לחץ אמריקאי, ישראל מאשרת פריסת כוח שלום בעזה",
+      "ar": "تحت الضغط الأمريكي، توافق إسرائيل على نشر قوة سلام في غزة"
+     },
+     "sentiment": "positive",
+     "source": "Axios",
+     "link": "https://news.google.com/rss/articles/CBMijAFBVV95cUxOa1NDVVdZZUpFZXg4UDZJQnYxU0lpeXMyeGJ1YjBSOVBRNlBWcHZ4NFg0WDV1WUN2NmctbzhHMlZQRU10TXo0WGk3NFgwZ09UaHVSUmhTOV9oeFAxTzBGUmU4bzhqVEIwM25LbFlXblVmZl81UDRHSWtLVG1DbWkzUVM2dkZQMV9haTZ5NA?oc=5",
+     "snippet": "Under pressure from U.S., Israel approves Gaza peace force deployment Axios",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 8,
+     "source_weight": 2,
+     "effective_signal": 8.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T22:45:00+00:00",
+     "text": {
+      "en": "Israel says it will accept international force in Gaza",
+      "he": "ישראל אומרת שהיא תקבל כוח בינלאומי בעזה",
+      "ar": "إسرائيل تقول إنها ستقبل بقوات دولية في غزة"
+     },
+     "sentiment": "positive",
+     "source": "Politico",
+     "link": "https://news.google.com/rss/articles/CBMimgFBVV95cUxOSE1lWjBpMF8wYlgyU29TcG5DUEhtRzdnQ2kyZi05NDNySDBpZER2VTRoamlZeFhLWk9tc3F0MFgxbVVfbC16a2xuaWNTeDEzc3d4dzZBTW1xQlhVYlNWaTVzb3BOU3gxU2ZFQVZhdXpfODEzOGF2dF9GVndacnQ2MjZDMmJjbGFyb0pNenZ2SWlUeTFOaFVIMU5B?oc=5",
+     "snippet": "Israel says it will accept international force in Gaza Politico",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T21:46:28-05:00",
+     "text": {
+      "en": "Israel approves limited International Stabilization Force mission to enter Gaza",
+      "he": "ישראל אישרה שליחת כוח ייצוב בינלאומי מצומצם לעזה",
+      "ar": "إسرائيل توافق على مهمة محدودة لقوة استقرار دولية لدخول غزة"
+     },
+     "sentiment": "positive",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/11/israel-approves-limited-international-stabilization-force-mission-enter-gaza",
+     "snippet": "(Fixes syntax) Nov 29 (Reuters) - Israel's caretaker government on Sunday approved the initial deployment of a multinational force to Gaza, but under a narrower mandate than the one set out in a United Nations Security Council resolution a year ago authorising its creation. The approval, announced by Israel's Foreign Ministry in a press statement, comes amid mounting pressure from Donald Trump's Board of Peace on Israel to allow some progress on the president's plan to end the war, announced more than a year ago.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 8,
+     "source_weight": 2,
+     "effective_signal": 8.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T21:30:22-05:00",
+     "text": {
+      "en": "Israel approves 'pilot' deployment of Gaza stabilisation force",
+      "he": "ישראל אישרה פריסת 'פיילוט' של כוח ייצוב בעזה",
+      "ar": "إسرائيل توافق على نشر 'تجريبي' لقوة استقرار في غزة"
+     },
+     "sentiment": "positive",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/11/israel-approves-pilot-deployment-gaza-stabilisation-force",
+     "snippet": "Israel said on Sunday it has authorised an \"initial pilot\" deployment of a multinational peacekeeping force in Gaza, with the goal of disarming Hamas. The International Stabilization Force, which is part of a US-brokered ceasefire deal in the Gaza war, has various goals including facilitating aid and training police, as well as demilitarising the war-torn territory.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 8,
+     "source_weight": 2,
+     "effective_signal": 8.0,
+     "tier": "initiative",
+     "attestations": [
+      {
+       "source": "Le Monde",
+       "link": "https://www.lemonde.fr/en/international/article/2026/11/29/israel-approves-initial-pilot-deployment-of-gaza-stabilization-force_6791545_4.html",
+       "signal_score": 7,
+       "source_weight": 2
+      }
+     ],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T21:15:54+00:00",
+     "text": {
+      "en": "Israel authorises pilot deployment of Gaza stabilisation force to ‘disarm Hamas’",
+      "he": "ישראל מאשרת פיילוט לפריסת כוח ייצוב בעזה כדי 'לפרק את חמאס מנשקו'",
+      "ar": "إسرائيل تسمح بتجربة نشر قوة استقرار في غزة لـ'نزع سلاح حماس'"
+     },
+     "sentiment": "positive",
+     "source": "France24",
+     "link": "https://www.france24.com/en/middle-east/20261129-israel-pilot-deployment-gaza-stabilisation-force-disarming-hamas-ceasefire-civilians",
+     "snippet": "Israel’s caretaker government on Sunday announced it had given the go-ahead to a pilot deployment of the International Stabilization Force (ISF) in the Gaza Strip. The multinational force was part of the 2025 ceasefire deal the United States brokered to end the war in Gaza. The Israeli government said the pilot deployment has one mission: “disarming Hamas”.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 8,
+     "source_weight": 2,
+     "effective_signal": 8.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T18:10:00+02:00",
+     "text": {
+      "en": "UNRWA: 84% of Gaza's population lack access to safe, affordable water",
+      "he": "אונר'א: 84% מתושבי עזה חסרים גישה למים בטוחים ובת-השגה",
+      "ar": "الأونروا: 84% من سكان غزة يفتقرون للوصول إلى مياه آمنة وبأسعار معقولة"
+     },
+     "sentiment": "negative",
+     "source": "PNN",
+     "link": "https://english.pnn.ps/news/48408",
+     "snippet": "NEW YORK /PNN/ The United Nations Relief and Works Agency for Palestine Refugees (UNRWA) said 84% of Gaza's population cannot access safe and affordable water. In a statement issued Sunday, the agency said a large proportion of Palestinians in the territory do not have access to even the minimum amount of water required for survival, estimated at 15 liters per person per day to meet basic needs, including drinking, cooking and personal hygiene. The shortage is increasing health and environmental risks, particularly in overcrowded shelters and displacement camps, where demand for water continues to rise amid deteriorating essential services and growing difficulties in meeting daily needs, UNRWA said. To address the crisis, the agency said it continues to operate and maintain water wells and desalination systems, while deploying water tankers to areas hosting displaced people. UNRWA said it provides millions of liters of water daily to more than 800,000 displaced people across the Gaza Strip. The agency stressed that its water services remain a vital lifeline for Palestinians, warning that their continued provision requires sustained financial and logistical support amid fuel shortag",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T14:31:06+00:00",
+     "text": {
+      "en": "2 Palestinians killed, others wounded in Israel’s ongoing attacks on Gaza",
+      "he": "שני פלסטינים נהרגו ונפצעו נוספים בתקיפות המתמשכות של ישראל בעזה",
+      "ar": "مقتل فلسطينيين اثنين وإصابة آخرين في الغارات الإسرائيلية المستمرة على غزة"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261129-2-palestinians-killed-others-wounded-in-israels-ongoing-attacks-on-gaza/",
+     "snippet": "Two Palestinians, including a teenager, were killed and others wounded in Israeli attacks on the Gaza Strip on Sunday, amid Tel Aviv’s continued violations of last year’s ceasefire agreement, Anadolu reports. Majd Shadi Masoud, 16, was killed after being struck by a bomb dropped by an Israeli drone in the Bir al-Naaja area in northern Gaza, a medical source at Al-Shifa Hospital in Gaza City told Anadolu. The same medical source reported that several Palestinians sustained minor to moderate injuries after an Israeli quadcopter drone dropped a bomb on a gathering of civilians in the same area. In central Gaza, a medical source at Al-Aqsa Martyrs Hospital said a 17-year-old teenage male was shot in the head by Israeli forces […]",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T12:00:00+00:00",
+     "text": {
+      "en": "UN relief chief ‘outraged’ by killing of two MSF workers in Gaza clinic strike",
+      "he": "ראש הסיוע של האו\"ם 'מזועז' מהריגת שני עובדי רופאים ללא גבולות בתקיפת מרפאה בעזה",
+      "ar": "رئيس مكتب تنسيق الشؤون الإنسانية في الأمم المتحدة 'مستاء' من مقتل اثنين من موظفي أطباء بلا حدود في غارة على عيادة بغزة"
+     },
+     "sentiment": "negative",
+     "source": "UN News",
+     "link": "https://news.un.org/feed/view/en/story/2026/11/1168896",
+     "snippet": "UN Secretary-General António Guterres has expressed his shock and sadness following the killing of two Médecins Sans Frontières (MSF) staff members in an Israeli strike on one of the medical charity’s clinics in Gaza City on Friday.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T11:45:03+00:00",
+     "text": {
+      "en": "'The October 7 massacre investigations have been shelved'",
+      "he": "'חקירות הטבח ב-7 באוקטובר הושעו'",
+      "ar": "'تحقيقات مجزرة 7 أكتوبر طُويت'"
+     },
+     "sentiment": "negative",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/11/29/the-october-7-massacre-investigations-have-been-shelved/",
+     "snippet": "More than three years after October 7, the Israel Defense Forces still appears to be struggling to complete its core investigations into the failures that enabled Hamas' surprise attack. Most of the investigations into the individual battles fought in the Gaza border communities during the first days of the war have been made public, after their findings were presented to the relevant communities and families. As of today, only three battle investigations have yet to be presented to the families of the fallen. However, the investigations into the IDF General Staff, the development of flawed intelligence assumptions and the serious affair surrounding the \"Jericho Wall\" plan have yet to be presented in full to anyone outside the military. More troubling still, as far as is known, some have not even been completed. All this comes as the establishment of a commission of inquiry into the failures and the subsequent war continues to be delayed, leaving both the public and IDF commanders themselves without answers to critical questions. \"The investigations are a hot potato that no one in the IDF wants to touch,\" a military source tells Israel Hayom . \"They've shelved the investigations in",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T08:57:38+00:00",
+     "text": {
+      "en": "US presses Israel to advance Trump's Gaza plan",
+      "he": "ארה'ב לוחצת על ישראל לקדם את תוכנית טראמפ לעזה",
+      "ar": "واشنطن تضغط على إسرائيل للمضي قدماً في خطة ترامب لغزة"
+     },
+     "sentiment": "neutral",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/11/29/us-presses-israel-to-advance-trumps-gaza-plan/",
+     "snippet": "Prime Minister Benjamin Netanyahu is expected to convene the Diplomatic-Security Cabinet on Sunday amid mounting US pressure to advance the implementation of President Donald Trump's 20-point plan for the Gaza Strip. Ministers are expected to discuss a series of measures needed for the Board of Peace to move forward with its work, after senior US administration officials made clear to Netanyahu, both privately and publicly, that delays in Israeli decision-making are hampering the implementation of the plan. At the heart of the dispute is the gap between Israel's demand that Hamas disarm and the Board of Peace's desire to begin reconstruction and stabilization efforts in Gaza. While Hamas continues to hold onto its weapons, the humanitarian situation in Gaza is causing growing concern ahead of winter, and board officials believe they cannot afford to wait indefinitely. Among the measures to be discussed by the cabinet are granting the necessary approvals for the multinational force to continue preparations for its deployment, with its personnel already trained and awaiting progress on the plan; allowing thousands of Palestinian police officers to travel to Egypt for training; and al",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 7,
+     "source_weight": 2,
+     "effective_signal": 7.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T07:56:13+00:00",
+     "text": {
+      "en": "Fear grips Hamas' top ranks ahead of second phase of ceasefire",
+      "he": "פחד שולט בבכירי חמאס לקראת השלב השני של הפסקת האש",
+      "ar": "الخوف يسيطر على قيادات حماس العليا قبل المرحلة الثانية من وقف إطلاق النار"
+     },
+     "sentiment": "negative",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/11/29/hamas-fears-israel-assassinate-khalil-al-hayya/",
+     "snippet": "As efforts continue to launch the second phase of the ceasefire agreement in the Gaza Strip, Hamas fears another attempt to kill the terrorist group's leader, Khalil al-Hayya. The Saudi channel Al Arabiya reported, citing Hamas sources, that the group does not rule out the possibility that Israel will try to kill him. According to the report, the possibility resurfaced at the top of the terrorist group following the attempt to kill Izz al-Hayya, his last surviving son. The report added that the fears intensified amid Defense Minister Israel Katz's public threat to kill Hamas' leader. Yellow concrete blocks at the Sanfura junction marking the \"Yellow Line\" in Gaza City, Gaza (Photo by Ali Jadallah/Anadolu via Getty Images) These days, al-Hayya has been staying mainly in Turkey. In September 2025, he survived an Israeli assassination attempt in Qatar that targeted senior figures in the terrorist group's leadership. Four sons killed in Israeli strikes Arab media reports said Izz al-Hayya was the target of an Israeli strike in Gaza City. A Qatari report said he survived the strike, but several family members, including his wife, were hurt. Senior Hamas official Basem Naim confirmed to",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T17:58:43+00:00",
+     "text": {
+      "en": "Israeli Strike Kills 2 Workers at Gaza Clinic, Doctors Without Borders Says",
+      "he": "פגיעה ישראלית הורגת שני עובדים בקליניקה בעזה, לפי רופאים בלי גבולות",
+      "ar": "غارة إسرائيلية تقتل عاملاً في عيادة بغزة، وفقاً لأطباء بلا حدود"
+     },
+     "sentiment": "negative",
+     "source": "NYT ME",
+     "link": "https://www.nytimes.com/2026/11/28/world/middleeast/israeli-strike-kills-two-workers-at-gaza-clinic.html",
+     "snippet": "The aid group condemned the attack on a medical facility, which Israel said was a targeted strike that killed security guards it called Hamas operatives.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T16:33:30+00:00",
+     "text": {
+      "en": "Doctors Without Borders condemns Israeli strike that killed 2 Gaza staffers",
+      "he": "רופאים ללא גבולות מגנה על תקיפה ישראלית שהרגה שני עובדים בעזה",
+      "ar": "أطباء بلا حدود تدين غارة إسرائيلية قتلت موظفين اثنين في غزة"
+     },
+     "sentiment": "negative",
+     "source": "LA Times",
+     "link": "https://www.latimes.com/world-nation/story/2026-11-28/doctors-without-borders-condemns-israeli-strike-that-killed-2-gaza-staffers",
+     "snippet": "Doctors Without Borders has expressed outrage at an Israeli strike near one of its clinics in Gaza that killed two of its watchmen.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T12:22:00+02:00",
+     "text": {
+      "en": "‘Al-Makshouf’: West Bank Stone Industry Stumbles Under Blockades as Experts Eye Gaza Rubble for Reconstruction",
+      "he": "'אל-מכשוף': תעשיית האבן בגדה המערבית מתקשה בשל הסגר; מומחים בוחנים את הריסות עזה לצורך שיקום",
+      "ar": "'المكشوف': صناعة الحجر في الضفة الغربية تتعثر بسبب الحصار، وخبراء يدرسون ركام غزة لإعادة الإعمار"
+     },
+     "sentiment": "negative",
+     "source": "PNN",
+     "link": "https://english.pnn.ps/news/48405",
+     "snippet": "BETHLEHEM/West Bank In the stone-cutting workshops of the West Bank, heavy industrial saws that once hummed relentlessly now stand mostly silent, operating at barely a fraction of their capacity. Meanwhile, in the devastated Gaza Strip, Palestinian engineers and builders are sifting through mountains of pulverized concrete, salvaging twisted iron rods and shattered aluminum frames to construct vital public shelters from the ruins of war. These twin crises—the economic strangulation of Palestine's signature stone industry and the urgent push to rebuild Gaza from its own debris—were recently examined on \"Al-Makshouf\" (In the Open), a current affairs program produced by the Palestine News Network (PNN) and hosted by Sara Rizk. Omar Diriyeh, head of the Palestinian Stone and Marble Union, warned that one of the territory's most vital economic pillars is facing cumulative collapse. Historically exported to more than 76 countries, the sector directly employs between 25,000 and 30,000 workers, alongside thousands more in auxiliary trades. Today, factories are running at just 40% capacity. Diriyeh attributed the downturn to Israeli military road closures, gate blockades, attacks on quarrie",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-28T12:14:49+00:00",
+     "text": {
+      "en": "Two Médecins Sans Frontières staff killed by Israeli strike in Gaza, charity says",
+      "he": "שני עובדים של רופאים ללא גבולות נהרגו בתקיפה ישראלית בעזה, כך לפי הארגון",
+      "ar": "مقتل اثنين من موظفي أطباء بلا حدود في غارة إسرائيلية على غزة، حسب المنظمة"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/2026/nov/28/medecins-sans-frontieres-staff-killed-gaza-israeli-strike",
+     "snippet": "MSF and head of WHO denounce attack on Gaza City clinic as Israel claims security guards were members of Hamas Israeli forces have bombed a clinic run by Médecins Sans Frontières in Gaza City, killing two of its staff members, the organisation has said. MSF said Israel had directly struck the clinic, despite the fact that its location was known to the Israeli military and that it was well marked with MSF logos. The organisation denounced the attack and said that with the deaths of the two security guards on Saturday, Israel had killed 17 of its staff members during the war in Gaza. Continue reading...",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T17:46:56+00:00",
+     "text": {
+      "en": "Israel says it killed alleged Hamas members despite Gaza ‘ceasefire’",
+      "he": "ישראל טוענה כי הרגה חברי חמאס לכאורה למרות 'הפסקת האש' בעזה",
+      "ar": "إسرائيل تقول إنها قتلت أعضاء مزعومين في حماس رغم 'وقف إطلاق النار' في غزة"
+     },
+     "sentiment": "negative",
+     "source": "The National",
+     "link": "https://news.google.com/rss/articles/CBMivAFBVV95cUxNN2EtOVM5eEc2WnFLSWZZSVdjd1U0QW84anMtUEthZGlvZlByc2lycEZ6a3JXX280Q2lNUWh5MkJDQlNmUE4yMjJEcGVFNXdsdXJpa0xYcU4tT1JHY2VueDMzdnROd29OZW5YZ3h3Q19pTHR4VkRtNDR5ajlwZE9WR1kyaVFwTUt4N3lGV3FIZ1VSZzd3TUVkRVRuUlJPRGEwNWtkQy1GU2NXN1VBZVBndUlvSmZ2eWh1eGhYMw?oc=5",
+     "snippet": "Israel says it killed alleged Hamas members despite Gaza ‘ceasefire’ The National",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T12:32:32+00:00",
+     "text": {
+      "en": "Haitham al-Huwajari",
+      "he": "הית'ם אל-חוואג'רי",
+      "ar": "هيثم الحواجري"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/haitham-al-huwajari/",
+     "snippet": "Haitham al-Huwajari (هيثم الحواجري) is a senior commander in Hamas’ s Izz al-Din al-Qassam Brigades and a member of its Military Council. He previously led the armed group’s Shati Brigades. Source",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T12:32:19+00:00",
+     "text": {
+      "en": "Mohannad Rajab",
+      "he": "מוהנד רג'ב",
+      "ar": "مهند رجب"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/mohannad-rajab/",
+     "snippet": "Mohannad Rajab (مهند رجب), born c. 1979, is a member of Hamas’ s Military Council and commander of the Izz al-Din al-Qassam Brigades in Gaza City. He was previously a member of the group’s intelligence division. According to Israeli sources , he took over as head of the Qassam Brigades following Israel’s assassination of Ezz al-Din Hadad in May 2026. Source",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T12:31:58+00:00",
+     "text": {
+      "en": "Ali al-Amoudi",
+      "he": "עלי אל-עמודי",
+      "ar": "علي العمودي"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/ali-al-amoudi/",
+     "snippet": "Ali al-Amoudi (علي العمودي), born in Khan Younis in 1975, is a veteran member of Hamas’ s armed wing, the Izz al-Din al-Qassam Brigades . Amoudi was considered close to the group’s former Gaza leader, Yahya Sinwar , who he met while in prison, and became his chief of staff in 2017. Amoudi was member ‘Unit Zero’ — one of Hamas’s first armed cells. He was arrested in 1994 in Jerusalem following a 10-hour gunfight with Israeli forces. He then spent 17 years in Israeli prison, accused of killing an Israeli Shin Bet agent, until his release in the 2011 Gilad Shalit prisoner exchange. Upon his release he oversaw the Qassam Brigades media activities. During this time, Amoudi also directed the Hamas-affiliated Centre for Regional Studies. Following the Hamas-led attacks against Israel on 7 October 2023 he rose in seniority , becoming Hamas deputy leader in Gaza. Source",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-27T12:31:04+00:00",
+     "text": {
+      "en": "Nafiz Sobaih",
+      "he": "נאפיז סובאיח",
+      "ar": "نافيز صبايح"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/nafiz-sobaih/",
+     "snippet": "Nafiz Sobaih ( نافذ صبيح ) has been a member of Hamas’s Izz al-Din al-Qassam Brigades since the 1990s . He is currently the commander of the group’s Military Oversight Authority which is tasked with counter-espionage and internal discipline. Sobaih survived an Israeli assassination attempt targeting him in Gaza City in August 2026. Source",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T20:33:07+00:00",
+     "text": {
+      "en": "Israeli strikes kill 16 schoolchildren so far this month, Gaza ministry says",
+      "he": "תקיפות ישראל הרגו 16 תלמידים עד כה החודש, לפי משרד בעזה",
+      "ar": "الغارات الإسرائيلية تقتل 16 طالباً حتى الآن هذا الشهر، بحسب وزارة في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/2026/nov/26/gaza-ministry-schoolchildren-killed-this-month-israel-strikes",
+     "snippet": "Statement follows death of sisters, aged 15 and 13, in airstrike on residential apartment in Gaza City Israeli strikes have killed at least 16 schoolchildren in Gaza since the start of November, as young people across the territory face intensifying bombardment and a struggle to find food, clean water and shelter. On Wednesday, Gaza’s ministry of education said: “Palestinian students had been targeted for the third time in less than 24 hours, in an escalation reflecting the continued Israeli violations against children in the Gaza Strip. The number of schoolchildren killed since the beginning of November has now risen to 16.” Continue reading...",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T15:48:28+00:00",
+     "text": {
+      "en": "Qatari, Egyptian leaders discuss Gaza ‘ceasefire’ and regional security",
+      "he": "מנהיגי קטאר ומצרים דנים בהפסקת האש בעזה ובביטחון האזורי",
+      "ar": "قادة قطر ومصر يناقشون وقف إطلاق النار في غزة والأمن الإقليمي"
+     },
+     "sentiment": "neutral",
+     "source": "Al Jazeera",
+     "link": "https://news.google.com/rss/articles/CBMirwFBVV95cUxNUDZGNEhsaHlyZ29VazJ4bklBeWZtajhDQXhDcy1yeUgzaXV3S3ByVTNTcFpGcU5hQnVUalJpbnk0dE0zWVRxeHp0SmZpMmw1R3Z0YTR5Z0paUXF6WTBKYTdpNUpqOFQ3cGlyd0V0SEotaXQtZUp4MnYydEFIWF9XQjUyNkt6eEppUW80bDBNbUtBV3V1NHB2WFlfN2hwdmRweTRUOXdCRFlSeFh4b1c00gG0AUFVX3lxTE1CX2ttR2ktc0NMdE9aWmZ4RVVSTjduNnZMQWdkOWg0ZjloLXNnazZNT18yc2RWTG1mbHFOdGRnd3VkeTJ5Z2c1M0I3T0UzM0F4aWl1Uk1vdVBZSzRlVTVSVWozcGNqOUJQOU1OVjQyTjFkd1pTRDJYelJGcHRyTllRWVB0X09oc1hwdEZCOEF2YVF0bnJUZnNEdG9MYlV6bm9fV2Jwejc1d0EybGdidDNhWVRoRQ?oc=5",
+     "snippet": "Qatari, Egyptian leaders discuss Gaza ‘ceasefire’ and regional security Al Jazeera",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-26T10:14:08+00:00",
+     "text": {
+      "en": "Hamas political official and wife among eight Palestinians killed in Israeli strikes on Gaza",
+      "he": "בכיר חמאס ואשתו בין שמונה פלסטינים שנהרגו בתקיפות ישראליות בעזה",
+      "ar": "مسؤول في حماس وزوجته من بين ثمانية فلسطينيين قُتلوا في غارات إسرائيلية على غزة"
+     },
+     "sentiment": "negative",
+     "source": "BBC ME",
+     "link": "https://www.bbc.co.uk/news/articles/cqvg2n4mzl1jo?at_medium=RSS&amp;at_campaign=rss",
+     "snippet": "The killings are the latest from a series of near daily attacks by Israel against what it says are Hamas targets.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-25T14:06:13+00:00",
+     "text": {
+      "en": "Israeli strike kills senior Hamas security official and family in Gaza City",
+      "he": "תקיפה ישראלית הרגה בכיר ביטחוני של חמאס ובני משפחתו בעיר עזה",
+      "ar": "غارة إسرائيلية تقتل مسؤولاً أمنياً كبيراً في حماس وعائلته في مدينة غزة"
+     },
+     "sentiment": "negative",
+     "source": "BBC ME",
+     "link": "https://www.bbc.co.uk/news/articles/cmd718zydz9qo?at_medium=RSS&amp;at_campaign=rss",
+     "snippet": "Mohammed Abu al-Ouf, head of Hamas's internal security service in northern Gaza, was killed with his wife and two teenage daughters, doctors say.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 5,
+     "source_weight": 2,
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-25T00:01:00+00:00",
+     "text": {
+      "en": "Israel/OPT: Women and girls bear the crushing toll of Israel’s ongoing genocide in Gaza",
+      "he": "ישראל/השטחים הכבושים: נשים וילדות משלמות מחיר כבד ברצח העם המתמשך בעזה",
+      "ar": "إسرائيل/الأراضي الفلسطينية المحتلة: النساء والفتيات يدفعن الثمن الباهظ للإبادة الجماعية المستمرة في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Amnesty",
+     "link": "https://www.amnesty.org/en/latest/news/2026/11/women-and-girls-bear-the-crushing-toll-of-israels-ongoing-genocide-in-gaza/",
+     "snippet": "Israel has relentlessly inflicted repeated and cumulative harms on women and girls in the occupied Gaza Strip since October 2023 as an integral part of its ongoing genocide against Palestinians, said Amnesty International in a new report published today. No conditions for life: Women, girls and the gendered dimensions of Israel’s genocide against Palestinians in Gaza , lays out in 135 pages of harrowing detail, Israel’s ongoing genocide despite the so-called ceasefire of October 2025, providing evidence of how the Israeli military, between 7 October 2023 and 1 October 2026, has repeatedly killed, injured, forcibly displaced, unlawfully detained, deliberately denied women and girls access to essential healthcare, including reproductive healthcare, and starved them. It illustrates how these measures have forced women into a daily struggle for survival defined by grief and trauma and stripped away the conditions necessary for women to exercise autonomy over decisions relating to pregnancy, childbirth and reproductive health. “Two years ago, Amnesty International published a report concluding unequivocally that Israel is committing genocide, the finding of intensive investigation into",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-23T14:26:30+01:00",
+     "text": {
+      "en": "Gaza: Working alongside communities to prepare for winter rains",
+      "he": "עזה: שיתוף פעולה עם הקהילות להכנה לגשמי החורף",
+      "ar": "غزة: العمل جنباً إلى جنب مع المجتمعات المحلية للاستعداد لأمطار الشتاء"
+     },
+     "sentiment": "negative",
+     "source": "ICRC Middle East",
+     "link": "https://www.icrc.org/en/article/gaza-working-alongside-communities-prepare-winter-rains",
+     "snippet": "The first week of November brought heavy rains to Gaza. Raed Al-Ramlawi, 55, woke in the middle of the night to find rainwater pouring into his family’s tent in Al-Manasra Camp in southern Gaza.",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    }
+   ]
+  },
+  {
+   "id": "abraham-accords",
+   "name": {
+    "en": "Abraham Accords Expansion",
+    "he": "הרחבת הסכמי אברהם",
+    "ar": "توسيع اتفاقيات أبراهام"
+   },
+   "events": [
+    {
+     "date": "2026-11-30T05:24:47+00:00",
+     "text": {
+      "en": "Israeli rider wins women's category at Abu Dhabi Desert Challenge",
+      "he": "רוכבת ישראלית ניצחה בקטגוריית הנשים בתחרות המדבר באבו דאבי",
+      "ar": "فارس إسرائيلي يفوز بفئة السيدات في تحدي رالي أبوظبي الصحراوي"
+     },
+     "sentiment": "positive",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/israeli-rider-wins-womens-category-at-abu-dhabi-desert-challenge",
+     "snippet": "Israeli rider Alona Ben Natan won the women's category at the 2026 Abu Dhabi Desert Challenge, Israel's embassy in the United Arab Emirates announced on Sunday. Ben Natan, who was the only woman to finish the six-day (Nov. 22-27) off-road rally, also took third place overall in the W2RC Rally2 Women Trophy seasonal competition, according to the embassy. It said she is the first Israeli woman to compete in and finish the event. History made in the dunes of Abu Dhabi! 🇮🇱🇦🇪🏍️ ​So proud of Israeli rider Alona Ben Natan at the #AbuDhabiDesertChallenge 2026: 🥇 1st Place Women’s category (the only woman to finish!) 🥉 3rd Place overall in the #W2RC Rally2 Women Trophy ✨ First Israeli woman ever to… pic.twitter.com/3Q1ujbC0Cw — Israel in the UAE (@israelintheUAE) November 29, 2026 Ben Natan said she returned to racing after a serious injury and six months away. The embassy thanked the Abu Dhabi Sports Council, the Emirates Motorsports Organization and local authorities in Al Ain and Al Dhafra for hosting the event. \"I am proud to represent Israel and demonstrate how sport can build bridges between people, cultures and nations,\" Ben Natan told JNS. She said her next goal is to keep preparing",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-30T01:51:19+00:00",
+     "text": {
+      "en": "Morocco And Israel: Fraternity, Trust, Dialogue, And Mutual Understanding – Analysis - Eurasia Review",
+      "he": "מרוקו וישראל: אחווה, אמון, שיח והבנה הדדית – ניתוח - יוראסיה ריוויו",
+      "ar": "المغرب وإسرائيل: أخوة وثقة وحوار وتفاهم متبادل – تحليل - يوراسيا ريفيو"
+     },
+     "sentiment": "positive",
+     "source": "Eurasia Review",
+     "link": "https://news.google.com/rss/articles/CBMiugFBVV95cUxOOFVvbUVEal94SkJnQlpMa2kyY0JtekJhemJmXzV0VkF4bXJIbEU2S2YyV200cWJFZG9PcGtPbVRncE5Pb1pqa3BpakR2UUtreTVnVThJNUxWa3RpTmVvNU1VSWV4TjQ2VXNURElhNlpnTnJTdERvWW9qZXAwWmFlWmdFRVZ1Smo5VzdIb3hoOHJVTHc5eUVzTFdpNG0xMUYxRkNCMHNPVktWekkwUm9QOUFSNlZPVzJIalE?oc=5",
+     "snippet": "Morocco And Israel: Fraternity, Trust, Dialogue, And Mutual Understanding – Analysis Eurasia Review",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 4,
+     "source_weight": 2,
+     "effective_signal": 4.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T11:52:39-05:00",
+     "text": {
+      "en": "Trump’s Saudi nuclear deal faces Senate challenge ahead of MBS visit",
+      "he": "הסכם הגרעין הסעודי-אמריקאי של טראמפ נתקל בהתנגדות בסנאט לקראת ביקור מוחמד בן סלמאן",
+      "ar": "صفقة ترامب النووية مع السعودية تواجه تحدياً في مجلس الشيوخ قبل زيارة محمد بن سلمان"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/11/trumps-saudi-nuclear-deal-faces-senate-challenge-ahead-mbs-visit",
+     "snippet": "From Washington, the looming Senate showdown over the US-Saudi nuclear deal and Mohammed bin Salman’s expected visit; from Tel Aviv, the widening gap between US and Israeli assessments of the Iranian threat; from Tehran, concerns over Iran’s diminishing regional leverage; and from Istanbul, mysterious tunnels beneath Hagia Sophia.",
+     "ai_risk": 5,
+     "type": "analysis",
+     "signal_score": 6,
+     "source_weight": 2,
+     "effective_signal": 6.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-29T06:21:26+00:00",
+     "text": {
+      "en": "Kazakhstan seeks higher oil output capacity estimate ahead of 2027 OPEC+ quota debate; Kazakhstan’s pharmaceutical ambitions could shape Israel’s next chapter in the Abraham Accords",
+      "he": "קזחסטן מבקשת הערכת כושר הפקה גבוה יותר לקראת הדיון על מכסת אופק+ ל-2027; שאיפותיה הפרמצבוטיות עשויות לעצב את הפרק הבא של ישראל בהסכמי אברהם",
+      "ar": "كازاخستان تسعى لتقدير أعلى لطاقة إنتاج النفط قبل نقاش حصة أوبك+ لعام 2027؛ طموحاتها الدوائية قد تشكل الفصل التالي لإسرائيل في اتفاقيات أبراهام"
+     },
+     "sentiment": "positive",
+     "source": "Qazinform",
+     "link": "https://news.google.com/rss/articles/CBMitgJBVV95cUxOdkpveGlWQUxXSHpUTVF2Q0Z1WU9SbXlaZWdsSzY4UF9laXhhZEpJNU5qQ1lfZGlERldhMmJfQnhZbmxjWm5nbHp2NzkxcGZOYUhmbzNOeDlaV25QbmpBNWFPVjFRRkt0cl9mOUx6T042SkZEaFo1cFQ2VG1leXhJLUJOM1JaaEYyVzJENHNQY2lPYTItU2tQaVN1Y3JiQXRBb2lQc05aWGpZMVJsX18xcHJHQWZLQ2RNdy1SWjl2dExlemlRNkNLSTJGcFFUZVVsSnNxOEZCRFpXMGpxdlBUYnVvQW4zaTdhVHhMZWlFRVZpZ1NmNFBoV0RzY0VSUkczRXM3ZVVhc2R6VWlyNk1vRThmQ0tOWUF4S2ltUDdBNTBfOE5yaldsQk5HdFFVZG94LXdnWk5B0gG2AkFVX3lxTE1uRVJDYWlOaVpUaXAtQ3VCTl9tWDlEY3VhanJlZ2RWZmdrM0VFTnUzZUdhVXhsbk1ZYm9uZFhhdXh1eklZT0ZDWjZwTGQtQjRQTVZRR1ZnT3JUUFFWenU3ZG1FVW1zVUJ4Q2NjVDNHcUM0ZGJEUkxsSVd5SjhDRTdVZlg5aUZEVFBvZW5GRDluZVAtSmQ0N05yZnhteHhZdDRkSEtRaFJLVThlQmw4RkI3WnlJRHNuMUJTeGpYaTFvWDdjMXlrNEhmVXM1anN2a3hwZExLZDZ3QURaUFdVdUZlRHhuNHA2TDBnMjR3NVRkUDBVaHZ4MlhiV2lfVE9ZRW5jODhkcWdnSnpzX3RtOF9KU2dPNDdPUXlXN2tRWXYtWnNaYXMwd1A0bUtYY1ZBWU01cThIWXc?oc=5",
+     "snippet": "Kazakhstan seeks higher oil output capacity estimate ahead of 2027 OPEC+ quota debate; Kazakhstan’s pharmaceutical ambitions could shape Israel’s next chapter in the Abraham Accords Qazinform",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 2,
+     "source_weight": 2,
+     "effective_signal": 2.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    },
+    {
+     "date": "2026-11-24T08:58:11+00:00",
+     "text": {
+      "en": "Kazakhstan’s pharmaceutical ambitions could shape Israel’s next chapter in the Abraham Accords",
+      "he": "שאיפות קזחסטן בתחום התרופות עשויות לעצב את הפרק הבא של ישראל בהסכמי אברהם",
+      "ar": "طموحات كازاخستان الدوائية قد ترسم الفصل التالي لإسرائيل في اتفاقيات أبراهام"
+     },
+     "sentiment": "positive",
+     "source": "Ynetnews",
+     "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTFBoRS1seUNtbWIydG50T25mWk93dkFUR1BCdzk4UjBZSFNRanRTcWpwSDFnNWFHdjg5Z0RQcG13SWw0SDRpZV9yMEd3Q1FoWTBPTHVYcWlRbzZKYlNZMjhZSzVlSDFQdXdhWmkxN0p3?oc=5",
+     "snippet": "Kazakhstan’s pharmaceutical ambitions could shape Israel’s next chapter in the Abraham Accords Ynetnews",
+     "ai_risk": 5,
+     "type": "reporting",
+     "signal_score": 3,
+     "source_weight": 2,
+     "effective_signal": 3.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false
+    }
+   ]
+  }
+ ]
+}
