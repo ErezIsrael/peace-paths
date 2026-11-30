@@ -552,7 +552,7 @@ h2.section-heading {
 }
 .peace-path__label {
   font-family: var(--font-head);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   text-align: center;
   line-height: 1.2;
@@ -568,7 +568,7 @@ h2.section-heading {
   top: 2px;
   right: 4px;
   font-family: var(--font-head);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--accent);
   background: var(--accent-bg);
@@ -1181,7 +1181,7 @@ button.section-header {
   .controls-bar { flex-wrap: wrap; gap: 6px 12px; }
   .controls-bar .lang-switcher { flex: 1; }
   .activity-solution { display: none; }
-  .peace-path__label { font-size: 10px; max-width: 60px; }
+  .peace-path__label { font-size: 11px; max-width: 64px; }
   .peace-path__dot { width: 11px; height: 11px; }
   .peace-path__rail { top: 18px; }
   .lc-event-title { white-space: normal; overflow: visible; text-overflow: unset; }
