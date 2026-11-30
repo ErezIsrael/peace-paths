@@ -342,9 +342,15 @@ h2.section-heading {
   color: var(--text);
   letter-spacing: 0.01em;
 }
-.momentum-advancing .momentum-summary { color: var(--advancing); }
-.momentum-stable .momentum-summary { color: var(--stable); }
-.momentum-stalling .momentum-summary { color: var(--stalling); }
+/* The sentence that names the trend is 15px body text, so it needs the AA floor too. It
+   used the chip fills (--advancing, --stable, --stalling) which are only ever legible on
+   the chip's own tint: measured on the momentum panel they came to 4.39:1 light (advancing),
+   2.27:1 light (stable) and 4.29:1 dark (reversing). The -text variants are the AA-tuned
+   pair the chips already use: 5.6-6.2:1 light, 7.9-11.1:1 dark. */
+.momentum-advancing .momentum-summary { color: var(--advancing-text); }
+.momentum-stable    .momentum-summary { color: var(--stable-text); }
+.momentum-stalling  .momentum-summary { color: var(--stalling-text); }
+.momentum-reversing .momentum-summary { color: var(--reversing-text); }
 
 /* ── Classification Warning ──────────────────────────── */
 .classification-warning {
