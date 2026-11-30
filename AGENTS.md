@@ -469,6 +469,54 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   The chip fills are only legible inside their own tint; the summary sentence measured 4.39:1
   (light, advancing) and 4.29:1 (dark, reversing). The `-text` pair is the AA-tuned one.
 
+### LLM call contracts (measured with `tools/check-narrative-contract.py`, 34 checks)
+
+- **One call, one kind of question.** Asked to write 400 words of prose AND pick key events AND
+  propose milestones in one answer, the model obeyed the requested shape **0 times in 21 attempts**
+  (as shipped, with an explicit output contract, and with `response_format: json_object`): every
+  answer copied whole event objects back, so `keyEventIndices`/`milestoneUpdates` were absent and
+  the pipeline silently used its own defaults while the milestone timeline stopped growing. The
+  narrative is therefore **two calls** — `narrative_select` (json_mode, ~900 tokens) and
+  `narrative_prose`. After the split: 7/7 obeyed first time, and the pair is faster (9.3 s vs 17 s).
+- **JSON grammar buys syntax, not structure.** It fixed nothing in the combined call, and it is
+  deliberately **not** used for translation: measured equal completeness and time, but the model
+  wrote Hebrew abbreviations with `"` (ארצ"הב, כטב"ם) instead of the geresh the prompt requires.
+  Choose per stage on measured output quality, not for consistency.
+- **Validate, repair once with the exact complaints, then degrade loudly.** `_validate_select`
+  rejects non-numeric/out-of-range indices and milestones on a `[context]` event; `_validate_prose`
+  requires length, at least one `YYYY-MM-DD` date, complete trilingual shift descs, and strips
+  `[initiative]`/`[context]`/`signal=N` markers copied from the prompt; `_validate_phases` keeps only
+  numbers naming a real tracker and a stage that tracker has. Never let a bad answer pass silently.
+- **Publish what each stage managed** — `aiHealth.narratives`, `aiHealth.phases`,
+  `aiHealth.translation` land in `health.json` with warnings. A degraded narrative is otherwise
+  invisible: the page still shows a paragraph, it is just the wrong one.
+- **`narrative.longTerm` and `narrative.weeklyHighlight` are `{en,he,ar}` maps, never bare strings.**
+  The prose call answers in English because the site translates it; shipping the raw string made the
+  Hebrew page render English prose for all seven trackers (measured: 0 Hebrew narrative fields in
+  that publish, 79-152 Hebrew/Arabic words per tracker after the fix). `_narrative_pair` builds the
+  container, the translation stage normalises a string, `_validate_and_fix_data` repairs a
+  carried-over one.
+- **Milestone dedupe gates on the number of shared actors.** `MILESTONE_SHARED_ENTITIES = 3` with
+  `MILESTONE_SIM_THRESHOLD = 0.20` and the 36 h window: it folds two proposals of the Gaza
+  stabilisation-force decision (0.269, 4 shared actors) and keeps "Saudi Arabia and Syria signed a
+  defense cooperation agreement" apart from "The Turkish Parliament approved the joint defense pact
+  with Saudi Arabia and Pakistan" (0.204, only saudi/arabia shared). Entities normalise the
+  possessive, or "Israel's" and "Israel" share nothing. Cases live in
+  `tools/check-archive-dedupe.py` → *milestone memory pairs*. Changing either number means running
+  that section.
+- **One development, one pick.** `_distinct_key_events` plus the selection prompt's rule that
+  several rows may be the same decision phrased by different outlets: the Gaza tracker's five picks
+  were five outlets' versions of one cabinet decision; the card now shows two, plus two developments
+  it had not shown. `keyEventDupes` counts the folds. Lexical similarity alone cannot do this — the
+  six live phrasings score 0.22-0.51 against each other.
+- **Prompt placeholders are asserted, not assumed.** `_DEFAULT_PROMPTS["phases"]` carried single
+  braces inside a `.format()` string and would have raised `KeyError('"solution-id"')` had
+  `prompts.json` ever been missing. Any new prompt literal that is `.format()`ed must double its
+  braces, and `tools/check-narrative-contract.py` checks each prompt's placeholder set.
+- **Keep `prompts.json` and `_DEFAULT_PROMPTS` in sync** (same rule as the classifier): the narrative
+  split lives in both, and `prompts.json` no longer carries a `narrative` key — a stale entry there
+  would look like a live prompt that the code ignores.
+
 ### Pipeline runtime state (`.state/`, gitignored, server-owned)
 
 Never hand-edit or commit these; they are the pipeline's memory between runs, and the server's
