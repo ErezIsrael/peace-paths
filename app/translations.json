@@ -136,7 +136,13 @@
       "pro-peace": "pro-peace",
       "aggregate": "aggregator",
       "unclassified": "unclassified"
-    }
+    },
+    "signalLevels": {
+      "major": "major",
+      "notable": "notable",
+      "minor": "minor"
+    },
+    "signalRubric": "major — changes what the initiative is or what it can do. notable — real movement that could still be reversed or ignored. minor — day-to-day noise around the initiative. Violence and casualties are never major on their own."
   },
   "he": {
     "siteTitle": "נתיבי השלום",
@@ -275,7 +281,13 @@
       "pro-peace": "פרו-שלום",
       "aggregate": "מרכז כתבות",
       "unclassified": "לא מסווג"
-    }
+    },
+    "signalLevels": {
+      "major": "מכריע",
+      "notable": "משמעותי",
+      "minor": "שולי"
+    },
+    "signalRubric": "מכריע — משנה את מה היוזמה או מה היא יכולה לעשות. משמעותי — תזוזה ממשית שעדיין אפשר לבטל או להתעלם. שולי — רעש יומיומי סביב היוזמה. אלימו והרגים לא מקדמים למכריע בפני עצמם."
   },
   "ar": {
     "siteTitle": "مسارات السلام",
@@ -414,6 +426,12 @@
       "pro-peace": "موالٍ للسلام",
       "aggregate": "مجمّع أخبار",
       "unclassified": "غير مصنّف"
-    }
+    },
+    "signalLevels": {
+      "major": "حاسم",
+      "notable": "مهم",
+      "minor": "هامشي"
+    },
+    "signalRubric": "حاسم — يغيّر هوية المبادرة أو ما يمكن أن تفعله. مهم — حركة حقيقية لا يزال ممكنًا إبطالها أو تجاهلها. هامشي — ضوضاء يومي حول المبادرة. العنف والخسائر لا تصبح حاسمة بحاتها."
   }
 }

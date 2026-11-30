@@ -1055,17 +1055,27 @@ button.section-header {
 .lc-tl-text { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
 .lc-tl-week .lc-tl-text { font-style: italic; }
 
-/* Signal score badge */
+/* Importance level chip (v0.8.4). Three levels chosen against a written rubric, replacing
+   the 1-10 number that ranked a strike above a signed agreement. The colour carries the
+   weight: major takes the accent, notable the body text, minor the same muted tone the
+   context chip uses — --text-dim is held at >=5.9:1 on both card backgrounds, so nothing
+   here drops below the AA floor and no opacity is used to fake quiet text. */
 .lc-signal {
   font-family: var(--font-head);
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent);
-  background: rgba(56,189,248,0.1);
   padding: 1px 5px;
   border-radius: 3px;
   flex-shrink: 0;
+  white-space: nowrap;
 }
+.lc-sig-major   { color: var(--accent);     background: rgba(79,195,247,0.16); }
+.lc-sig-notable { color: var(--text);       background: rgba(143,169,196,0.16); }
+.lc-sig-minor   { color: var(--text-dim);   border: 1px solid currentColor; }
+
+[data-theme="light"] .lc-sig-major   { color: #01579b; background: #d7e8fa; }
+[data-theme="light"] .lc-sig-notable { color: #1f3a52; background: #e6edf4; }
+[data-theme="light"] .lc-sig-minor   { color: #4a6a8a; background: transparent; }
 
 /* Type badge */
 .type-badge {

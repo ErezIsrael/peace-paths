@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.3';
+const APP_VERSION = 'v0.8.4';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -576,6 +576,25 @@ function typeBadge(type) {
   return `<span class="type-badge type-${type}">${label}</span>`;
 }
 
+/* ── How important a development was ──────────────────────────────────
+   There used to be a number here (1-10). Measured over 158 published events it meant
+   nothing: a quarter of events sat exactly on 5, nothing reached 9 or 10, and a strike
+   could out-rank a signed agreement. The classifier now answers with three levels against
+   a written rubric, so the reader sees the word the model actually chose. An older payload
+   without signal_level renders no chip at all — a number we did not earn is worse than no
+   number. */
+function signalLabel(key) {
+  const map = (translations[currentLang] || {}).signalLevels
+    || (translations.en || {}).signalLevels || {};
+  return map[key] || key;
+}
+
+function signalChip(ev) {
+  const lvl = ev && ['major', 'notable', 'minor'].includes(ev.signal_level) ? ev.signal_level : null;
+  if (!lvl) return '';
+  return `<span class="lc-signal lc-sig-${lvl}" title="${esc(t('signalRubric'))}">${esc(signalLabel(lvl))}</span>`;
+}
+
 /* ── Event archives (lazy) ─────────────────────────────
    data.json used to carry every event of every solution — 110 KB, 59% of the
    payload — while the UI showed four of them in the activity feed and never
@@ -610,7 +629,7 @@ function archiveEventRow(ev) {
   const inner = `
     <span class="lc-event-date">${esc(when)}</span>
     ${typeBadge(ev.type || 'reporting')}
-    <span class="lc-signal">${esc(ev.effective_signal || ev.signal_score || '?')}</span>
+    ${signalChip(ev)}
     ${ev.tier === 'context' ? `<span class="lc-tier-chip">${esc(t('contextBadge'))}</span>` : ''}
     ${ev.link ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener" class="lc-event-title">${esc(title)}</a>` : `<span class="lc-event-title">${esc(title)}</span>`}
     ${attN ? `<span class="lc-attestations" title="${esc(t('attestedBy'))}">+${attN}</span>` : ''}
@@ -871,7 +890,7 @@ function buildLayeredCard(solution) {
       body.innerHTML += `
         <div class="lc-event-item">
           ${typeBadge(ev.type)}
-          <span class="lc-signal">${esc(ev.signal_score || ev.effective_signal || '?')}</span>
+          ${signalChip(ev)}
           ${ev.link ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener" class="lc-event-title">${esc(evTitle)}</a>` : `<span class="lc-event-title">${esc(evTitle)}</span>`}
           <span class="lc-source">${esc(ev.source)}</span>
           ${attCount ? `<span class="lc-attestations" title="${t('attestations')}">${attCount} ${t('sources')}</span>` : ''}
@@ -904,7 +923,7 @@ function buildLayeredCard(solution) {
       body.innerHTML += `
         <div class="lc-event-item">
           ${typeBadge('opinion')}
-          <span class="lc-signal">${esc(ev.signal_score || ev.effective_signal || '?')}</span>
+          ${signalChip(ev)}
           ${ev.link ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener" class="lc-event-title">“${esc(quote)}”</a>` : `<span class="lc-event-title">“${esc(quote)}”</span>`}
           <span class="lc-source">${esc(ev.source)}</span>
         </div>
@@ -1158,10 +1177,21 @@ function renderAll(data) {
   (data.solutions || [])
     .filter(solution => activeIds.includes(solution.id) && hasContent(solution))
     .sort((a, b) => {
-      // Sort by effective_signal total if available, else by event count
-      const aTotal = (a.narrative?.keyEvents || []).reduce((s, e) => s + (e.effective_signal || e.signal_score || 0), 0) || parseInt(a.keyMetric?.value || 0);
-      const bTotal = (b.narrative?.keyEvents || []).reduce((s, e) => s + (e.effective_signal || e.signal_score || 0), 0) || parseInt(b.keyMetric?.value || 0);
-      return bTotal - aTotal;
+      // Biggest movement first, judged by the levels rather than by a sum of numbers.
+      // The old sort added up signal_score of the narrative's key events, which rewarded
+      // volume: a tracker with many middling rows beat one with a single signed agreement.
+      // signalCounts comes from the whole archive, so one major outweighs any number of
+      // minor reports; initiativeCount is the last tiebreak.
+      const impact = (s) => {
+        const c = s.signalCounts;
+        if (c && Number.isFinite(c.major)) {
+          return c.major * 1000 + (c.notable || 0) * 100 + (c.minor || 0) * 10 + (s.initiativeCount || 0);
+        }
+        // Older payload without levels: fall back to the previous behaviour.
+        return (s.narrative?.keyEvents || []).reduce((sum, e) => sum + (e.effective_signal || e.signal_score || 0), 0)
+          || parseInt(s.keyMetric?.value || 0);
+      };
+      return impact(b) - impact(a);
     })
     .slice(0, 8)
     .forEach(solution => {
