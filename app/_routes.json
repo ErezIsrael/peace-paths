@@ -3,7 +3,9 @@
   "include": [
     "/data.json",
     "/health.json",
-    "/events/*"
+    "/events/*",
+    "/s/*",
+    "/sitemap.xml"
   ],
   "exclude": []
 }

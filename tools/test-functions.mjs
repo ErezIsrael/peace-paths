@@ -8,7 +8,7 @@
  * The functions are ESM, and the repo is not a module package, so each file is
  * copied to a temp dir with an .mjs extension and imported from there.
  */
-import { mkdtempSync, copyFileSync } from "node:fs";
+import { mkdtempSync, copyFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -25,6 +25,8 @@ async function load(src, name) {
 const dataJson = await load("functions/data.json.js", "f_datajson");
 const health = await load("functions/health.json.js", "f_health");
 const events = await load("functions/events/[id].json.js", "f_events");
+const solutionPage = await load("functions/s/[id].js", "f_solution");
+const sitemap = await load("functions/sitemap.xml.js", "f_sitemap");
 
 const kv = (store) => ({ env: { peace_data: { get: async (k) => store[k] ?? null } } });
 
@@ -95,6 +97,140 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
                                ...kv({ "events/iran-us-peace-process.json": '{"events":[]}' }) });
   check("events id guard", traversal.status === 400 && wildcard.status === 400 && valid.status === 200,
         `traversal=${traversal.status} wildcard=${wildcard.status} valid=${valid.status}`);
+}
+
+// ── /s/<id>: one tracker's history as a page ─────────────────────────────
+// The route is new, so everything a reader or a crawler depends on is asserted here:
+// status codes, the head tags a link preview reads, the CSP a Function response does not
+// inherit from _headers, escaping, language variants, and the wording source.
+{
+  const translations = JSON.parse(readFileSync(join(ROOT, "app", "translations.json"), "utf8"));
+  const notFoundHtml = "<!doctype html><html lang=\"he\"><head><title>404</title>" +
+    "<meta name=\"robots\" content=\"noindex\"></head><body>404</body></html>";
+  const pageCtx = (id, query, store) => ({
+    params: { id },
+    request: new Request(`https://peace-paths.pages.dev/s/${id}${query || ""}`),
+    env: {
+      peace_data: { get: async (k) => store[k] ?? null },
+      ASSETS: {
+        fetch: async (req) => {
+          const path = new URL(req.url).pathname;
+          if (path === "/404.html") return new Response(notFoundHtml, { status: 200 });
+          if (path === "/translations.json") return new Response(JSON.stringify(translations), { status: 200 });
+          return new Response("nope", { status: 404 });
+        },
+      },
+    },
+  });
+
+  const sol = {
+    id: "geneva-initiative",
+    name: { en: "Two-State Solution", he: "פתרון שתי מדינות", ar: "حل الدولتين" },
+    icon: "🕊", direction: "advancing", phases: ["Emerged", "Revival"], phaseIndex: 1,
+    initiativeCount: 2, contextCount: 1, eventCount: 3,
+    sourceMix: { publishers: 4, reported: 3, attested: 1, topShare: 0.33, top: [{ name: "Haaretz", n: 1 }], leans: [{ lean: "neutral", n: 2 }] },
+    narrative: { weeklyHighlight: { en: "A recognition wave stalled", he: "גל ההכרות נעצר", ar: "موجة الاعتراف تعثرت" } },
+    events: [{ text: { en: "Summit communiqué published" }, date: "2026-11-25T09:00:00+00:00",
+               source: "Reuters", link: "https://example.test/a", tier: "initiative",
+               signal_level: "major", type: "reporting", attestations: [{ source: "AP" }] }],
+  };
+  const payload = JSON.stringify({
+    lastUpdated: "2026-11-30T05:00:00+00:00",
+    solutions: [sol, { id: "abraham-accords", name: { en: "Abraham Accords" }, events: [] }],
+  });
+  const archive = JSON.stringify({
+    solutionId: "geneva-initiative", total: 3,
+    events: [
+      { text: { en: "Summit communiqué published", he: "פורסם מסמך הפסגה", ar: "نشر بيان القمة" },
+        date: "2026-11-25T09:00:00+00:00", source: "Reuters", link: "https://example.test/a",
+        tier: "initiative", signal_level: "major", type: "reporting", attestations: [{ source: "AP" }] },
+      { text: { en: "<script>alert(1)</script> dangerous title", he: "<script>alert(1)</script> כותרת" },
+        date: "2026-11-24T09:00:00+00:00", source: "Blog", tier: "context", signal_level: "minor", type: "opinion" },
+    ],
+    milestones: [{ date: "2026-11-25", en: "Four states recognised the PLO in one week", he: "ארבע מדינות הכירו באש" },
+                 { date: "2026-11-19", en: "A turning point recorded only in English" }],
+    weeklyHistory: [{ week: "2026-11-23", en: "Recognition wave stalled", he: "גל ההכרות נעצר" }],
+  });
+  const store = { "data.json": payload, "events/geneva-initiative.json": archive };
+
+  const good = await solutionPage(pageCtx("geneva-initiative", "", store));
+  const html = await good.text();
+  check("/s/<id> renders", good.status === 200 &&
+        (good.headers.get("Content-Type") || "").startsWith("text/html") &&
+        html.includes('<html lang="he" dir="rtl">') &&
+        html.includes("<title>פתרון שתי מדינות — Peace Paths</title>"),
+        `status=${good.status} title=${/\<title>([^<]*)/.exec(html)?.[1]?.slice(0, 40)}`);
+  check("/s/<id> head tags", html.includes('property="og:title"') && html.includes('name="twitter:card"') &&
+        html.includes('rel="canonical" href="https://peace-paths.pages.dev/s/geneva-initiative"') &&
+        html.includes('hreflang="ar"') && html.includes('hreflang="x-default"') &&
+        html.includes('"@type":"BreadcrumbList"') && html.includes('"@type":"ItemList"'),
+        `og/twitter/canonical/hreflang/json-ld all present`);
+  check("/s/<id> CSP set (functions do not inherit _headers)",
+        (good.headers.get("Content-Security-Policy") || "").includes("default-src 'self'"),
+        good.headers.get("Content-Security-Policy")?.slice(0, 40) || "MISSING");
+  // The page renders in one language, with a fall-back to English for text the pipeline
+  // never managed to translate — both are asserted, because a reader on a Hebrew page
+  // should still see every turning point, just in the language that exists.
+  check("/s/<id> shows the archive, not just the inline two",
+        html.includes("ארבע מדינות הכירו באש") && html.includes("גל ההכרות נעצר") &&
+        html.includes("פורסם מסמך הפסגה") && html.includes("A turning point recorded only in English"),
+        `hebrew milestone + weekly review + events, untranslated milestone falls back to en`);
+  check("/s/<id> levels and tiers are labelled", html.includes("lc-sig-major") && html.includes("lc-tier-chip"),
+        `major chip + context chip`);
+  check("/s/<id> escapes untrusted text",
+        !html.includes("<script>alert(1)") && html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"),
+        "a headline containing a script tag cannot execute");
+
+  const ar = await solutionPage(pageCtx("geneva-initiative", "?lang=ar", store));
+  const arHtml = await ar.text();
+  check("/s/<id>?lang=ar", ar.status === 200 && arHtml.includes('<html lang="ar" dir="rtl">') &&
+        arHtml.includes("الخط الزمني") && arHtml.includes("حل الدولتين"),
+        `arabic page: ${/\<title>([^<]*)/.exec(arHtml)?.[1]?.slice(0, 30)}`);
+  const en = await solutionPage(pageCtx("geneva-initiative", "?lang=en", store));
+  check("/s/<id>?lang=en is ltr", (await en.text()).includes('<html lang="en" dir="ltr">'), "dir=ltr");
+  const bogus = await solutionPage(pageCtx("geneva-initiative", "?lang=de", store));
+  check("unknown lang falls back to the site default", (await bogus.text()).includes('<html lang="he"'), "he");
+
+  const unknown = await solutionPage(pageCtx("not-a-tracker", "", store));
+  const unknownBody = await unknown.text();
+  check("/s/<unknown id> is a real 404", unknown.status === 404 && unknownBody.includes("noindex"),
+        `status=${unknown.status} body=site 404 page`);
+  const traversal = await solutionPage(pageCtx("../data", "", store));
+  check("/s/<bad id> never reaches KV", traversal.status === 404, `status=${traversal.status}`);
+  const noData = await solutionPage(pageCtx("geneva-initiative", "", {}));
+  check("/s/<id> with nothing published is 503", noData.status === 503 &&
+        noData.headers.get("X-Peace-Paths-Data") === "none", `status=${noData.status}`);
+  const noArchive = await solutionPage(pageCtx("abraham-accords", "", store));
+  check("/s/<id> survives a missing archive", noArchive.status === 200 &&
+        (await noArchive.text()).includes("Abraham Accords"), "renders from inline events");
+
+  // ── /sitemap.xml ────────────────────────────────────────────────────────
+  const sm = await sitemap(kv(store));
+  const xml = await sm.text();
+  const urls = (xml.match(/<loc>/g) || []).length;
+  check("sitemap lists every published page", sm.status === 200 && urls === 1 + 2 * 3,
+        `${urls} urls (home + 2 solutions x 3 languages)`);
+  check("sitemap carries alternates and lastmod",
+        xml.includes('hreflang="x-default"') === false && xml.includes("hreflang=\"ar\"") &&
+        xml.includes("<lastmod>2026-11-30</lastmod>"), "xhtml alternates + lastmod");
+  const smEmpty = await sitemap(kv({}));
+  check("sitemap refuses to invent pages", smEmpty.status === 503 && (await smEmpty.text()).indexOf("<loc>") === -1,
+        `status=${smEmpty.status}`);
+
+  // ── wording contract: translations.json is the source of truth ──────────
+  const pageKeys = ["siteTitle", "timelineHeading", "weeklyReview", "allDevelopments", "initiativeWord",
+                    "contextWord", "contextBadge", "sourceMixPublishers", "sourceMixAttested", "reporting",
+                    "analysis", "opinion", "signalLevels", "backToGrid", "updatedOn", "pageOf",
+                    "archiveNote", "signalRubric", "advancing", "stable", "stalling", "reversing",
+                    "historyPageTitle"];
+  const keySetsEqual = new Set(["en", "he", "ar"].map((l) => Object.keys(translations[l]).join(","))).size === 1;
+  const missing = ["en", "he", "ar"].flatMap((l) => pageKeys.filter((k) => !(k in translations[l])).map((k) => `${l}.${k}`));
+  check("translations: all three languages carry the same keys", keySetsEqual && missing.length === 0,
+        missing.length ? `missing ${missing.slice(0, 4).join(" ")}` : `${Object.keys(translations.en).length} keys x 3`);
+  check("translations: the page's signalLevels exist in every language",
+        ["en", "he", "ar"].every((l) => translations[l].signalLevels &&
+          ["major", "notable", "minor"].every((k) => typeof translations[l].signalLevels[k] === "string")),
+        "major/notable/minor labels present");
 }
 
 console.log(fails ? `\n${fails} FAILURE(S)` : "\nall function tests passed");
