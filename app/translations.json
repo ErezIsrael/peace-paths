@@ -142,7 +142,13 @@
       "notable": "notable",
       "minor": "minor"
     },
-    "signalRubric": "major — changes what the initiative is or what it can do. notable — real movement that could still be reversed or ignored. minor — day-to-day noise around the initiative. Violence and casualties are never major on their own."
+    "signalRubric": "major — changes what the initiative is or what it can do. notable — real movement that could still be reversed or ignored. minor — day-to-day noise around the initiative. Violence and casualties are never major on their own.",
+    "allDevelopments": "All developments",
+    "backToGrid": "Back to the main screen",
+    "updatedOn": "updated",
+    "pageOf": "Timeline of",
+    "archiveNote": "Developments about the initiative itself are marked; the rest is the context around it.",
+    "historyPageTitle": "Full timeline of {name}"
   },
   "he": {
     "siteTitle": "נתיבי השלום",
@@ -287,7 +293,13 @@
       "notable": "משמעותי",
       "minor": "שולי"
     },
-    "signalRubric": "מכריע — משנה את מה היוזמה או מה היא יכולה לעשות. משמעותי — תזוזה ממשית שעדיין אפשר לבטל או להתעלם. שולי — רעש יומיומי סביב היוזמה. אלימו והרגים לא מקדמים למכריע בפני עצמם."
+    "signalRubric": "מכריע — משנה את מה היוזמה או מה היא יכולה לעשות. משמעותי — תזוזה ממשית שעדיין אפשר לבטל או להתעלם. שולי — רעש יומיומי סביב היוזמה. אלימו והרגים לא מקדמים למכריע בפני עצמם.",
+    "allDevelopments": "כל ההתפתעויות",
+    "backToGrid": "חזרה למסכ הראשי",
+    "updatedOn": "עודכן",
+    "pageOf": "ציר הזמן של",
+    "archiveNote": "התפתעויות הנוגעות ליוזמה עצמה מסומנות; יתר הדיווחים הם ההקשר שסביבה.",
+    "historyPageTitle": "ציר הזמן המלא של {name}"
   },
   "ar": {
     "siteTitle": "مسارات السلام",
@@ -432,6 +444,12 @@
       "notable": "مهم",
       "minor": "هامشي"
     },
-    "signalRubric": "حاسم — يغيّر هوية المبادرة أو ما يمكن أن تفعله. مهم — حركة حقيقية لا يزال ممكنًا إبطالها أو تجاهلها. هامشي — ضوضاء يومي حول المبادرة. العنف والخسائر لا تصبح حاسمة بحاتها."
+    "signalRubric": "حاسم — يغيّر هوية المبادرة أو ما يمكن أن تفعله. مهم — حركة حقيقية لا يزال ممكنًا إبطالها أو تجاهلها. هامشي — ضوضاء يومي حول المبادرة. العنف والخسائر لا تصبح حاسمة بحاتها.",
+    "allDevelopments": "كل التطورات",
+    "backToGrid": "العودة إلى الشاشة الرئيسية",
+    "updatedOn": "حُدّث",
+    "pageOf": "الخط الزمني لـ",
+    "archiveNote": "التطورات المتعلقة بالمبادرة نفسها معلّمة؛ وسائر التقارير هي السياق الذي يدور حولها.",
+    "historyPageTitle": "الخط الزمني الكامل لـ {name}"
   }
 }

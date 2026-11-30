@@ -24,9 +24,20 @@
     <meta name="twitter:description" content="מעקב אחרי יוזמות שלום קונקרטיות במזרח התיכון — מה התקדם השבוע, באיזה שלב נמצא כל מהלך, ומה הצעד הבא.">
     <meta name="twitter:image" content="https://peace-paths.pages.dev/og.png">
 
+
+    <!-- Structured data for the home screen. Static on purpose: the tracker list lives in
+         the payload and the per-tracker pages carry their own server-rendered JSON-LD
+         (functions/s/[id].js), so a hand-maintained list here would be the one place the
+         site could claim a tracker that no longer exists. -->
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebSite","name":"Peace Paths","alternateName":"נתיבי השלום","url":"https://peace-paths.pages.dev/","inLanguage":["he","en","ar"],"description":"Tracking concrete peace initiatives in the Middle East: what moved this week, how far each effort has come, and what the next step is."}
+    </script>
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"Dataset","name":"Peace Paths — Middle East peace initiatives","description":"Per-initiative event archive with tiered scope (initiative vs context), importance levels (major / notable / minor), publisher attribution and cross-source attestation. Regenerated from 72 news feeds every few hours.","url":"https://peace-paths.pages.dev/","citation":"https://peace-paths.pages.dev/","inLanguage":["he","en","ar"],"creator":{"@type":"Organization","name":"Peace Paths"}}
+    </script>
     <!-- The default UI is Hebrew: fetch its font subset immediately. -->
     <link rel="preload" href="./fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=0.8.6">
+    <link rel="stylesheet" href="styles.css?v=0.8.7">
 </head>
 <body>
     <a href="#solutionsGrid" class="skip-link">דלגו לפתרונות</a>
@@ -116,6 +127,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=0.8.6"></script>
+    <script src="app.js?v=0.8.7"></script>
 </body>
 </html>

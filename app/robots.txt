@@ -1,0 +1,6 @@
+# Peace Paths is meant to be read, cited and indexed: it is a public record of peace
+# initiatives, and every /s/<tracker> page exists to be linked to.
+User-agent: *
+Allow: /
+
+Sitemap: https://peace-paths.pages.dev/sitemap.xml

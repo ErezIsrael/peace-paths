@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.6';
+const APP_VERSION = 'v0.8.7';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -791,9 +791,12 @@ function buildLayeredCard(solution) {
   }
   const solutionName = getLangText(solution.name) || (typeof solution.name === 'object' && solution.name.en ? sanitizeText(solution.name.en) : '');
   const dirLabel = getDirectionLabel(solution.direction);
+  /* The card is a summary; its history is a page (/s/<id>, served by functions/s/[id].js).
+     Linking the name is what makes that page reachable by a crawler and by a reader who
+     wants the whole timeline instead of clicking open a panel. */
   header.innerHTML = `
     <span class="lc-icon">${esc(solution.icon)}</span>
-    <h3 class="lc-name">${esc(solutionName)}</h3>
+    <h3 class="lc-name"><a href="/s/${esc(solution.id)}" title="${esc(t('historyPageTitle').replace('{name}', solutionName))}">${esc(solutionName)}</a></h3>
     <span class="lc-metric">${esc(countDisplay)} <small>${esc(countLabel)}</small></span>
     <span class="lc-direction ${solution.direction}">${esc(dirLabel)}</span>
   `;
