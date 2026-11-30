@@ -329,9 +329,24 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   prompts may still use context.
 - **Scope rules live in `prompts.json` *and* `_DEFAULT_PROMPTS`.** Keep them in sync — a missing
   `prompts.json` silently reverts to the topic-matching prompt that produced the drift.
-- **Archive resolution:** `_dedupe_events` (threshold 0.55, 8-day window, entity gate) runs when fast
-  runs merge into memory. Do not lower the threshold below ~0.52: measured at 0.45 it merged two
-  distinct two-state diplomacy items. A false merge here silently deletes an event.
+- **Archive resolution:** `_dedupe_events` (threshold 0.55, 8-day window, entity gate) runs on **every**
+  mode right after clustering *and* when fast runs merge into memory — it used to run only on the merge
+  path, so the daily re-introduced duplicates on every overwrite. Three properties the measurement
+  forced: similarity takes the better of two token measures (headline alone vs headline+blurb — a
+  re-phrased match scored 0.58 on headlines and 0.40 with the blurbs in); merges work on **groups**, so
+  a survivor carries the tokens of everything it absorbed and a chain of phrasings folds into one row;
+  and it **iterates to a fixed point** (measured pass sequence 3 then 0), because IDF weights are
+  computed over the rows in front of them. Judge any change with `python tools/check-archive-dedupe.py`
+  — it fails when a known pair stops behaving. Sweep measured on the fixture: 0.65 leaves duplicates
+  (3 checks fail), 0.50 folds one extra correct pair but the fixture is only 81 rows and a false merge
+  silently deletes an event (at 0.45 it merged two distinct two-state diplomacy items), so 0.55 stays.
+- **Snippets are prose, never markup.** `_extract_text` unescapes (twice — some feeds double-escape),
+  strips tags and drops URL debris. Google News escapes its anchor markup inside CDATA and BeautifulSoup
+  unescapes it, so `get_text()` handed back a `<a href="https://news.google.com/rss/articles/CBMi…">`
+  blob: 34 of 130 archived rows had that as their snippet, it was the classifier's `[SNIPPET]` for all
+  eight Google News feeds, and it invented fake entities for the resolution entity gate. New rows are
+  clean at ingest; `_fix_event_snippet` repairs memory rows at publish. Do not let a snippet field
+  contain tags or links — the link lives in `link`.
 - **Title hygiene is applied at ingest** (`_clean_title`) — before dedup, classification and
   clustering. Outlet suffixes are only stripped when the tail is a publisher we know
   (`source-profiles.json` + `rss-feeds.json` + `_EXTRA_OUTLETS`). Never strip a trailing fragment you
@@ -381,6 +396,11 @@ change. Scope judging moves ±2 points between runs at temperature 0.
 - **A milestone must reference an eligible event.** `milestoneUpdates` items carry
   `"index"`, the 1-based number in `EVENTS_TEXT`; `_add_milestones` discards anything whose
   index is missing/zero/negative/non-numeric/out-of-range or points at a `[context]` event.
+  Deduping the timeline needs the same two gates as archive resolution: a title rule for verbatim
+  repeats, plus the paraphrase rule **with an entity gate and a 36 h window** — without entities,
+  "Israel and Kazakhstan signed a double taxation agreement" and "Saudi Arabia and Syria signed a
+  defense cooperation agreement" score 0.63 on words alone; without the window, two separate
+  escalations four days apart merge.
   Wording-only rules were measured to fail (2.7.1: 0 milestones proposed, 54 legacy day
   reports untouched). Keep the prompt structure line in `prompts.json` and `_DEFAULT_PROMPTS`
   in step with the gate, and never index `featured[...]` with a raw user-supplied integer —
