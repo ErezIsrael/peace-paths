@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.0.0-signal-levels"
+SCRIPT_VERSION = "3.1.0-narrative-contract"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -518,34 +518,88 @@ _DEFAULT_PROMPTS = {
             "Determine current phase for each solution.\n\n"
             "Rules: completed phases → pick next. Violence = stalled, not regressed.\n"
             "Weight recent events. Be realistic.\n\n{SOLUTIONS_TEXT}\n\n"
-            'Output: {"phases": {"solution-id": 2}}'
+            'Output: {{"phases": {{"solution-id": 2}}}}'
         ),
     },
-    "narrative": {
-        "system": "Middle East peace analyst. You maintain a long-term memory of each peace initiative. Generate layered trilingual narrative. Output ONLY valid JSON.",
+    # Two prompts where there was one. Measured: asked to write 400 words of prose AND
+    # pick events AND propose milestones in a single answer, the model returned the shape
+    # it liked, not the shape asked for — 0 of 21 runs (as shipped, with an explicit
+    # contract, and with JSON grammar forced) returned keyEventIndices or
+    # milestoneUpdates; each copied whole event objects instead, so the pipeline silently
+    # fell back to its own defaults and the milestone timeline stopped growing. Asked for
+    # decisions alone, 7 of 7 answered exactly, and the week's report named 4-6 real dates
+    # instead of "on Sunday". Splitting the ask also made it 40% faster.
+    "narrative_select": {
+        "system": (
+            "You are an editor at a peace-monitoring site. You do not write prose. You decide "
+            "which events a reader should see and whether this week changed the course of an "
+            "initiative. Answer with one JSON object and nothing else. Inside string values, "
+            "never use unescaped double quotes."
+        ),
         "user": (
-            "Generate layered narrative for: {SOLUTION_NAME}\n"
-            "Phase: {CURRENT_PHASE} (index {PHASE_INDEX}/{PHASE_COUNT})\n"
-            "Direction: {DIRECTION}\n\n"
+            "{SOLUTION_NAME} — current phase: {CURRENT_PHASE} (index {PHASE_INDEX} of "
+            "{PHASE_COUNT}). Direction so far: {DIRECTION}.\n\n"
+            "EVENTS from the last 7 days, numbered, already ranked by importance. "
+            "[initiative] = about the initiative itself; [context] = the war and politics "
+            "around it.\n{EVENTS_TEXT}\n\n"
+            "Answer with EXACTLY these keys and nothing else:\n"
+            '{{\n'
+            '  "keyEventIndices":   [integers, 3-5 of the numbers above, most important first],\n'
+            '  "keyOpinionIndices": [integers, up to 3, [] if no opinion pieces are listed],\n'
+            '  "milestoneUpdates":  [at most 2 items of {{"index": <number of an [initiative] event>, '
+            '"date": "YYYY-MM-DD", "en": "<one sentence: what changed, and why it will still '
+            'matter in a year>"}}]\n'
+            "}}\n\n"
+            "Rules:\n"
+            "- Only integers that appear above. Never invent an event or a number.\n"
+            "- Several rows are often the same development phrased by different outlets "
+            "(here: 'Israel OKs initial pilot of international force', 'Israel greenlights "
+            "Gaza stabilization force', 'Israel authorises pilot deployment...'). Pick ONE of "
+            "them — the clearest wording — and use the rest of your picks on different "
+            "developments. A card that shows the same decision five times reads as five "
+            "developments.\n"
+            "- A milestone is a turning point, not a day: an agreement signed or collapsed, a "
+            "new party or forum, a recognition, a plan formally adopted, a phase change, a "
+            "process revived or killed. Never a strike, attack, casualty count, arrest or "
+            "statement - those belong in the week's report. Only an [initiative] event can be "
+            "a milestone, and its number must be in the index field. If the week had no "
+            "turning point, milestoneUpdates is []."
+        ),
+    },
+    "narrative_prose": {
+        "system": (
+            "You write a short column for a peace-monitoring site. Journalist's voice: plain "
+            "words, short sentences, no jargon, no bureaucratic abstractions. Answer with one "
+            "JSON object and nothing else. Inside string values, never use unescaped double "
+            "quotes."
+        ),
+        "user": (
+            "{SOLUTION_NAME}\n\n"
             "=== LONG-TERM MEMORY (accumulated over months) ===\n"
-            "Previous longTerm:\n{PREV_LONG_TERM}\n\n"
+            "Previous summary:\n{PREV_LONG_TERM}\n\n"
             "Milestones so far:\n{MILESTONES_TEXT}\n\n"
             "Weekly history (oldest to newest):\n{WEEKLY_HISTORY_TEXT}\n\n"
-            "=== EVENTS FROM THE LAST 7 DAYS (numbered, by effective_signal) ===\n"
-            "{EVENTS_TEXT}\n\n"
-            "Previous shifts: {PREV_SHIFTS}\n\n"
-            "Generate JSON with en/he/ar translations:\n"
-            '{"longTerm": {"en":"...","he":"...","ar":"..."}, "weeklyHighlight": {...},\n'
-            ' "keyEventIndices": [...], "keyOpinionIndices": [...], "shifts": [...],\n'
-            ' "milestoneUpdates": [{"index":<int>,"date":"YYYY-MM-DD","en":"..."}]}\n\n'
-            "Field rules:\n"
-            "longTerm (3-6 sentences): The initiative's trajectory over its FULL history — origin, key turning points (draw on the milestones and weekly history), and where it stands now. Rewrite it by incorporating the last 7 days' developments; do NOT merely repeat the previous longTerm. Only revise the overall trajectory if it fundamentally shifted.\n"
-            "weeklyHighlight (4-8 sentences): A detailed report of the LAST 7 DAYS from the events above: main developments with dates and named actors, new proposals or statements, setbacks or violence, and what to watch next week.\n"
-            "keyEventIndices: indices [i] of the top 3-5 reporting/analysis by effective_signal.\n"
-            "keyOpinionIndices: indices [i] of the top 2-3 opinion pieces.\n"
-            "shifts: Narrative-changing events in the last 7 days.\n"
-            "milestoneUpdates: at most 0-2, and only if the last 7 days changed the COURSE of this initiative: an agreement signed or collapsed, a new party or forum, a phase change, a recognition, a sanctions or prisoner deal, a plan formally adopted, a process revived or killed. Never a strike, attack, casualty count, arrest or statement - those belong in weeklyHighlight. Prefer an empty array to a filler entry. Events are marked [initiative] or [context]; only an [initiative] event can become a milestone. Every milestone must carry the number of that event in the index field; a milestone with a missing, out-of-range or [context] index is discarded by the pipeline.\n"
-            "Translate longTerm and weeklyHighlight to en, he, ar. Use effective_signal to prioritize."
+            "=== EVENTS FROM THE LAST 7 DAYS ===\n{EVENTS_TEXT}\n\n"
+            "Answer with EXACTLY these keys and nothing else:\n"
+            '{{\n'
+            '  "longTerm":        "<3-6 sentences: the arc of this initiative from its origin to '
+            'today, using the milestones and the weekly history; incorporate the last 7 days, do '
+            'not merely repeat the previous summary>",\n'
+            '  "weeklyHighlight": "<4-8 sentences: the last 7 days only. Name each development '
+            'with its date written as YYYY-MM-DD and the actors involved: what moved, what '
+            'failed, what to watch next week>",\n'
+            '  "shifts": [at most 3 items of {{"desc": {{"en": "<one short sentence>", "he": '
+            '"<the same sentence in Hebrew>", "ar": "<the same sentence in Arabic>"}}, "type": '
+            '"policy|diplomatic|military|economic|humanitarian|political", "direction": '
+            '"positive" or "negative", "date": "YYYY-MM-DD"}}]\n'
+            "}}\n\n"
+            "Rules:\n"
+            "- longTerm and weeklyHighlight in English; the site translates those two itself. "
+            "Every shift carries all three languages.\n"
+            "- Write dates as YYYY-MM-DD. Never write 'yesterday', 'last week' or a day name: "
+            "a reader may open this page a week later.\n"
+            "- Nothing that is not in the events above. Never write the markers [initiative], "
+            "[context] or signal= inside a string."
         ),
     },
     "research": {
@@ -899,8 +953,53 @@ def _clean_title(title, publisher=None):
             break
         t = t[:mt.start()].strip()
     t = _HASHTAG.sub(" ", t)
+    t = _strip_url_debris(t)
+    t = _strip_repeated_tail(t)
     t = re.sub(r"\s{2,}", " ", t).strip(" -–—|:. ")
     return t
+
+
+_URL_DEBRIS = re.compile(r"\s*[-|–—:]?\s*https?://\S*$|\s[-|–—:]\s*https?\w*$")
+_TAIL_PHRASE = re.compile(r"[-|–—:]\s*([A-Za-z0-9'’.& ]{2,40})$")
+
+
+def _strip_url_debris(title):
+    """Drop a URL glued to the end of a headline.
+
+    Some feeds put the link inside the title and cut it mid-stream, so the card reads
+    "Cyprus seeks active role in IMEC... - https://www.indiaga" or ends in a bare dash.
+    """
+    t = title
+    for _ in range(2):
+        nt = _URL_DEBRIS.sub("", t).strip()
+        if nt == t:
+            break
+        t = nt
+    return t.strip(" -–—|:")
+
+
+def _strip_repeated_tail(title):
+    """Drop an outlet name repeated at the end of a headline.
+
+    Aggregators append the outlet to a title that already ends with it: "Two-state
+    solution 'only viable path to peace' in Mideast: UN chief | Daily Sabah - Daily Sabah".
+    The tail is only removed when the words directly before it are the same words, so an
+    honest subtitle that merely shares a topic word survives.
+    """
+    t = title
+    for _ in range(2):
+        m = _TAIL_PHRASE.search(t)
+        if not m:
+            break
+        tail = m.group(1).strip()
+        head = t[:m.start()].rstrip()
+        tn = _norm_name(tail)
+        if not tn or tn.isdigit():
+            break
+        if _norm_name(head[-len(tail):]) != tn and tn not in _norm_name(head[-60:]):
+            break
+        t = head
+    return t.strip(" -–—|:")
 
 
 # ── source truth ───────────────────────────────────────────────────────────
@@ -1050,6 +1149,28 @@ def _fix_event_snippet(ev):
     clean = _extract_text(snip)
     if clean != snip:
         ev["snippet"] = clean[:1200]
+
+
+def _fix_event_title(ev):
+    """Re-clean an archived headline for URL debris and a doubled outlet name.
+
+    Two patterns survived ingest: a feed that puts the link inside the title and cuts it
+    mid-stream ("... Minister Hadjimanolis - https://www.indiaga"), and an aggregator that
+    appends an outlet the title already ends with ("... UN chief | Daily Sabah - Daily
+    Sabah"). Repaired at publish time so old rows converge without a hand-edit.
+    """
+    txt = ev.get("text")
+    if not isinstance(txt, dict):
+        return False
+    en = txt.get("en") or ""
+    if not en:
+        return False
+    fixed = re.sub(r"\s{2,}", " ", _strip_repeated_tail(_strip_url_debris(en))).strip(" -–—|:.")
+    if not fixed or fixed == en:
+        return False
+    txt["en"] = fixed
+    ev["text"] = txt
+    return True
 
 
 def _fix_event_publishers(ev):
@@ -2047,6 +2168,283 @@ def _make_cluster(cluster_items, source_profiles):
 # Phase 2: Solution-Level Narrative Generation
 # ═══════════════════════════════════════════════════════════════════════
 
+# What the two narrative calls actually did, published in the health report. The point of
+# counting is that a silently degraded narrative is invisible: until the calls were split
+# and validated, the pipeline believed its own defaults for key events and stopped adding
+# milestones, and nothing anywhere said so.
+_NARRATIVE_STATS = {"selectCalls": 0, "selectRepaired": 0, "selectDefaulted": 0,
+                    "proseCalls": 0, "proseRepaired": 0, "proseFailed": 0,
+                    "weeklyDated": 0, "weeklyUndated": 0, "shiftsKept": 0,
+                    "keyEventPicks": 0, "keyEventDupes": 0,
+                    "milestonesProposed": 0, "milestonesRejected": 0}
+
+_ISO_DATE_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+_WEEKDAY_WORDS = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+                            r"|yesterday|today|tomorrow|last week|this week|next week"
+                            r"|weeks ago|days ago)\b", re.I)
+_MACHINE_MARK_RE = re.compile(r"\[(initiative|context)\]|signal\s*=\s*\d+|signal\s*=")
+
+
+def _scrub_marks(text):
+    """Remove pipeline annotations a model copied out of its own input.
+
+    Removing the marker alone left "The  plan" (double space) and "خطة 5" (the number that
+    belonged to signal=5), so the leftover whitespace and digits go too.
+    """
+    if not text:
+        return ""
+    out = _MACHINE_MARK_RE.sub(" ", text)
+    out = re.sub(r"\s{2,}", " ", out)
+    return out.strip()
+
+
+
+def _as_text(value):
+    """A published field may be a string or an {en,he,ar} map; read its English."""
+    if isinstance(value, dict):
+        return str(value.get("en") or "").strip()
+    return str(value or "").strip()
+
+
+def _int_indices(raw, n_events, limit, label, problems):
+    """Keep only the numbers this answer was allowed to name."""
+    if raw is None:
+        problems.append(f"{label} is missing")
+        return []
+    if not isinstance(raw, list):
+        problems.append(f"{label} is not a list")
+        return []
+    out, seen = [], set()
+    for v in raw:
+        try:
+            i = int(v)
+        except (TypeError, ValueError):
+            problems.append(f"{label}: {v!r} is not an event number")
+            continue
+        if not 1 <= i <= n_events:
+            problems.append(f"{label}: {i} is outside 1..{n_events}")
+            continue
+        if i not in seen:
+            seen.add(i)
+            out.append(i)
+    return out[:limit]
+
+
+def _validate_select(obj, featured):
+    """Judge the selection answer against what the pipeline can check.
+
+    Returns (usable_answer, problems). A problem is not cosmetic: each one is an event the
+    reader would or would not see, or a milestone that would enter a permanent timeline.
+    """
+    problems = []
+    if not isinstance(obj, dict):
+        return {}, ["the selection call returned no JSON object"]
+    initiative = {i for i, ev in enumerate(featured, 1)
+                  if (ev.get("tier") or "context") == "initiative"}
+    ke = _int_indices(obj.get("keyEventIndices"), len(featured), 5, "keyEventIndices", problems)
+    ko = _int_indices(obj.get("keyOpinionIndices"), len(featured), 3, "keyOpinionIndices", problems)
+    mus = []
+    raw_mu = obj.get("milestoneUpdates")
+    if raw_mu is None:
+        problems.append("milestoneUpdates is missing")
+    elif not isinstance(raw_mu, list):
+        problems.append("milestoneUpdates is not a list")
+    else:
+        for m in raw_mu:
+            if not isinstance(m, dict):
+                problems.append("a milestoneUpdate is not an object")
+                continue
+            try:
+                idx = int(m.get("index"))
+            except (TypeError, ValueError):
+                problems.append("a milestoneUpdate names no event")
+                continue
+            if not 1 <= idx <= len(featured):
+                problems.append(f"a milestoneUpdate names event {idx}, outside 1..{len(featured)}")
+                continue
+            if idx not in initiative:
+                problems.append(f"milestoneUpdate names event {idx}, which is not an [initiative] event")
+                continue
+            mus.append({"index": idx, "date": m.get("date"), "en": _as_text(m.get("en"))})
+    extra = [k for k in obj
+             if k not in ("keyEventIndices", "keyOpinionIndices", "milestoneUpdates")]
+    if extra:
+        problems.append("answered with keys that were not asked for: " + ", ".join(sorted(extra)[:6]))
+    _NARRATIVE_STATS["milestonesProposed"] += len(mus)
+    _NARRATIVE_STATS["milestonesRejected"] += len(raw_mu or []) - len(mus) if isinstance(raw_mu, list) else 0
+    return ({"keyEventIndices": ke, "keyOpinionIndices": ko, "milestoneUpdates": mus[:2]},
+            problems)
+
+
+def _validate_prose(obj):
+    """Judge the prose answer: length, real dates, well-formed shifts, no pipeline markers."""
+    problems = []
+    if not isinstance(obj, dict):
+        return {}, ["the prose call returned no JSON object"]
+    long_term = _as_text(obj.get("longTerm"))
+    weekly = _as_text(obj.get("weeklyHighlight"))
+    if len(long_term.split()) < 20:
+        problems.append("longTerm is missing or under 20 words")
+    if len(weekly.split()) < 30:
+        problems.append("weeklyHighlight is missing or under 30 words")
+    dated = len(_ISO_DATE_RE.findall(weekly))
+    if not dated:
+        problems.append("weeklyHighlight carries no date written as YYYY-MM-DD"
+                        + (" and dates its events by weekday name instead"
+                           if _WEEKDAY_WORDS.search(weekly) else ""))
+    for field, text in (("longTerm", long_term), ("weeklyHighlight", weekly)):
+        if _MACHINE_MARK_RE.search(text):
+            problems.append(f"{field} contains a pipeline marker ([initiative], [context] or signal=)")
+    shifts = []
+    raw_shifts = obj.get("shifts")
+    if isinstance(raw_shifts, list):
+        for s in raw_shifts:
+            if not isinstance(s, dict):
+                continue
+            desc = s.get("desc")
+            en = _as_text(desc)
+            he = str(desc.get("he") or "").strip() if isinstance(desc, dict) else ""
+            ar = str(desc.get("ar") or "").strip() if isinstance(desc, dict) else ""
+            if not en:
+                continue
+            if len(shifts) >= 3:
+                problems.append("more than 3 shifts; the extra ones were dropped")
+                break
+            shifts.append({
+                "desc": {"en": _scrub_marks(en), "he": _scrub_marks(he), "ar": _scrub_marks(ar)},
+                "type": s.get("type") if s.get("type") in (
+                    "policy", "diplomatic", "military", "economic", "humanitarian", "political")
+                else "political",
+                "direction": s.get("direction") if s.get("direction") in ("positive", "negative") else "negative",
+                "date": str(s.get("date") or "")[:10],
+            })
+    elif raw_shifts is not None:
+        problems.append("shifts is not a list")
+    return ({"longTerm": _scrub_marks(long_term)[:1800],
+             "weeklyHighlight": _scrub_marks(weekly)[:2400],
+             "shifts": shifts,
+             "_dated": dated}, problems)
+
+
+def _narrative_pair(cat, current_phase, phase_index, phase_count, direction, featured,
+                    events_text, prev_long_term, milestones_text, weekly_history_text):
+    """Ask for decisions and for prose in separate calls, and validate each answer.
+
+    Measured on 2026-11-30 against the live router, using the published week of every
+    tracker: one call asked to write 400 words AND select events AND propose milestones
+    returned the requested shape 0 times in 21 attempts (as shipped, with an explicit
+    output contract added, and with json_object grammar forced). Each copied whole event
+    objects back instead, so keyEventIndices and milestoneUpdates were absent, the
+    pipeline used its own defaults for key events, and the milestone timeline stopped
+    growing. Asked for decisions alone in a short call: 7 of 7 exact, all 28 event
+    numbers valid, 0 milestones on context events. Asked for prose alone: 7 of 7 clean,
+    each weekly report naming 4-6 real dates instead of "on Sunday", and the pair took
+    9.3 s per tracker against 17 s for the single call.
+    """
+    select_user = PROMPTS["narrative_select"]["user"].format(
+        SOLUTION_NAME=cat["name"], CURRENT_PHASE=current_phase, PHASE_INDEX=phase_index,
+        PHASE_COUNT=phase_count, DIRECTION=direction, EVENTS_TEXT=events_text)
+    sel_msgs = [{"role": "system", "content": PROMPTS["narrative_select"]["system"]},
+                {"role": "user", "content": select_user}]
+    _NARRATIVE_STATS["selectCalls"] += 1
+    sel_raw = _llm_chat(sel_msgs, max_tokens=900, timeout=150, json_mode=True)
+    sel, sel_problems = _validate_select(sel_raw, featured)
+    if sel_problems:
+        _NARRATIVE_STATS["selectRepaired"] += 1
+        print(f"    ⚠ {cat['name']}: selection answer unusable ({'; '.join(sel_problems[:3])}) — asking once more")
+        retry = sel_msgs + [
+            {"role": "assistant", "content": json.dumps(sel_raw, ensure_ascii=False)[:1500]},
+            {"role": "user", "content": "That answer cannot be used: " + "; ".join(sel_problems)
+             + ". Answer again with exactly the keys asked for, and only event numbers from the list."},
+        ]
+        sel_raw2 = _llm_chat(retry, max_tokens=900, timeout=150, json_mode=True)
+        sel2, sel_problems2 = _validate_select(sel_raw2, featured)
+        if len(sel2["keyEventIndices"]) > len(sel["keyEventIndices"]):
+            sel, sel_problems = sel2, sel_problems2
+    if not sel["keyEventIndices"]:
+        _NARRATIVE_STATS["selectDefaulted"] += 1
+        print(f"    ⚠ {cat['name']}: no usable selection answer — the site will show its own default key events")
+
+    prose_user = PROMPTS["narrative_prose"]["user"].format(
+        SOLUTION_NAME=cat["name"], PREV_LONG_TERM=prev_long_term or "None yet (first run).",
+        MILESTONES_TEXT=milestones_text, WEEKLY_HISTORY_TEXT=weekly_history_text,
+        EVENTS_TEXT=events_text)
+    prose_msgs = [{"role": "system", "content": PROMPTS["narrative_prose"]["system"]},
+                  {"role": "user", "content": prose_user}]
+    _NARRATIVE_STATS["proseCalls"] += 1
+    prose_raw = _llm_chat(prose_msgs, max_tokens=2000, timeout=240)
+    prose, prose_problems = _validate_prose(prose_raw)
+    if prose_problems:
+        _NARRATIVE_STATS["proseRepaired"] += 1
+        print(f"    ⚠ {cat['name']}: narrative needed a repair ({'; '.join(prose_problems[:3])}) — asking once more")
+        retry = prose_msgs + [
+            {"role": "assistant", "content": json.dumps(prose_raw, ensure_ascii=False)[:2000]},
+            {"role": "user", "content": "That answer cannot be used: " + "; ".join(prose_problems)
+             + ". Answer again with exactly the keys asked for, at the lengths asked for."},
+        ]
+        prose_raw2 = _llm_chat(retry, max_tokens=2000, timeout=240)
+        prose2, prose_problems2 = _validate_prose(prose_raw2)
+        if len(prose2.get("weeklyHighlight", "").split()) > len(prose.get("weeklyHighlight", "").split()):
+            prose, prose_problems = prose2, prose_problems2
+    if len(prose.get("weeklyHighlight", "").split()) < 30:
+        _NARRATIVE_STATS["proseFailed"] += 1
+        print(f"    ⚠ {cat['name']}: no usable narrative from the model — keeping the previous one")
+        return None
+    if prose["_dated"]:
+        _NARRATIVE_STATS["weeklyDated"] += 1
+    else:
+        _NARRATIVE_STATS["weeklyUndated"] += 1
+        print(f"    ⚠ {cat['name']}: the week's report still names no date")
+    _NARRATIVE_STATS["shiftsKept"] += len(prose["shifts"])
+    out = dict(sel)
+    out["longTerm"] = prose["longTerm"]
+    out["weeklyHighlight"] = prose["weeklyHighlight"]
+    out["shifts"] = prose["shifts"]
+    return out
+
+
+def _corpus_wt(corpus):
+    """IDF weights and token profiles for a set of events — the archive rule's weighting."""
+    docs, df = {}, collections.Counter()
+    for e in corpus:
+        doc = _ev_doc(e)
+        docs[id(e)] = doc
+        df.update(doc["toks"])
+    n = max(len(corpus), 1)
+
+    def wt(term, _df=df, _n=n):
+        return 1.0 / (1.0 + _df[term] / _n)
+    return wt, docs
+
+
+def _doc_of(docs, e):
+    return docs.get(id(e)) or _ev_doc(e)
+
+
+def _distinct_key_events(picked, corpus, threshold=None):
+    """Drop a pick that is the same development as a pick already kept.
+
+    Measured on the live week of 2026-11-30: the Gaza tracker's five model picks were five
+    outlets' phrasings of one cabinet decision — "Israel OKs initial pilot of international
+    force to disarm Hamas in Gaza", "Israel greenlights Gaza stabilization force", "Under
+    pressure from U.S., Israel approves Gaza peace force deployment", "Israel approves
+    limited International Stabilization Force mission...", "Israel authorises pilot
+    deployment of Gaza stabilisation force...". Five copies of one decision on a card reads
+    as five developments. Same similarity rule as the archive, same threshold.
+    """
+    threshold = ARCHIVE_SIM_THRESHOLD if threshold is None else threshold
+    if len(picked) < 2:
+        return list(picked)
+    wt, docs = _corpus_wt(corpus)
+    kept = []
+    for e in picked:
+        doc = _doc_of(docs, e)
+        if any(_doc_sim(doc, _doc_of(docs, k), wt) >= threshold for k in kept):
+            continue
+        kept.append(e)
+    return kept
+
+
 def generate_narratives(clustered_by_solution, cat_map, existing_data, force_narrative=False):
     """Generate per-solution narratives (longTerm, weeklyHighlight, keyEvents, keyOpinions, shifts).
     
@@ -2106,7 +2504,6 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             events_text += f"  [{i}] [{ev.get('tier', 'context')}/{ev['type']}] signal={ev['effective_signal']} {ev['title']} ({ev['source']}, {ev.get('date', '')[:10]}){att_str}{snip_str}\n"
         
         # Build long-term memory texts
-        shifts_text = json.dumps(prev_shifts, ensure_ascii=False)[:500]
         milestones_text = "\n".join(
             f"  - {m.get('date', '?')}: {m.get('en', '')}" for m in prev_milestones[-15:]
         ) or "None yet."
@@ -2114,32 +2511,13 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
             f"  - {h.get('week', '')}: {h.get('en', '')}" for h in prev_weekly_history[-12:]
         ) or "None yet."
         
-        prompt = PROMPTS["narrative"]["user"].format(
-            SOLUTION_NAME=cat["name"],
-            CURRENT_PHASE=current_phase,
-            PHASE_INDEX=phase_index,
-            PHASE_COUNT=len(phases),
-            DIRECTION=existing_data and next((s.get("direction", "stable") for s in existing_data.get("solutions", []) if s["id"] == sol_id), "stable") or "stable",
-            EVENTS_TEXT=events_text,
-            PREV_LONG_TERM=prev_long_term or "None yet (first run).",
-            MILESTONES_TEXT=milestones_text,
-            WEEKLY_HISTORY_TEXT=weekly_history_text,
-            PREV_SHIFTS=shifts_text,
-        )
-        
-        result = _llm_chat([
-            {"role": "system", "content": PROMPTS["narrative"]["system"]},
-            {"role": "user", "content": prompt}
-        ], max_tokens=2000, timeout=240)
-        
-        if result is None:
-            # Single retry (concurrent requests on the shared LLM can truncate responses)
-            time.sleep(15)
-            result = _llm_chat([
-                {"role": "system", "content": PROMPTS["narrative"]["system"]},
-                {"role": "user", "content": prompt}
-            ], max_tokens=2000, timeout=240)
-        
+        direction = next((s.get("direction", "stable") for s in (existing_data or {}).get("solutions", [])
+                          if s["id"] == sol_id), "stable") or "stable"
+
+        result = _narrative_pair(cat, current_phase, phase_index, len(phases), direction,
+                                 featured, events_text, prev_long_term, milestones_text,
+                                 weekly_history_text)
+
         if result:
             # Attach REAL event metadata from selected indices (no LLM metadata copying)
             def _by_indices(key, default):
@@ -2150,6 +2528,27 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                 return out or default
             reporting = [e for e in featured if e.get("type") in ("reporting", "analysis")]
             opinions = [e for e in featured if e.get("type") == "opinion"]
+            picks = _by_indices("keyEventIndices", reporting[:3])
+            _NARRATIVE_STATS["keyEventPicks"] += len(picks)
+            distinct = _distinct_key_events(picks, featured)
+            if len(distinct) < len(picks):
+                _NARRATIVE_STATS["keyEventDupes"] += len(picks) - len(distinct)
+                print(f"    · {cat['name']}: {len(picks) - len(distinct)} key-event pick(s) "
+                      "folded — the same development reported twice")
+            if len(distinct) < min(3, len(reporting)):
+                # The model's remaining picks may still add distinct developments, so they
+                # get a turn before the code's own highest-signal fallback.
+                wt, docs = _corpus_wt(featured)
+                have = {id(e) for e in distinct}
+                for e in picks + reporting:
+                    if id(e) in have:
+                        continue
+                    if all(_doc_sim(_doc_of(docs, e), _doc_of(docs, k), wt) < ARCHIVE_SIM_THRESHOLD
+                           for k in distinct):
+                        distinct.append(e)
+                        have.add(id(e))
+                    if len(distinct) >= min(3, len(reporting)):
+                        break
             result["keyEvents"] = [
                 {"title": {"en": e["title"], "he": "", "ar": ""},
                  "link": e.get("link", ""), "source": e.get("source", ""), "date": e.get("date", ""),
@@ -2157,7 +2556,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                  "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score", 5), e.get("tier")),
                  "source_weight": e.get("source_weight", 2), "effective_signal": e.get("effective_signal", 5),
                  "attestations": e.get("attestations", [])}
-                for e in _by_indices("keyEventIndices", reporting[:3])
+                for e in distinct
             ]
             result["keyOpinions"] = [
                 {"quote": {"en": e["title"], "he": "", "ar": ""},
@@ -2724,12 +3123,18 @@ def _safe_json(raw):
     return None
 
 
-def _llm_chat(messages, max_tokens=4000, temperature=0.0, timeout=180, raw_text=False):
+def _llm_chat(messages, max_tokens=4000, temperature=0.0, timeout=180, raw_text=False,
+              json_mode=False):
     body = {
         "model": AI_MODEL, "messages": messages,
         "max_tokens": max_tokens, "temperature": temperature,
         "chat_template_kwargs": {"enable_thinking": False},
     }
+    if json_mode:
+        # Grammar-level enforcement only. It buys valid syntax; it does not buy the
+        # requested shape — measured on the narrative call, forcing json_object changed
+        # nothing about which keys came back.
+        body["response_format"] = {"type": "json_object"}
     response = _post_llm(body, timeout=timeout)
     if response is None:
         return None
@@ -3244,6 +3649,39 @@ def _translate_events_to_trilingual(events, solution_names, max_events_per_solut
             ev["text"] = trilingual_map[t['en']]
 
 
+# The phase answer is one number per tracker, and every wrong number moves a card on the
+# site to a stage its own description says it never reached. Nothing used to check it.
+_PHASE_STATS = {"calls": 0, "repaired": 0, "kept": 0, "rejected": 0, "missing": 0}
+
+
+def _validate_phases(obj, allowed):
+    """Keep only phase numbers that name a real tracker and a real stage of it.
+
+    allowed: {solution_id: highest phase index}. Returns (answer, problems).
+    """
+    problems = []
+    if not isinstance(obj, dict):
+        return {}, ["the answer is not a JSON object"]
+    raw = obj.get("phases")
+    if not isinstance(raw, dict):
+        return {}, ["the answer has no 'phases' object"]
+    clean = {}
+    for sol_id, value in raw.items():
+        if sol_id not in allowed:
+            problems.append(f"{sol_id} is not a tracker this site publishes")
+            continue
+        try:
+            idx = int(value)
+        except (TypeError, ValueError):
+            problems.append(f"{sol_id}: {value!r} is not a phase number")
+            continue
+        if not 0 <= idx <= allowed[sol_id]:
+            problems.append(f"{sol_id}: phase {idx} is outside 0..{allowed[sol_id]}")
+            continue
+        clean[sol_id] = idx
+    return clean, problems
+
+
 def determine_phases_ai(solution_events, cat_map):
     blocks = []
     for sol_id, events in solution_events.items():
@@ -3265,14 +3703,41 @@ def determine_phases_ai(solution_events, cat_map):
         return None
     
     prompt = PROMPTS["phases"]["user"].format(SOLUTIONS_TEXT="\n\n".join(blocks))
-    result = _llm_chat([
+    allowed = {}
+    for sol_id, events in solution_events.items():
+        cat = cat_map.get(sol_id)
+        if cat and cat.get("phases"):
+            allowed[sol_id] = len(cat["phases"]) - 1
+    messages = [
         {"role": "system", "content": PROMPTS["phases"]["system"]},
-        {"role": "user", "content": prompt}
-    ], max_tokens=4000, timeout=180)
-    
-    if result and "phases" in result:
-        return result["phases"]
-    return None
+        {"role": "user", "content": prompt},
+    ]
+    budget = min(4000, max(400, 120 * len(blocks)))
+    _PHASE_STATS["calls"] += 1
+    result = _llm_chat(messages, max_tokens=budget, timeout=180, json_mode=True)
+    phases, problems = _validate_phases(result, allowed)
+    if problems:
+        _PHASE_STATS["repaired"] += 1
+        print(f"  ⚠ phase answer needed a repair ({'; '.join(problems[:3])}) — asking once more")
+        retry = messages + [
+            {"role": "assistant", "content": json.dumps(result, ensure_ascii=False)[:1200]},
+            {"role": "user", "content": "That answer cannot be used: " + "; ".join(problems)
+             + '. Answer again as {"phases": {"<tracker-id>": <0-based phase index>}} with only '
+               "the ids listed above."},
+        ]
+        phases2, problems2 = _validate_phases(_llm_chat(retry, max_tokens=budget, timeout=180,
+                                                       json_mode=True), allowed)
+        if len(phases2) > len(phases):
+            phases, problems = phases2, problems2
+    _PHASE_STATS["kept"] += len(phases)
+    _PHASE_STATS["rejected"] += max(0, len((result or {}).get("phases") or {}) - len(phases))
+    _PHASE_STATS["missing"] += max(0, len(allowed) - len(phases))
+    if problems:
+        print(f"  ⚠ {len(problems)} phase answer(s) still unusable: {'; '.join(problems[:4])}")
+    for sol_id in allowed:
+        if sol_id not in phases:
+            print(f"  · {sol_id}: the model named no phase, keeping the one already published")
+    return phases or None
 
 
 def research_category(cat, articles):
@@ -3511,6 +3976,7 @@ def _publish_view(data):
         for ev in evs:
             _fix_event_publishers(ev)   # archive rows written before the label fix
             _fix_event_snippet(ev)      # rows whose snippet was a redirect blob
+            _fix_event_title(ev)        # rows with URL debris or a doubled outlet name
             # Rows written before the three levels existed carry only a 1-10 number. Repair
             # them here so the archive and the card can render a level for every row, and so
             # the counts below read the level rather than re-deriving it row by row.
@@ -4340,6 +4806,8 @@ def main():
             "events": sum(len(s.get("events") or []) for s in data.get("solutions", [])),
         },
         "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
+        "narratives": dict(_NARRATIVE_STATS),
+        "phases": dict(_PHASE_STATS),
         "staleAfterHours": 26,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
     }
@@ -4349,6 +4817,22 @@ def main():
         health["warnings"].append(f"{ai_refusals} LLM refusals")
     if classification_method != "ai":
         health["warnings"].append(f"classification: {classification_method}")
+    _nar = _NARRATIVE_STATS
+    if _nar["selectCalls"]:
+        if _nar["selectDefaulted"]:
+            health["warnings"].append(
+                f"{_nar['selectDefaulted']} tracker(s) showed the site's own default key events "
+                "because the model did not answer the selection contract")
+        if _nar["proseFailed"]:
+            health["warnings"].append(
+                f"{_nar['proseFailed']} tracker(s) kept their previous narrative: the model's "
+                "answer was unusable twice in a row")
+        if _nar["weeklyUndated"]:
+            health["warnings"].append(
+                f"{_nar['weeklyUndated']} weekly report(s) name no date as YYYY-MM-DD")
+    if _PHASE_STATS["rejected"]:
+        health["warnings"].append(
+            f"{_PHASE_STATS['rejected']} phase answer(s) rejected as out of range or unknown")
     for sol in data.get("solutions", []):
         if not (sol.get("events") or []):
             health["warnings"].append(f"{sol['id']}: no events")
