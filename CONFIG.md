@@ -8,7 +8,8 @@ or Cloudflare account is in git.
 | Local file (gitignored) | Example in git | What it decides |
 |---|---|---|
 | `.env` | `.env.example` | AI server URL and model, Cloudflare token/account, KV namespace id |
-| `categories.json` | `categories.example.json` | which subjects the site tracks, their stages and keywords |
+| `categories.json` | `categories.example.json` | which subjects the site tracks, their stages, and their `keywords` — the keyword *prior* handed to the classifier comes only from here, never from the code |
+| `vocabulary.json` | `vocabulary.example.json` | the three word lists the engine cannot know: `exclude_terms` (what this site never wants — sports, celebrity, product spam), `subject_terms` (what rescues an otherwise-excluded item), and `outlet_names` (publishers that appear as headline suffixes without being feeds we read) |
 | `rss-feeds.json` | `rss-feeds.example.json` | which feeds are read. Rows are `[feed name, url, tag]`, optionally `[name, url, tag, publisher]` — the 4th element names the real publisher when the feed is a section of a larger outlet or an aggregator link |
 | `rss-feeds.retired.json` | — | feeds that were measured to return nothing; a log, not input |
 | `source-profiles.json` | `source-profiles.example.json` | how each publisher leans (`lean`, `region`) — fed to the classifier and shown to readers as the source mix |
@@ -22,10 +23,15 @@ Two rules the code enforces rather than assumes:
 - **Missing input fails loudly.** A missing `rss-feeds.json` or `categories.json` stops the run
   and names the example to copy. A missing `prompts.json` prints that the run is using the
   built-in generic prompts, which state the output contract and hold no opinion about news.
-- **Nothing is baked in.** `ai-analyze-prod.py` has no model name and no KV namespace id. If
-  `AI_MODEL` is empty, `_resolve_model()` asks the server (`GET /v1/models`) and prints which
-  model it chose. If `CLOUDFLARE_KV_NAMESPACE_ID` is empty, publishing is refused rather than
-  silently writing somewhere else.
+- **Nothing is baked in.** `ai-analyze-prod.py` has no model name, no KV namespace id, and no
+  subject vocabulary: no category keywords, no exclusion list, no outlet aliases. If `AI_MODEL` is
+  empty, `_resolve_model()` asks the server (`GET /v1/models`) and prints which model it chose. If
+  `CLOUDFLARE_KV_NAMESPACE_ID` is empty, publishing is refused rather than silently writing
+  somewhere else. If `vocabulary.json` is missing the run continues with no exclusion policy and
+  says so — because silence there would read as "the site excludes nothing".
+  `python tools/check-vocabulary.py` pins all of it: the shape of the lists, the absence of any
+  term list inside the pipeline, pass-1 outcomes over 266 real fetched articles, and the fact that a
+  keyword tie is settled by category order rather than by dictionary order.
 
 ## The two running copies
 

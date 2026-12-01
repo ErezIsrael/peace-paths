@@ -31,6 +31,7 @@ app/.wrangler/
 # contact, and the wording of the prompts. Each has a *.example.* counterpart in git, and .env
 # covers the machine-specific URLs and ids. See CONFIG.md for what each file is for.
 categories.json
+vocabulary.json
 taxonomy.json
 stakeholders.json
 rss-feeds.json

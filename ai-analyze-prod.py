@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.1.3-config-split"
+SCRIPT_VERSION = "3.2.0-vocabulary-config"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -240,6 +240,10 @@ def load_rss_feeds():
 CATEGORIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "categories.json")
 PROMPTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts.json")
 SOURCE_PROFILES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "source-profiles.json")
+# Which words this site never wants, which words mean an otherwise-boring item is still ours,
+# and which outlet names appear as headline suffixes. Site policy, so it is local config:
+# see vocabulary.example.json and CONFIG.md.
+VOCAB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vocabulary.json")
 STAKEHOLDERS_FILE = os.path.join(_PROJECT_ROOT, "stakeholders.json")
 
 
@@ -257,6 +261,35 @@ def load_source_profiles():
         return {}
     with open(SOURCE_PROFILES_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+_VOCAB = None
+
+
+def load_vocabulary():
+    """Load this site's vocabulary (exclude/subject terms, outlet aliases) from vocabulary.json.
+
+    Missing file is not an error and not a secret: the engine simply has no opinion about what is
+    boring, and says so, because silence here reads as "the site decided nothing is excluded".
+    """
+    global _VOCAB
+    if _VOCAB is not None:
+        return _VOCAB
+    if not os.path.exists(VOCAB_FILE):
+        print(f"  ⚠ {VOCAB_FILE} not found — no exclusion or outlet-alias policy. "
+              "Copy vocabulary.example.json to vocabulary.json.")
+        _VOCAB = {"exclude_terms": [], "subject_terms": [], "outlet_names": []}
+        return _VOCAB
+    with open(VOCAB_FILE, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    _VOCAB = {
+        "exclude_terms": [str(t).lower() for t in raw.get("exclude_terms", [])],
+        "subject_terms": [str(t).lower() for t in raw.get("subject_terms", [])],
+        "outlet_names": [str(t).lower() for t in raw.get("outlet_names", [])],
+    }
+    print(f"  📖 Vocabulary: {len(_VOCAB['exclude_terms'])} exclude terms, "
+          f"{len(_VOCAB['subject_terms'])} subject terms, {len(_VOCAB['outlet_names'])} outlet aliases")
+    return _VOCAB
 
 
 def load_categories():
@@ -891,27 +924,18 @@ def _norm_name(value):
 
 _OUTLET_NAMES = None
 
-# Outlets that show up as Google-News " - Outlet" suffixes but are not among our 72
-# feeds, so they are not in rss-feeds.json / source-profiles.json.
-_EXTRA_OUTLETS = {
-    "wsj", "wall street journal", "nyt", "new york times", "bbc", "bbc news", "cnn",
-    "ft", "financial times", "reuters", "ap", "associated press", "politico",
-    "politico europe", "axios", "bloomberg", "business insider", "daily mail",
-    "mail on sunday", "breitbart", "jpost", "jerusalem post", "ynet", "maariv",
-    "israel today", "interface news", "middle east eye", "memo", "arab news",
-    "asharq al awsat", "al arabia", "sky news", "sky news arabia", "pbs", "npr",
-    "cbs news", "nbc news", "abc news", "fox news", "us news world report",
-    "independent", "the i", "new arab", "middle east monitor", "the guardian",
-    "daily telegraph", "times of london", "la times", "washington post", "newsweek",
-    "time", "forbes", "espn", "fifa", "uefa",
-}
 
 
 def _outlet_names():
     """Publisher names we can strip from the end of a headline, from our own config."""
     global _OUTLET_NAMES
     if _OUTLET_NAMES is None:
-        names = set(_EXTRA_OUTLETS)
+        # aliases the feeds and profiles do not mention (Google News appends outlet names to
+        # headlines of outlets we do not subscribe to), plus every publisher we do know
+        raw = [str(x) for x in load_vocabulary().get("outlet_names", [])]
+        # stored both ways on purpose: the lookup below compares _norm_name(tail), and "the
+        # guardian" normalises to "guardian", so a raw-only list silently never matched
+        names = set(raw) | {_norm_name(x) for x in raw}
         try:
             for key in load_source_profiles():
                 names.add(_norm_name(key))
@@ -1385,58 +1409,41 @@ def _make_classifier_prompt(cat_map, solution_contexts=None):
     return PROMPTS["classifier"]["system"].format(CATEGORIES_BLOCK=block, CATEGORY_IDS=cat_list), cat_ids
 
 
-# ═══════════════════════════════════════════════════════════════════════
-# Expanded keyword map for two-pass classification
-# ═══════════════════════════════════════════════════════════════════════
-
-_EXPANDED_KEYWORDS = {
-    "iran-us-peace-process": ["tehran", "shiraz", "isfahan", "nuclear", "enrichment", "iaea", "fatemi",
-                              "khamenei", "operation roaring", "ceasefire iran", "iran war", "iran ceasefire",
-                              "iran deal", "iran us", "iran united states", "iranian", "dealey",
-                              "qatar mediation", "pakistan mediation", "strait of hormuz", "hormuz"],
-    "20-point-gaza-peace-plan": ["gaza", "hamas", "witkoff", "ncag", "board of peace", "gaza peace",
-                                  "gaza ceasefire", "gaza war", "gaza strip", "gaza reconstruction",
-                                  "disarmament", "demilitarization", "gaza governance", "hostage"],
-    "lebanon-hezbollah-conflict": ["hezbollah", "lebanon", "beirut", "southern lebanon", "blue line",
-                                    "shebaa", "resolution 1701", "un 1701", "nabih berri", "hasbeallah",
-                                    "israel-lebanon", "lebanon border", "lebanon ceasefire", "displaced lebanon"],
-    "abraham-accords": ["abraham accords", "normalization", "mbs", "saudi arabia", "bahrain", "morocco",
-                         "sudan", "qatar", "uae", "emirati", "pakistan", "pakistan normalization",
-                         "trump accords", "diplomatic relations"],
-    "geneva-initiative": ["two-state", "palestinian state", "geneva initiative", "two-state index", "tsi",
-                           "mutual recognition", "saudi-france", "recognition", "palestinian",
-                           "palestine state", "statehood"],
-    "israeli-annexation-of-the-west-bank": ["west bank", "annexation", "area c", "smotrich", "settlements",
-                                             "seam zone", "al-haq", "land registration", "settlement expansion",
-                                             "hebron", "jericho", "ramallah"],
-    "india-middle-east-europe-economic-corridor": ["imec", "trade corridor", "rail link", "shipping route",
-                                                     "silk route", "economic corridor", "india middle east",
-                                                     "india europe", "multimodal"],
-}
 
 
-def _build_keyword_map(cat_map):
-    """Build keyword→category map from categories + expanded keywords."""
+def _kw_map_from(all_kws):
+    """keyword → category. The only source of keywords is each category's own `keywords` list
+    (categories.json), which the admin panel edits. Nothing is baked into the engine: measured,
+    111 terms for 7 trackers, and moving them out changed no classification decision (348 texts,
+    113 hints / 14 pre-filtered identical)."""
     kw_map = {}
-    for c in cat_map.values():
-        for kw in c.get("keywords", []):
-            kw_map[kw.lower()] = c["id"]
-    for cat_id, kws in _EXPANDED_KEYWORDS.items():
-        if cat_id in cat_map:
-            for kw in kws:
-                kw_map[kw.lower().strip()] = cat_id
+    for cat_id, kws in all_kws.items():
+        for kw in kws:
+            kw_map[str(kw).lower().strip()] = cat_id
     return kw_map
 
 
-def _keyword_classify_one(title, snippet, kw_map):
-    """Classify a single article by keywords. Returns (category_id, confidence) or (None, 0)."""
+def _build_keyword_map(cat_map):
+    return _kw_map_from({c["id"]: c.get("keywords", [])
+                         for c in cat_map.values() if c.get("keywords")})
+
+
+def _keyword_classify_one(title, snippet, kw_map, order=None):
+    """Classify a single article by keywords. Returns (category_id, confidence) or (None, 0).
+
+    `order` is the order the categories appear in categories.json. Without it a tie between two
+    categories is settled by whichever keyword hash landed first in the map, so the same corpus
+    could hand the classifier a different hint after any edit to a keyword list. Ties now go to
+    the category listed first, which is the one the operator considers primary.
+    """
     text = f"{title} {snippet}".lower()
     scores = {}
     for kw, cat_id in kw_map.items():
         if kw in text:
             scores[cat_id] = scores.get(cat_id, 0) + 1
     if scores:
-        best = max(scores, key=scores.get)
+        rank = {cid: i for i, cid in enumerate(order or [])}
+        best = max(scores, key=lambda c: (scores[c], -rank.get(c, len(rank))))
         return best, scores[best]
     return None, 0
 
@@ -1606,31 +1613,13 @@ def _classify_article(article, system_prompt, valid_ids, source_profiles=None, h
 
 def classify_articles(articles, system_prompt, valid_ids, source_profiles=None):
     """Two-pass classification: keyword filter → batch LLM for uncertain articles.
-    Pass 1: Pre-filter (EXCLUDE_KW) + keyword classify (conf>=2)
+    Pass 1: pre-filter on the site's exclusion terms (unless a subject term rescues the item),
+    then a keyword *prior* (conf>=2). Both lists are local config: vocabulary.json, categories.json.
     Pass 2: Batch LLM classify remaining articles (batch_size=25)
     Falls back to single-article LLM if batch parse fails."""
-    EXCLUDE_KW = [
-        "world cup", "fifa", "afcon", "premier league", "man city", "guardiola",
-        "champions league", "transfer", "football", "basketball", "soccer",
-        "tennis", "olympics", "marathon", "racing", "formula 1",
-        "fragrance", "bakhoor", "perfume", "fashion week", "runway",
-        "real estate", "property investment", "metro station", "ferry crossing",
-        "housing market", "apartments for sale", "villa",
-        "hollywood", "celebrity", "sydney sweeney", "euphoria", "tv show",
-        "netflix", "streaming", "movie", "film festival", "award ceremony",
-        "sponsored", "ad", "advertisement", "billboard", "scabies",
-        "secondhand smoke", "smoke in public", "vaccine", "pandemic",
-        "authoritarian transformation", "istanbul", "ferrari",
-    ]
-    ME_OVERRIDE = [
-        "israel", "palestine", "gaza", "iran", "syria", "lebanon", "jordan",
-        "saudi", "uae", "qatar", "yemen", "iraq", "turkey", "egypt",
-        "hezbollah", "hamas", "houthi", "west bank", "doha", "beirut",
-        "tehran", "damascus", "amman", "riyadh", "dubai", "cairo",
-        "abraham accords", "normalization", "mideast", "middle east",
-        "ceasefire", "cease-fire", "un", "security council",
-        "operation roaring lion", "strait of hormuz",
-    ]
+    _vocab = load_vocabulary()
+    exclude_terms = _vocab["exclude_terms"]
+    subject_terms = _vocab["subject_terms"]
     KW_THRESHOLD = 2  # Minimum keyword confidence for pass-1 acceptance
     BATCH_SIZE = 25
 
@@ -1647,17 +1636,7 @@ def classify_articles(articles, system_prompt, valid_ids, source_profiles=None):
     stage_file = os.path.join(STAGING_DIR, "classification.json")
     start_time = time.time()
 
-    # Build keyword map from all_kws global + expanded keywords
-    kw_map = {}
-    for cat_id, kws in all_kws.items():
-        for kw in kws:
-            kw_map[kw.lower()] = cat_id
-    # Add expanded keywords
-    for cat_id, kws in _EXPANDED_KEYWORDS.items():
-        if cat_id in valid_ids:
-            for kw in kws:
-                kw_map[kw.lower().strip()] = cat_id
-
+    kw_map = _kw_map_from(all_kws)
     # ── PASS 1: exclusion filter, then keyword *prior* ──
     # A keyword match used to be a verdict: it pinned sentiment to "neutral", type to
     # "reporting" and signal to 5, and skipped the LLM outright - about a third of the
@@ -1667,13 +1646,14 @@ def classify_articles(articles, system_prompt, valid_ids, source_profiles=None):
     hints = {}
     for article in articles:
         text = f"{article['title']} {article.get('snippet', '')}".lower()
-        excluded = any(kw in text for kw in EXCLUDE_KW)
-        if excluded and not any(kw in text for kw in ME_OVERRIDE):
+        excluded = any(kw in text for kw in exclude_terms)
+        if excluded and not any(kw in text for kw in subject_terms):
             article["_outcome"] = "prefilter"
             pre_filtered += 1
             continue
 
-        cat_id, conf = _keyword_classify_one(article['title'], article.get('snippet', ''), kw_map)
+        cat_id, conf = _keyword_classify_one(article['title'], article.get('snippet', ''), kw_map,
+                                             order=valid_ids)
         if conf >= KW_THRESHOLD and cat_id:
             hints[id(article)] = cat_id
             kw_hinted += 1

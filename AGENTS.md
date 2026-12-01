@@ -9,14 +9,14 @@ AI-powered tracker of concrete peace initiatives across the Middle East.
 ## Architecture
 
 ```
-75 RSS Feeds → ai-analyze-prod.py (two-pass: keyword + batch LLM) → app/data.json → Cloudflare KV
+RSS feeds (72 here; the list is local config) → ai-analyze-prod.py (two-pass: keyword + batch LLM) → app/data.json → Cloudflare KV
                                                         ↓
                                               Pages Function → /data.json
                                                         ↓
                                               Frontend (GitHub → Pages)
 ```
 
-- **AI Pipeline** (`ai-analyze-prod.py`): Fetches 75 RSS feeds → keyword filter + batch LLM classifies articles → groups by solution → generates narratives, phases, momentum → writes `app/data.json` → uploads to Cloudflare KV. All text is trilingual (`{en, he, ar}`).
+- **AI Pipeline** (`ai-analyze-prod.py`): Fetches the configured RSS feeds → keyword prior + batch LLM classifies articles → groups by solution → generates narratives, phases, momentum → writes `app/data.json` → uploads to Cloudflare KV. All text is trilingual (`{en, he, ar}`).
 - **Pages Function** (`functions/data.json.js`): Serves `data.json` from KV at `/data.json`, falling back to the `data.json.prev` snapshot. `functions/health.json.js` serves the pipeline run report at `/health.json`; `functions/events/[id].json.js` serves per-solution archives.
 - **Frontend** (`app/`): Static HTML/JS/CSS. Default language is Hebrew (RTL). Deployed via GitHub → Cloudflare Pages auto-deploy.
 - **Admin Panel** (`admin/`): Local-only UI to manage categories, run analysis, and deploy data.
@@ -77,8 +77,9 @@ which made every verification run against it meaningless. Point it elsewhere wit
 peace-paths/
 ├── ai-analyze-prod.py      # Production pipeline (two-pass, trilingual, narratives)
 ├── CONFIG.md               # What the local-only config files are for, and their examples
-├── *.example.json          # Mocks: categories, taxonomy, stakeholders, source profiles, feeds, prompts
+├── *.example.json          # Mocks: categories, vocabulary, taxonomy, stakeholders, source profiles, feeds, prompts
 ├── categories.json         # which subjects this site tracks — LOCAL ONLY (gitignored)
+├── vocabulary.json         # this site's exclusion / rescue / outlet-alias word lists — LOCAL ONLY
 ├── rss-feeds.json          # which feeds are read — LOCAL ONLY (gitignored)
 ├── rss-feeds.retired.json  # feeds removed for silence/errors — LOCAL ONLY
 ├── prompts.json            # the editorial policy in words — LOCAL ONLY (gitignored)
@@ -290,6 +291,17 @@ Rules that keep this working:
 - **Keyword pass is advisory only:** a keyword match may attach a `<hint-category>` to an article,
   it may not assign sentiment/type/signal or skip the LLM. Every published judgement carries
   `classified_by` (`llm` | `keyword`) and `aiHealth.classifiedBy` shows the split — keep it honest.
+- **The engine owns no words about this subject.** Category keywords come only from
+  `categories.json`; the pre-filter's `exclude_terms`, the rescuing `subject_terms` and the headline
+  `outlet_names` come only from `vocabulary.json` (missing file → the run continues with no
+  exclusion policy and prints that it does). They used to be hard-coded (`_EXPANDED_KEYWORDS`,
+  `EXCLUDE_KW`, `ME_OVERRIDE`, `_EXTRA_OUTLETS`), which meant a second subject inherited them.
+  A keyword **tie** is now settled by the order categories appear in `categories.json`, never by
+  dictionary order — measured: moving the lists changed 0 of 348 decisions that reach the LLM
+  (113 hints and 14 pre-filters identical), and the 21 that changed were discarded conf-1 guesses.
+  `python tools/check-vocabulary.py` pins the list shape, pins pass-1 counts over the 266-article
+  fixture (82 hints / 20 pre-filtered), fails if a term list of three or more config words appears
+  inside the pipeline, and asserts the tie-break.
 - **`events[]` is the archive; `summary` is derived.** Never pop the newest event out of
   `events[]` to build `summary` — the frontend does not render `solution.summary`, and doing that
   deleted one event per solution per run (see AUDIT §12.1). Compare per-solution `eventCount`

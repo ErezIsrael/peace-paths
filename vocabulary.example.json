@@ -1,0 +1,21 @@
+{
+  "exclude_terms": [
+    "premier league",
+    "world cup",
+    "fashion week",
+    "movie review",
+    "sponsored",
+    "secondhand smoke"
+  ],
+  "subject_terms": [
+    "example corridor",
+    "example authority",
+    "un",
+    "security council"
+  ],
+  "outlet_names": [
+    "example wire",
+    "the example times",
+    "example broadcast"
+  ]
+}
