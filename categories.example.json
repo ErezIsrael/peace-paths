@@ -35,5 +35,18 @@
       "keywordB"
     ],
     "core": false
+  },
+  {
+    "id": "example-category-3",
+    "icon": "🧩",
+    "name": "Example Category Three",
+    "description": "A facet of the subject rather than a process: no stages to report",
+    "frame": "facet",
+    "keywords": [
+      "keywordX",
+      "keywordY",
+      "keyword Z phrase"
+    ],
+    "core": false
   }
 ]

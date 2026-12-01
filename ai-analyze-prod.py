@@ -105,7 +105,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.6.0-language-config"
+SCRIPT_VERSION = "3.7.0-tracker-frames"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -551,6 +551,91 @@ def load_vocabulary():
     return _VOCAB
 
 
+# ─── What kind of thing a tracker is ──────────────────────────────────────────────
+# A `process` moves through stages and has a ladder to report. A `facet` is a slice of the subject
+# with no such thing — a technology site's "rules & policy" or "hardware & compute" does not advance
+# from stage 1 to stage 2 — and a tracker with no ladder of its own must not be handed the engine's
+# generic one and made to look like it does. Absent means `process`: that is what every tracker
+# published before frames existed has always been.
+FRAMES = ("process", "facet")
+NO_LADDER = ("no stage ladder — this tracker is a facet of the subject, not a process that moves "
+             "through stages; do not describe stages that do not exist")
+
+
+def _frame_of(cat):
+    return (cat or {}).get("frame") if (cat or {}).get("frame") in FRAMES else "process"
+
+
+# Cross-listing: one event may be *read* from a second facet without being *counted* twice. A single
+# short keyword match would cross-list half the corpus on the word "talks", so a second subject
+# qualifies only with two of its own distinct terms, or one term long enough to be a phrase.
+CROSS_LIST_MIN_TERMS = 2
+CROSS_LIST_PHRASE_WORDS = 3
+CROSS_LIST_MAX = 2
+CROSS_LIST_SHARE_TOP = 3       # how many shared facets a tracker's own page names
+
+
+def _cross_list(events, sol_id, cat_map, kw_map):
+    """Tag each event with the other published subjects it plainly touches.
+
+    Decided by the same keyword prior the classifier is handed, not by the model, and never by adding
+    the event to a second tracker's `events`: membership stays single, so `keyMetric`,
+    `initiativeCount`, `signalCounts` and `sourceMix` keep meaning exactly one thing. Returns how
+    many events were cross-listed, which the run prints and the health endpoint counts.
+    """
+    order = list(cat_map)
+    hits = 0
+    for ev in events:
+        text = f"{ev.get('title') or ''} {ev.get('snippet') or ''}".lower()
+        found = {}                      # cat_id -> (distinct terms matched, longest term in words)
+        for kw, cid in kw_map.items():
+            if not kw or cid == sol_id or cid not in cat_map or kw not in text:
+                continue
+            cnt, longest = found.get(cid, (0, 0))
+            found[cid] = (cnt + 1, max(longest, len(kw.split())))
+        ranked = sorted(found, key=lambda c: (-found[c][0], order.index(c)))
+        keep = [c for c in ranked[:CROSS_LIST_MAX]
+                if found[c][0] >= CROSS_LIST_MIN_TERMS or found[c][1] >= CROSS_LIST_PHRASE_WORDS]
+        if keep:
+            ev["also_in"] = keep
+            hits += 1
+        else:
+            ev.pop("also_in", None)
+    return hits
+
+
+def _shared_with(events, sol_id):
+    """The other side of `also_in`: which facets this tracker's rows are also read from, and how often.
+
+    One row cross-listed into two facets contributes once to each of them, never twice to the same,
+    and nothing here changes a row's membership — it is a pointer a reader can follow, not a second
+    count of the same development.
+    """
+    counts = {}
+    for ev in events:
+        for cid in (ev.get("also_in") or []):
+            if cid and cid != sol_id:
+                counts[cid] = counts.get(cid, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [{"id": cid, "count": c} for cid, c in ranked[:CROSS_LIST_SHARE_TOP]]
+
+
+def _frame_stats(data):
+    """How the site is cut, and how much of its reporting belongs to more than one facet.
+
+    `crossListedEvents` counts rows that carry a second facet; `crossListing` counts the pairs. The
+    two are separate because one row cross-listed into two facets is one row, not two.
+    """
+    out = {"process": 0, "facet": 0, "crossListedEvents": 0, "crossListing": 0}
+    for sol in data.get("solutions", []):
+        out["facet" if sol.get("frame") == "facet" else "process"] += 1
+        for ev in sol.get("events") or []:
+            if ev.get("also_in"):
+                out["crossListedEvents"] += 1
+                out["crossListing"] += len(ev["also_in"])
+    return out
+
+
 # Fallbacks are English and subject-neutral on purpose: a clone with no vocabulary.json still
 # runs, and the warning above tells the operator the reader will get English. No site's words here.
 _UI_FALLBACK = {
@@ -627,6 +712,16 @@ def load_categories():
         kws = c.get("keywords", [])
         if kws:
             all_kws[c["id"]] = kws
+        frame = c.get("frame")
+        if frame is not None and frame not in FRAMES:
+            print(f"  ⚠ categories.json: {c['id']} has frame {frame!r} — not one of "
+                  f"{' / '.join(FRAMES)}; treating it as a process")
+        if _frame_of(c) == "facet" and c.get("phases"):
+            print(f"  ⚠ categories.json: {c['id']} is a facet but declares {len(c['phases'])} "
+                  "stage(s). A facet has no ladder; the stages are ignored")
+    n_facet = sum(1 for c in cats if _frame_of(c) == "facet")
+    if n_facet:
+        print(f"  🧭 {n_facet} of {len(cats)} trackers are facets: no ladder, no stage asked of them")
     return cat_map, all_ids, core_ids, all_kws
 
 
@@ -642,6 +737,8 @@ def save_categories(cat_map):
             "keywords": c.get("keywords", []),
             "core": c.get("core", False),
         })
+        if c.get("frame") in FRAMES:
+            cats_list[-1]["frame"] = c["frame"]
     with open(CATEGORIES_FILE, "w", encoding="utf-8") as f:
         json.dump(cats_list, f, indent=2, ensure_ascii=False)
 
@@ -876,8 +973,7 @@ _DEFAULT_PROMPTS = {
             "never use unescaped double quotes."
         ),
         "user": (
-            "{SOLUTION_NAME} — current stage: {CURRENT_PHASE} (index {PHASE_INDEX} of "
-            "{PHASE_COUNT}). Direction so far: {DIRECTION}.\n\n"
+            "{SOLUTION_NAME} — {STAGE_LINE}. Direction so far: {DIRECTION}.\n\n"
             "EVENTS from the last 7 days, numbered, already ranked by importance. "
             "[initiative] = about the initiative itself; [context] = the events around it.\n"
             "{EVENTS_TEXT}\n\n"
@@ -2635,7 +2731,7 @@ def _validate_prose(obj):
              "_dated": dated}, problems)
 
 
-def _narrative_pair(cat, current_phase, phase_index, phase_count, direction, featured,
+def _narrative_pair(cat, stage_line, current_phase, phase_index, phase_count, direction, featured,
                     events_text, prev_long_term, milestones_text, weekly_history_text):
     """Ask for decisions and for prose in separate calls, and validate each answer.
 
@@ -2651,8 +2747,9 @@ def _narrative_pair(cat, current_phase, phase_index, phase_count, direction, fea
     9.3 s per tracker against 17 s for the single call.
     """
     select_user = PROMPTS["narrative_select"]["user"].format(
-        SOLUTION_NAME=cat["name"], CURRENT_PHASE=current_phase, PHASE_INDEX=phase_index,
-        PHASE_COUNT=phase_count, DIRECTION=direction, EVENTS_TEXT=events_text)
+        SOLUTION_NAME=cat["name"], STAGE_LINE=stage_line, CURRENT_PHASE=current_phase,
+        PHASE_INDEX=phase_index, PHASE_COUNT=phase_count, DIRECTION=direction,
+        EVENTS_TEXT=events_text)
     sel_msgs = [{"role": "system", "content": PROMPTS["narrative_select"]["system"]},
                 {"role": "user", "content": select_user}]
     _NARRATIVE_STATS["selectCalls"] += 1
@@ -2800,9 +2897,16 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                     phase_index = sol.get("phaseIndex", 0)
                     break
         
-        phases = cat.get("phases", [])
-        current_phase_raw = phases[phase_index] if phase_index < len(phases) else "Unknown"
+        phases = [] if _frame_of(cat) == "facet" else cat.get("phases", [])
+        current_phase_raw = phases[phase_index] if (phases and 0 <= phase_index < len(phases)) else (
+            "Unknown" if phases else NO_LADDER)
         current_phase = current_phase_raw.get(WORK_LANG, str(current_phase_raw)) if isinstance(current_phase_raw, dict) else current_phase_raw
+        # One sentence for one fact. A staged tracker is told which rung it stands on; a facet is
+        # told it has none, so the model cannot invent a stage to write about. The legacy
+        # CURRENT_PHASE / PHASE_INDEX / PHASE_COUNT placeholders stay filled for the prompt copy of
+        # sites written before {STAGE_LINE} existed.
+        stage_line = (f"current stage: {current_phase} (index {phase_index} of {len(phases)})"
+                      if phases else NO_LADDER)
         
         # The narrative describes the FULL window (7 days on daily runs) —
         # use the top events from it, not just events new since the last run.
@@ -2827,7 +2931,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
         direction = next((s.get("direction", "stable") for s in (existing_data or {}).get("solutions", [])
                           if s["id"] == sol_id), "stable") or "stable"
 
-        result = _narrative_pair(cat, current_phase, phase_index, len(phases), direction,
+        result = _narrative_pair(cat, stage_line, current_phase, phase_index, len(phases), direction,
                                  featured, events_text, prev_long_term, milestones_text,
                                  weekly_history_text)
 
@@ -3180,7 +3284,10 @@ def detect_shifts(current_solutions, previous_solutions):
                 return {WORK_LANG: raw.get(WORK_LANG, "?"),
                         **{l: raw.get(l, raw.get(WORK_LANG, "?")) for l in _target_langs()}}
             return _text_map(str(raw), {l: str(raw) for l in _target_langs()})
-        if cur.get("phaseIndex") != prev.get("phaseIndex"):
+        # A facet has no rung to move between, and comparing them would raise on None: both
+        # integers have to exist before a stage change can be reported at all.
+        if (isinstance(cur.get("phaseIndex"), int) and isinstance(prev.get("phaseIndex"), int)
+                and cur.get("phaseIndex") != prev.get("phaseIndex")):
             cp = _phase_text(cur["phases"], cur["phaseIndex"])
             pp = _phase_text(prev["phases"], prev["phaseIndex"])
             shift_desc = _connect("phase_change", pp, cp)
@@ -4149,8 +4256,8 @@ def determine_phases_ai(solution_events, cat_map):
         if not cat:
             continue
         phases = cat.get("phases", [])
-        if not phases:
-            continue
+        if not phases or _frame_of(cat) == "facet":
+            continue        # no ladder to place the week on; an answer would be fiction
         recent = sorted(events, key=lambda e: e["date"], reverse=True)[:8]
         _extract_text = lambda e: e.get('text', {}).get(WORK_LANG, '') if isinstance(e.get('text'), dict) else e.get('text', '')
         event_lines = "\n".join(f"    - [{str(e['date'])[:10]}] [{e['sentiment']}] {_extract_text(e)}" for e in recent)
@@ -4166,7 +4273,7 @@ def determine_phases_ai(solution_events, cat_map):
     allowed = {}
     for sol_id, events in solution_events.items():
         cat = cat_map.get(sol_id)
-        if cat and cat.get("phases"):
+        if cat and cat.get("phases") and _frame_of(cat) == "process":
             allowed[sol_id] = len(cat["phases"]) - 1
     messages = [
         {"role": "system", "content": PROMPTS["phases"]["system"]},
@@ -4297,12 +4404,22 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
         # Summary = most significant event title
         summary = events[0]["title"] if events else ""
         
+        frame = _frame_of(cat)
+        # A facet publishes no ladder at all, and therefore no rung. A process with no ladder of its
+        # own gets the engine's generic one — and its rung is clamped into that ladder: an unwritten
+        # clamp used to compute min(0, -1) == -1, which printed the LAST rung of the ladder and told
+        # the narrative model the tracker sat on its final stage.
+        ladder = [] if frame == "facet" else (cat.get("phases") or _ui_words("default_phases"))
+        rung = None if frame == "facet" else min(max(phase_index, 0), len(ladder) - 1)
+        cross_listed = _cross_list(events_list, sol_id, cat_map, _build_keyword_map(cat_map))
+
         solutions.append({
             "id": sol_id,
             "icon": cat.get("icon", "📌"),
             "name": cat["name"],
-            "phases": cat.get("phases") or _ui_words("default_phases"),
-            "phaseIndex": min(phase_index, len(cat.get("phases", [])) - 1),
+            "frame": frame,
+            "phases": ladder,
+            "phaseIndex": rung,
             "direction": direction,
             "keyMetric": _developments_metric(events),
             "summary": summary,
@@ -4317,6 +4434,7 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
             "narrative": narrative,
             "confidence": _evidence_confidence(events),
             "core": cat.get("core", False),
+            "crossListed": cross_listed,
             "stakeholders": stakeholders.get(sol_id, []) if stakeholders else [],
         })
 
@@ -4450,6 +4568,10 @@ def _publish_view(data):
         sol["contextCount"] = len(evs) - initiative
         sol["sourceMix"] = mix
         sol["signalCounts"] = sig
+        # Over the archive, not this window: the card says how many of the rows in the archive
+        # a second facet also has a right to read, and names the facets it shares most with.
+        sol["crossListed"] = sum(1 for ev in evs if ev.get("also_in"))
+        sol["sharedWith"] = _shared_with(evs, sol["id"])
         if sol.get("keyMetric"):
             sol["keyMetric"]["value"] = str(len(evs))
         # Compat floor: an app.js copy cached before this change still builds its
@@ -4886,8 +5008,12 @@ def _print_summary(data, articles_count, elapsed):
     print(f"  Momentum: {data['overallMomentum']['label']}")
     for sol in data["solutions"]:
         d = "🟢" if sol["direction"] == "advancing" else "🟤" if sol["direction"] == "stalling" else "🟡"
-        phase_raw = sol["phases"][sol["phaseIndex"]]
-        phase = phase_raw.get(WORK_LANG, str(phase_raw)) if isinstance(phase_raw, dict) else phase_raw
+        rung = sol.get("phaseIndex")
+        if isinstance(rung, int) and sol.get("phases"):
+            phase_raw = sol["phases"][rung]
+            phase = phase_raw.get(WORK_LANG, str(phase_raw)) if isinstance(phase_raw, dict) else phase_raw
+        else:
+            phase = "(facet — no stages)"
         has_narrative = "📖" if sol.get("narrative") else ""
         name = sol['name'].get(WORK_LANG, str(sol['name'])) if isinstance(sol['name'], dict) else sol['name']
         print(f"  {sol['icon']} {name:35s} {sol['direction']:10s} {d} {sol['keyMetric']['value']} events → {phase} {has_narrative}")
@@ -5261,6 +5387,7 @@ def main():
         "narratives": dict(_NARRATIVE_STATS),
         "phases": dict(_PHASE_STATS),
         "translation": dict(_TRANSLATION_STATS),
+        "frames": _frame_stats(data),
         "staleAfterHours": 26,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
     }

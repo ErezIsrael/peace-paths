@@ -147,7 +147,10 @@ def main():
         "article_user": ["TITLE", "SOURCE", "SOURCE_PROFILE", "SNIPPET"],
         "batch_user": ["BATCH_SIZE", "ARTICLES_TEXT", "CATEGORY_IDS"],
         "phases": ["SOLUTIONS_TEXT"],
-        "narrative_select": ["SOLUTION_NAME", "CURRENT_PHASE", "PHASE_INDEX",
+        # STAGE_LINE is the one sentence that says where a tracker stands: a staged tracker is told
+        # its rung, a facet is told it has none. The three older placeholders are still filled — a
+        # site's own copy of this ask, written before frames existed, may keep using them.
+        "narrative_select": ["SOLUTION_NAME", "STAGE_LINE", "CURRENT_PHASE", "PHASE_INDEX",
                              "PHASE_COUNT", "DIRECTION", "EVENTS_TEXT"],
         "narrative_prose": ["SOLUTION_NAME", "PREV_LONG_TERM", "MILESTONES_TEXT",
                             "WEEKLY_HISTORY_TEXT", "EVENTS_TEXT", "SHIFT_DESC"],
