@@ -67,6 +67,7 @@ def main():
     print(ptconfig.mode_line())
 
     failures, skipped, rows = 0, 0, []
+    missing_tools = []
     for name, cmd, kind in CHECKS:
         if args.only and args.only != name:
             continue
@@ -74,8 +75,18 @@ def main():
             skipped += 1
             rows.append((name, "SKIP", f"{kind} check — pass --live to run it"))
             continue
-        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace")
+        try:
+            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace")
+        except FileNotFoundError:
+            # A check that cannot start on this machine is not a passing check. Say which binary is
+            # absent, and keep the rest of the battery running — the server has no node, so the
+            # Functions tests can only be read on a machine that does.
+            skipped += 1
+            missing_tools.append(name)
+            rows.append((name, "SKIP", f"this machine has no {cmd[0]!r} — the check did not run"))
+            print(f"  SKIP  {name:34} {rows[-1][2]}", flush=True)
+            continue
         out = (proc.stdout or "") + (proc.stderr or "")
         lines = [l for l in out.splitlines() if l.strip()]
         verdict = tally(lines[-1]) if lines else None
@@ -98,6 +109,9 @@ def main():
 
     print(f"\n{len(rows) - skipped - failures} passed, {failures} failed, {skipped} skipped "
           f"({'pass --live for the model and live-site checks' if skipped else 'nothing skipped'})")
+    if missing_tools:
+        print(f"  ⚠ {len(missing_tools)} of those skips is a missing tool, not a choice: "
+              f"{', '.join(missing_tools)}")
     return failures
 
 
