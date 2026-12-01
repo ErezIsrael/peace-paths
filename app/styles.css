@@ -1020,6 +1020,7 @@ button.section-header {
 }
 .lc-archive-note { font-size: 12px; color: var(--text-dim); padding: 6px 0; }
 .lc-archive-nosteps { color: var(--text); font-weight: 600; }
+.lc-archive-span { font-size: 12px; color: var(--text-dim); font-style: italic; }
 .lc-archive-day { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-dim); border-top: 1px solid var(--border); margin: 10px 0 4px; padding-top: 6px; }
 /* A busy solution has 80+ archived events, which the generic 2000px open cap
    would silently clip — this layer grows to fit instead. */

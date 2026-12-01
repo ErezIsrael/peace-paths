@@ -240,6 +240,17 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
         crowdHtml.includes("lc-archive-day") && /<bdi>9<\/bdi>/.test(crowdHtml),
         "one header counting nine reports on one date");
 
+  // The report list is the pipeline's window, the milestones are deeper, and the weekly review is
+  // deeper still. "(3 developments)" alone reads as the subject's whole life, so the heading on the
+  // report list says how far it reaches.
+  check("/s/<id> states how far the report list reaches",
+        html.includes("lc-archive-span") && html.includes("הדיווחים כאן מכסים את") &&
+        html.includes("24 בנובמבר 2026") && html.includes("25 בנובמבר 2026"),
+        "the heading carries the span of the two dates in the archive");
+  const oneDay = /lc-archive-span/.test(crowdHtml);
+  check("and does not claim a span when every report is one day",
+        !oneDay, "nine reports on one date → no span line");
+
   const ar = await solutionPage(pageCtx("geneva-initiative", "?lang=ar", store));
   const arHtml = await ar.text();
   check("/s/<id>?lang=ar", ar.status === 200 && arHtml.includes('<html lang="ar" dir="rtl">') &&

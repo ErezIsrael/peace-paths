@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.9.3';
+const APP_VERSION = 'v0.9.4';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -773,6 +773,19 @@ function archiveRows(solution, list, names) {
   return out;
 }
 
+// The three archive layers are different depths and used to look identical: the reports cover the
+// pipeline's window (8 days today), the milestones a few weeks, the weekly review as far back as the
+// site has been running. A reader shown "87 developments" reads that as the subject's whole life, so
+// the report list says how far it reaches.
+function archiveSpanLine(list) {
+  const days = [...new Set(list.map(ev => (ev.date || '').slice(0, 10)).filter(Boolean))].sort();
+  if (days.length < 2) return '';
+  const from = parseDate(days[0] + 'T00:00:00Z'), to = parseDate(days[days.length - 1] + 'T00:00:00Z');
+  if (!from || !to) return '';
+  const range = `${formatDate(from)} – ${formatDate(to)}`;
+  return `<div class="lc-archive-span">${esc((t('archiveSpan') || '{range}').replace('{range}', range))}</div>`;
+}
+
 // The archive used to be only a list of reports. The pipeline keeps a milestone timeline
 // and a weekly review per solution — they used to stay in its own memory, in English, and
 // were never published — so now they arrive with the archive and give the list a spine.
@@ -802,8 +815,8 @@ function archiveTimeline(arc) {
 function archiveHtml(solution, arc) {
   const list = arc.events || [];
   const names = trackerNames();
-  return archiveTimeline(arc) + archiveTierNote(list) + archiveSharedLine(solution, names) +
-    archiveRows(solution, list, names).join('');
+  return archiveTimeline(arc) + archiveTierNote(list) + archiveSpanLine(list) +
+    archiveSharedLine(solution, names) + archiveRows(solution, list, names).join('');
 }
 
 function buildArchiveLayer(solution) {
