@@ -105,7 +105,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.7.1-archive-flood-folds"
+SCRIPT_VERSION = "3.7.2-archive-folding-tiers"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -291,6 +291,13 @@ TUNABLES = {
     "archive_chain_floor":       {"const": "ARCHIVE_CHAIN_FLOOR", "default": 0.6, "range": (0.0, 1.0), "kind": float,
                                   "up": "a row must resemble every member of a group, not just its combined wording, "
                                         "before it joins — 0 allows folding through a bridging headline"},
+    "archive_gate_sim":          {"const": "ARCHIVE_GATE_SIM", "default": 0.40, "range": (0.05, 1.0), "kind": float,
+                                  "up": "how far below archive_sim_threshold a pair may go and still fold, once "
+                                        "archive_gate_words is turned on"},
+    "archive_gate_words":        {"const": "ARCHIVE_GATE_WORDS", "default": 0, "range": (0, 12), "kind": int,
+                                  "up": "shared words that are not this tracker's own vocabulary needed for that "
+                                        "lower tier; 0 (the default) keeps it off — see the measured tradeoff in "
+                                        "_docs_alike before turning it up"},
     "milestone_window_hours":    {"const": "MILESTONE_WINDOW_HOURS", "default": 36, "range": (1, 24 * 14), "kind": int,
                                   "up": "a turning point re-proposed later is still recognised as the same one"},
     "milestone_sim_threshold":   {"const": "MILESTONE_SIM_THRESHOLD", "default": 0.20, "range": (0.01, 1.0),
@@ -4951,9 +4958,69 @@ def _absorb_event(host, incoming, source_profiles=None):
 ARCHIVE_SIM_THRESHOLD = 0.55      # stricter than clustering: a false merge deletes an event
 ARCHIVE_DEDUP_WINDOW_HOURS = 24 * 8
 ARCHIVE_DEDUP_MAX_PASSES = 4
+# The lower tier, measured on the live archive of 2026-12-02 (427 rows, 7 trackers). One wave of
+# settler church arsons put ~30 rows on one tracker and almost no pair of them reached 0.55: the
+# phrasings differ in verb and word order, and IDF works against a flood because the flood itself
+# makes every church word common in that tracker's own week. Those pairs sit between 0.40 and 0.52.
+# With ARCHIVE_GATE_WORDS = 2 (ARCHIVE_GATE_SIM 0.40) the whole archive goes 427 -> 392 rows, and the
+# annexation tracker 86 -> 77. Reading every one of those 9 folds: five are re-phrasings of one
+# attack ("3 West Bank churches attacked by settlers overnight; Huckabee decries 'Israeli
+# terrorists'" and "Settlers torch West Bank churches, monastery; Huckabee urges arrest"), which is
+# exactly what the plain rule misses. Four are not phrasings at all: "Vatican condemns Israeli
+# settler attacks on West Bank churches" folded "Switzerland condemns 'all forms' of violence", and
+# "Israel condemns extremist settler attacks targeting churches" folded the attack itself.
+# The tier costs the difference between *an event* and *a statement about it*, and between two
+# states' statements — which words cannot tell apart, because both rows say "churches" and
+# "attacks". The signal that would decide it is who acted, and the archive does not store actors:
+# a row carries a publisher, not a subject. So the tier is shipped off (ARCHIVE_GATE_WORDS = 0):
+# the mechanism and the measurement are here for a site whose editor wants the trade, and this
+# deployment does not take it. Judge any change with `python tools/check-archive-dedupe.py`.
+ARCHIVE_GATE_SIM = 0.40
+ARCHIVE_GATE_WORDS = 0
 # A row may only join a group if it also resembles every row already in it, as a fraction of the
 # similarity threshold. 0 turns the guard off and returns to comparing merged token bags alone.
 ARCHIVE_CHAIN_FLOOR = 0.6
+
+
+def _archive_terms(keywords):
+    """This tracker's own vocabulary, as matched tokens. None when there is no config to ask.
+
+    Only single-word keywords count. Measured on the 20-point plan archive: its keyword list contains
+    the phrase "stabilization force", and treating that as generic vocabulary refused the pair
+    "Israel greenlights Gaza stabilization force" / "Israel approves 'initial pilot' deployment of
+    Gaza stabilization force" — one decision, two outlets. A multi-word keyword names a *thing*, and
+    naming the same thing in two rows is evidence. A single-word keyword ("gaza", "settler",
+    "annexation") is what every row of that tracker contains, and resolves nothing.
+    """
+    if not keywords:
+        return None
+    terms = set()
+    for kw in keywords:
+        if len(str(kw).split()) != 1:
+            continue
+        for tok in _event_tokens(kw):
+            if len(tok) >= 4:
+                terms.add(tok)
+    return terms or None
+
+
+def _story_tokens(doc, terms):
+    """The words that carry one development, as opposed to the words a tracker always contains.
+
+    Excluded: proper nouns, which belong to `ents` where the entity gate already weighs them, and
+    anything matching this tracker's own keyword list — compared on a five-character stem, because
+    "settlements" and "settlement", "settlers" and "settler" are one term in different numbers.
+    """
+    if terms is None:
+        return set()
+    keep = set()
+    for tok in doc["toks"]:
+        if len(tok) < 4 or tok in doc["ents"]:
+            continue
+        if any(tok.startswith(t[:5]) or t.startswith(tok[:5]) for t in terms):
+            continue
+        keep.add(tok)
+    return keep
 
 
 def _group_doc(idxs, docs):
@@ -4972,7 +5039,7 @@ def _group_doc(idxs, docs):
             "norm": docs[idxs[0]]["norm"]}
 
 
-def _docs_alike(ga, gb, docs, wt, threshold):
+def _docs_alike(ga, gb, docs, wt, threshold, terms=None):
     """May these two groups be folded into one development?
 
     The group comparison merges token bags, which is what lets one development swallow a *different*
@@ -4986,9 +5053,18 @@ def _docs_alike(ga, gb, docs, wt, threshold):
     the other: a cross-pair under ARCHIVE_CHAIN_FLOOR x threshold says the two groups hold rows that
     are not the same development, however alike their combined vocabulary looks.
     """
-    if _doc_sim(_group_doc(ga, docs), _group_doc(gb, docs), wt) < threshold:
-        return False
-    floor = threshold * ARCHIVE_CHAIN_FLOOR
+    sim = _doc_sim(_group_doc(ga, docs), _group_doc(gb, docs), wt)
+    bar = threshold
+    if sim < threshold:
+        # The lower tier, which needs evidence the plain tier does not: shared story words.
+        gate, need = ARCHIVE_GATE_SIM, ARCHIVE_GATE_WORDS
+        if terms is None or need <= 0 or gate <= 0 or sim < gate:
+            return False
+        group_a, group_b = _group_doc(ga, docs), _group_doc(gb, docs)
+        if len(_story_tokens(group_a, terms) & _story_tokens(group_b, terms)) < need:
+            return False
+        bar = gate
+    floor = bar * ARCHIVE_CHAIN_FLOOR
     if floor <= 0:
         return True
     for i in ga:
@@ -4998,7 +5074,7 @@ def _docs_alike(ga, gb, docs, wt, threshold):
     return True
 
 
-def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=None):
+def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=None, kw_terms=None):
     """Resolve one development once per archive, oldest coverage as the survivor.
 
     Two properties this has to have, both learned from the live archive:
@@ -5014,6 +5090,11 @@ def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=No
     - **merge groups, not rows**, so an absorbed phrasing keeps counting towards the survivor (see
       _group_doc) — but only when no member of one group is unrelated to a member of the other, which
       is what a merged token bag hides (see _docs_alike).
+    - **let a lower bar apply only when the shared words are the story** (see ARCHIVE_GATE_SIM): with
+      `kw_terms`, this tracker's own keyword list, words that every row of this tracker would contain
+      stop counting as evidence, and a pair at 0.40 may fold when it shares two words outside that
+      vocabulary. Without `kw_terms` the lower tier is off — guessing which words are generic to a
+      subject the code does not know is how false merges get made.
 
     The threshold stays at 0.55 for a reason: at 0.50 the rule merged "Kazakhstan's
     pharmaceutical ambitions could shape Israel's next chapter in the Abraham Accords"
@@ -5030,6 +5111,7 @@ def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=No
         threshold = ARCHIVE_SIM_THRESHOLD
     if window_hours is None:
         window_hours = ARCHIVE_DEDUP_WINDOW_HOURS
+    terms = _archive_terms(kw_terms)
     docs = [_ev_doc(e) for e in events]
     groups = [[i] for i in sorted(range(len(events)),
                                  key=lambda i: events[i].get("date") or "")]
@@ -5055,7 +5137,7 @@ def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=No
                 dates = [events[i].get("date") or "" for i in groups[ka] + groups[kb]]
                 if _hours_between(min(dates), max(dates)) > window_hours:
                     continue
-                if not _docs_alike(groups[ka], groups[kb], docs, wt, threshold):
+                if not _docs_alike(groups[ka], groups[kb], docs, wt, threshold, terms=terms):
                     continue
                 # A group joins one fold per pass. Chains are what the next re-weighted sweep is
                 # for: A~B and B~C may be true while A~C is not, and folding all three in one pass
@@ -5097,7 +5179,7 @@ def _carry_quiet_solutions(data, existing, cat_map=None):
 
 
 def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeholders=None,
-                         source_profiles=None, cat_map=None):
+                         source_profiles=None, cat_map=None, kw_terms=None):
     """Merge new events into existing solutions, preserving narrative.longTerm."""
     
     # Merge events. This used to dedupe on the exact English headline, which meant the
@@ -5110,7 +5192,8 @@ def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeh
         for new_sol in data["solutions"]:
             if new_sol["id"] == sol_id:
                 sol["events"].extend(new_sol.get("events", []))
-        sol["events"], merged = _dedupe_events(sol.get("events", []), source_profiles)
+        sol["events"], merged = _dedupe_events(sol.get("events", []), source_profiles,
+                                               kw_terms=(kw_terms or {}).get(sol_id))
         merged_total += merged
         sol["initiativeCount"] = sum(1 for ev in sol["events"] if ev.get("tier") == "initiative")
         sol["contextCount"] = len(sol["events"]) - sol["initiativeCount"]
@@ -5426,7 +5509,8 @@ def main():
     resolved = 0
     for cid in list(clustered_by_solution):
         clustered_by_solution[cid], merged = _dedupe_events(clustered_by_solution[cid],
-                                                            source_profiles=source_profiles)
+                                                            source_profiles=source_profiles,
+                                                            kw_terms=all_kws.get(cid))
         resolved += merged
     if resolved:
         print(f"  \U0001f517 Archive resolution after clustering: {resolved} repeat report(s) "
@@ -5487,7 +5571,7 @@ def main():
         print(f"→ Merging {len(classified_pairs)} events into existing data")
         data = _merge_with_existing(data, existing_data, ai_phases=ai_phases, narratives=narratives,
                                     stakeholders=stakeholders, source_profiles=source_profiles,
-                                    cat_map=cat_map)
+                                    cat_map=cat_map, kw_terms=all_kws)
 
     _write_heartbeat(os.getpid(), mode, "translating")
     # 9.5 Translate untranslated text fields

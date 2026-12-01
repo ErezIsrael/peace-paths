@@ -137,6 +137,32 @@ def main():
     # 2. how many rows travel in data.json instead of being fetched per tracker
     P5, P6 = fresh(), fresh()
     site(P5, {"slug": "x", "name": "X", "languages": ["en"]})
+    # 2b. the lower folding tier, on two outlets' phrasings of one Board of Peace briefing taken
+    # from the published archive. The plain rule keeps them apart (0.35 of their weighted words
+    # match, the bar is 0.55); the tier decides, and each of its two knobs moves the outcome.
+    P5b = fresh()
+    brief = lambda mod: [ev(mod, "Board of Peace officials brief Trump and U.N. on Gaza developments",
+                             "2026-11-30T06:00:00+00:00"),
+                         ev(mod, "Board of Peace officials brief Trump as Israel approves deployment "
+                                 "of foreign forces", "2026-11-30T09:00:00+00:00")]
+    kw = ["gaza", "hamas", "hostage"]
+
+    def tier_rows(mod, cfg):
+        site(mod, dict(cfg, slug="x", name="X", languages=["en"]))
+        return len(mod._dedupe_events(brief(mod), kw_terms=kw)[0])
+
+    eq("archive_gate_words off (the default): two rows",
+       tier_rows(P5b, {"tuning": {"archive_gate_sim": 0.30, "archive_gate_words": 0}}), 2)
+    eq("archive_gate_words 2: one row — the knob folds real published phrasings",
+       tier_rows(P5b, {"tuning": {"archive_gate_sim": 0.30, "archive_gate_words": 2}}), 1)
+    eq("archive_gate_sim 0.5 with the word test on: back to two rows — the knob sets where the "
+       "tier starts",
+       tier_rows(P5b, {"tuning": {"archive_gate_sim": 0.50, "archive_gate_words": 2}}), 2)
+    eq("and with this tracker's own vocabulary the pair refuses to fold: brief/official are not "
+       "story words there",
+       len(P5b._dedupe_events(brief(P5b), kw_terms=["board", "peace", "official", "brief",
+                                                    "gaza", "trump"])[0]), 2)
+
     site(P6, {"slug": "x", "name": "X", "languages": ["en"], "tuning": {"recent_events_inline": 3}})
     body = {"solutions": [{"id": "one", "name": {"en": "One"}, "frame": "process", "phases": [],
                            "phaseIndex": None, "events": [ev(P5, f"Development number {i}") for i in range(20)],

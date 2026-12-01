@@ -1,0 +1,4727 @@
+{
+ "iran-us-peace-process": {
+  "events": [
+   {
+    "date": "2026-12-01T21:28:47+00:00",
+    "text": {
+     "en": "Trump says he and Eisenkot have ‘same views’ on Iran"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/trump-says-he-and-eisenkot-have-same-views-iran"
+   },
+   {
+    "date": "2026-12-01T21:00:23+00:00",
+    "text": {
+     "en": "Emirates Global Aluminium says operations mostly restored after Iranian attack on refinery"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/emirates-global-aluminum-says-operations-mostly-restored-after-iranian"
+   },
+   {
+    "date": "2026-12-01T20:45:00+00:00",
+    "text": {
+     "en": "Trump to Eisenkot on Iran: \"You Were a General, What Do You Think?\""
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.jfeed.com/news-israel/trump-eisenkot-call-iran-gaza-quotes"
+   },
+   {
+    "date": "2026-12-01T20:05:22+02:00",
+    "text": {
+     "en": "Rabbi Shmuel Eliyahu warns, \"A government with Israel's enemies is dangerous\""
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437585"
+   },
+   {
+    "date": "2026-12-01T19:42:00+00:00",
+    "text": {
+     "en": "UN Chief Guterres Backs Iran's Right to Enrich Uranium, Calls US Strike a \"Clear Error\""
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/middleeast/guterres-backs-iran-right-to-enrich-uranium"
+   },
+   {
+    "date": "2026-12-01T18:56:25+02:00",
+    "text": {
+     "en": "Trump after Eisenkot call: 'We're all on the same wavelength' about Iran, Gaza"
+    },
+    "source": "Haaretz",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/israel-news/israel-politics/2026-12-01/ty-article/.premium/trump-after-eisenkot-call-were-all-on-the-same-wavelength-about-iran-gaza/000001a2-327a-d4e3-a3a6-f37bf67d0000"
+   },
+   {
+    "date": "2026-12-01T18:27:23+00:00",
+    "text": {
+     "en": "Trump says US ‘not looking’ for a deal with Iran"
+    },
+    "source": "Middle East Eye",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/trump-says-us-not-looking-deal-iran"
+   },
+   {
+    "date": "2026-12-01T18:19:49+00:00",
+    "text": {
+     "en": "Trump says he held ‘very good conversation’ with Israeli Premier-designate Eisenkot"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.middleeastmonitor.com/20261201-trump-says-he-held-very-good-conversation-with-israeli-premier-designate-eisenkot/"
+   },
+   {
+    "date": "2026-12-01T18:07:31+00:00",
+    "text": {
+     "en": "Trump says Eisenkot shares Iran views, may be ‘tougher than Bibi’"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.iranintl.com/en/202612013821"
+   },
+   {
+    "date": "2026-12-01T17:59:00+00:00",
+    "text": {
+     "en": "US-Israel attack on Iran a ‘clear miscalculation’, UN chief says"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/us-israel-attack-iran-clear-miscalculation-un-chief-says"
+   },
+   {
+    "date": "2026-12-01T17:49:44+00:00",
+    "text": {
+     "en": "'If we don’t export oil, no ⁠one ​else can,' Iran's chief negotiator says"
+    },
+    "source": "Middle East Eye",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/if-we-dont-export-oil-no-one-else-can-irans-chief-negotiator-says"
+   },
+   {
+    "date": "2026-12-01T17:44:39+00:00",
+    "text": {
+     "en": "Diplomacy, but also war: Ghalibaf keeps his options open"
+    },
+    "source": "Iran International",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.iranintl.com/en/202612014215"
+   },
+   {
+    "date": "2026-12-01T17:19:00+03:00",
+    "text": {
+     "en": "Qatar pushes to revive US-Iran talks, urges pressure on Israel"
+    },
+    "source": "Daily Sabah (Turkey)",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.dailysabah.com/world/mid-east/qatar-pushes-to-revive-us-iran-talks-urges-pressure-on-israel"
+   },
+   {
+    "date": "2026-12-01T17:16:02+00:00",
+    "text": {
+     "en": "Podcast by Jasim Al-Azzawi with John Fozzie Miller: Three Carriers on the Horizon: Coercive Diplomacy or All-Out War?"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.middleeastmonitor.com/20261201-podcast-by-jasim-al-azzawi-with-john-fozzie-miller-three-carriers-on-the-horizon-coercive-diplomacy-or-all-out-war/"
+   },
+   {
+    "date": "2026-12-01T17:13:00+00:00",
+    "text": {
+     "en": "NYT: Israeli Air Force Was Ready to Strike Iran Saturday on Netanyahu's Orders"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/middleeast/nyt-israel-ready-strike-iran-netanyahu-orders"
+   },
+   {
+    "date": "2026-12-01T16:58:25+00:00",
+    "text": {
+     "en": "Oil prices surge after IRGC says three tankers hit mines in Hormuz"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/oil-prices-surge-after-irgc-says-three-tankers-hit-mines-hormuz"
+   },
+   {
+    "date": "2026-12-01T16:53:00+00:00",
+    "text": {
+     "en": "Trump Says Eisenkot Seems Like 'a Good Man' After First Phone Call"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.jfeed.com/news-israel/trump-eisenkot-first-phone-call"
+   },
+   {
+    "date": "2026-12-01T16:53:00+00:00",
+    "text": {
+     "en": "Trump says he and Israeli opposition leader Eisenkot are on the ‘same wavelength’ on Iran"
+    },
+    "source": "AP News",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMijwFBVV95cUxQRXY0ME4yUXJ0R1NRRU1ISVdIdXVVbUFKRUV2UlY0N3NQM3Y0LW9LNVljSkRyUXR2TnM4dWVjSmlIVlB5S09IVXN4YXY3YUVTLVRnZGV4SmxTdW5PQ01DMkx6MmM0NnUwZjViRU5iUlp6bDVhRDkzU25uWmFEMXcwZWw2NHJYVzlwLUpZQTUyQQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T16:32:38+00:00",
+    "text": {
+     "en": "בני סבטי על איראן: \"חיילים מוכרים את המדים בשוק יד שנייה\""
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/military/article-1394328"
+   },
+   {
+    "date": "2026-12-01T16:29:16+00:00",
+    "text": {
+     "en": "Qatar says it is working to revive US-Iran MoU"
+    },
+    "source": "Middle East Eye",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/qatar-says-its-working-revive-us-iran-mou"
+   },
+   {
+    "date": "2026-12-01T16:26:41+00:00",
+    "text": {
+     "en": "'Will you have backing?': All the details from the first Trump-Eisenkot call"
+    },
+    "source": "Israel Hayom",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.israelhayom.com/2026/12/01/trump-eisenkot-iran-call/"
+   },
+   {
+    "date": "2026-12-01T16:23:55-05:00",
+    "text": {
+     "en": "Iran turns increasingly to criminal proxies to hit the West"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.washingtontimes.com/news/2026/dec/1/iran-turns-increasingly-criminal-proxies-hit-west/"
+   },
+   {
+    "date": "2026-12-01T16:21:01+00:00",
+    "text": {
+     "en": "Rubio joined first Trump-Eisenkot call, discussed tougher Iran stance, sources tell 'Post'"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.jpost.com/israel-news/politics-and-diplomacy/article-916751"
+   },
+   {
+    "date": "2026-12-01T16:02:10+00:00",
+    "text": {
+     "en": "Houthi rebels kill 60 Yemeni soldiers in missile attack near Saudi border"
+    },
+    "source": "France24",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.france24.com/en/middle-east/20261201-houthi-rebels-kill-60-yemeni-soldiers-in-missile-attack-near-saudi-border"
+   },
+   {
+    "date": "2026-12-01T15:55:03+00:00",
+    "text": {
+     "en": "Texas bars state grants from ‘entities tied to hostile regimes,’ including Iran"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/u-s-news/texas-bars-state-grants-to-entities-tied-to-hostile-regimes-including-iran"
+   },
+   {
+    "date": "2026-12-01T15:27:17+00:00",
+    "text": {
+     "en": "Qatar says it’s trying to revive US-Iran talks"
+    },
+    "source": "Al Jazeera",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/qatar-says-its-trying-to-revive-us-iran-talks?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T15:24:59+00:00",
+    "text": {
+     "en": "עוד לפני האור הירוק מטראמפ: נתניהו וידא שחיל האוויר ערוך להרעיד את איראן"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/military/article-1394303"
+   },
+   {
+    "date": "2026-12-01T15:18:51+00:00",
+    "text": {
+     "en": "Qatar touts efforts to revive US-Iran talks despite months-long deadlock"
+    },
+    "source": "Times of Israel",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.timesofisrael.com/qatar-touts-efforts-to-revive-us-iran-talks-despite-months-long-deadlock/"
+   },
+   {
+    "date": "2026-12-01T15:13:02+00:00",
+    "text": {
+     "en": "Qatar tries to revive US-Iran peace negotiations"
+    },
+    "source": "Euronews.com",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMilwFBVV95cUxQb3JkQTVWdzlJUUtrMmc2YzE4X0p1aUgxZUh2YVFWR3NRY2tnTTY0NjlHTjFIRk15Wk0xZnV6MUhwTjByVmswNkJFWHlaZktrbDdkZjNIRjhiUE1sSnhVZ0o4MnUwSVVUeGdTUi1jZnJHYmJLLUhnWV9GYm1sb3dVU0hld0xpRjgzQlpWUzFtcl80RVFNWndn?oc=5"
+   },
+   {
+    "date": "2026-12-01T14:29:00+03:00",
+    "text": {
+     "en": "Between Hormuz and Bab el-Mandeb: Riyadh's test with Houthis"
+    },
+    "source": "Daily Sabah (Turkey)",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.dailysabah.com/opinion/op-ed/between-hormuz-and-bab-el-mandeb-riyadhs-test-with-houthis"
+   },
+   {
+    "date": "2026-12-01T14:18:34+00:00",
+    "text": {
+     "en": "Iran proposes reopening Strait of Hormuz within 48 hours subject to seven conditions"
+    },
+    "source": "ME Monitor",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.middleeastmonitor.com/20261201-iran-proposes-reopening-strait-of-hormuz-within-48-hours-subject-to-seven-conditions/"
+   },
+   {
+    "date": "2026-12-01T14:17:06+00:00",
+    "text": {
+     "en": "Qatar says continuing mediation efforts to revive stalled talks between US, Iran - Anadolu Ajansı"
+    },
+    "source": "Anadolu Ajansı",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxOTUtPck1SQncwLVFxZXE4eXVTNWJsQTdwRm9MYTdHS3ZrbEpOazMya1hnVUFyZmQ4MmR1ZWtHT1djNDA3R2psMEtGY3RkV1dXS2lUQURmYklWSkhqcURkU3hFNjhvSVdLZU5lRU9kdFV4VnZNc3FNeG1zLVNlREFFYjNLX2hoY0Q5TlNqUzIzQkhYbHo2QjBJd3pzbm9WeGE5bW85QWpnZHVIZ3lQZWd1Y3lKV29lUC1IX0NySjdMTEJtbWM?oc=5"
+   },
+   {
+    "date": "2026-12-01T14:06:31+00:00",
+    "text": {
+     "en": "British couple detained in Iran back on hunger strike"
+    },
+    "source": "BBC",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.bbc.co.uk/news/articles/cqpv9d2edmm3o?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-12-01T14:00:47+02:00",
+    "text": {
+     "en": "Trump and Eisenkot are both against a new Iran strike. Will Netanyahu abide?"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/israel-news/israel-politics/2026-12-01/ty-article/.premium/forces-alert-even-as-trump-and-eisenkot-pull-netanyahu-away-from-striking-iran/000001a2-30c9-ddfc-abb6-fafd63d70000"
+   },
+   {
+    "date": "2026-12-01T13:58:00+02:00",
+    "text": {
+     "en": "Russia’s nuclear chief backs Iran’s right to enrich uranium"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437564"
+   },
+   {
+    "date": "2026-12-01T13:47:05+00:00",
+    "text": {
+     "en": "Netanyahu sought US approval to strike Iran but was discouraged by Trump administration - report"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/article-916729"
+   },
+   {
+    "date": "2026-12-01T13:46:47+00:00",
+    "text": {
+     "en": "Air Canada and Air India return to Israel"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.jns.org/news/israel-news/air-canada-and-air-india-return-to-israel"
+   },
+   {
+    "date": "2026-12-01T13:30:35+00:00",
+    "text": {
+     "en": "Trump holds first call with Israeli prime minister designate Eisenkot"
+    },
+    "source": "The Forward",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://forward.com/fast-forward/865741/trump-holds-first-call-with-israeli-prime-minister-designate-eisenkot/"
+   },
+   {
+    "date": "2026-12-01T13:26:40+00:00",
+    "text": {
+     "en": "Mediator Qatar upbeat on reviving stalled US-Iran talks"
+    },
+    "source": "TRT World",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE5POGl4YmhEQXJhbG0xUEN1UDNtMFluVFd1RE9takJ6WTZUUlJJX3BBMTR0bnZEUEhiQzZxQ1VwVmRmRDcwbzJXUjlENmtna0s2Tlp1MEdqdUo?oc=5"
+   },
+   {
+    "date": "2026-12-01T13:12:45+02:00",
+    "text": {
+     "en": "Israel was on the verge of striking Iran"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437561"
+   },
+   {
+    "date": "2026-12-01T13:10:19+00:00",
+    "text": {
+     "en": "Trump speaks to Netanyahu’s rival for first time as Israeli leader is at risk of losing power"
+    },
+    "source": "Egypt Independent",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.egyptindependent.com/trump-speaks-to-netanyahus-rival-for-first-time-as-israeli-leader-is-at-risk-of-losing-power/"
+   },
+   {
+    "date": "2026-12-01T13:03:24+00:00",
+    "text": {
+     "en": "Sanctions sink London arm of Iran's military-linked Bank Sepah"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.iranintl.com/en/202612012346"
+   },
+   {
+    "date": "2026-12-01T12:49:33-05:00",
+    "text": {
+     "en": "Trump says he and Israel's Eisenkot are on 'same wavelength' over Iran"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.al-monitor.com/originals/2026/12/trump-says-he-and-israels-eisenkot-are-same-wavelength-over-iran"
+   },
+   {
+    "date": "2026-12-01T12:45:00+00:00",
+    "text": {
+     "en": "AP: Netanyahu Sought U.S. Nod for Iran Strike"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/netanyahu-sought-us-approval-iran-strike-ap"
+   },
+   {
+    "date": "2026-12-01T12:41:46+00:00",
+    "text": {
+     "en": "Iran says it has drawn up military and non-military options to counter US blockade"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/iran-says-it-has-drawn-military-and-non-military-options-counter-us"
+   },
+   {
+    "date": "2026-12-01T12:12:14+00:00",
+    "text": {
+     "en": "Netanyahu backed off from striking Iran this week after US objected, officials say"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.timesofisrael.com/netanyahu-backed-off-from-striking-iran-this-week-after-us-objected-officials-say/"
+   },
+   {
+    "date": "2026-12-01T11:57:57+00:00",
+    "text": {
+     "en": "Mediators try to revive US-Iran talks amid Hormuz tensions"
+    },
+    "source": "Al Jazeera",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxPb2JOOUV0ai1LNlVSb0hwNllmNzgyVzZpVU1vbVFsRjk4TUpSYzF0MG5FUUtiY2g1dXhrb3Fma294UEVEN3V4TUlEdkNJVXVzWHZHc0NaeGo5d1d2LW44S2VZWFFaYWdBTHhMSElhd2dGbFk0WEtfMUZaMk5YOXBob0JUdUc2Ymx2SWxpbFI1YklGc1JCM2lkdW81MktpektHVlVNdk1WOGVxci1QdDZWeHlnRGhRNlVM0gG-AUFVX3lxTE1taU1pVWVGS3NmeGJrcWEyalpYUFgwYXdfVjNFNDBQc2VvNkR1NzVEXzFwVlRLWFFiVHBjeXNkb3hYWUpjLUtyaDNxNWs3b0VBSEJfZDdfUnZ3QTdwNVQzTXNvdXJJS29WWUo4NHo2TWRBcHgxY01ZYVFnUklhWEpCSm9rcERZRzZSdlBzQ1hsTnV2amZQZU1ILXhaMC1KMmtyTXhMRlNwNmNtVnRWZHRZRFVjdWExcTEtZGo5cEE?oc=5"
+   },
+   {
+    "date": "2026-12-01T11:47:14-05:00",
+    "text": {
+     "en": "UN chief calls US attack on Iran 'miscalculation,' sees deal possible"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.al-monitor.com/originals/2026/12/un-chief-calls-us-attack-iran-miscalculation-sees-deal-possible"
+   },
+   {
+    "date": "2026-12-01T11:27:20+00:00",
+    "text": {
+     "en": "כספית ביקש ממגל לומר \"ראש הממשלה גדי איזנקוט\" - והופתע"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/politics/article-1394185"
+   },
+   {
+    "date": "2026-12-01T11:20:20+00:00",
+    "text": {
+     "en": "Anxious Israelis Watch for Which Comes First: New Government or Renewed War"
+    },
+    "source": "NYT ME",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.nytimes.com/2026/12/01/world/middleeast/israel-government-netanyahu-eisenkot.html"
+   },
+   {
+    "date": "2026-12-01T11:20:20+00:00",
+    "text": {
+     "en": "Will Israel Get a New Prime Minister, or Will There Be New Strikes on Iran?"
+    },
+    "source": "NYT ME",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.nytimes.com/2026/12/01/world/middleeast/netanyahu-eisenkot-iran.html"
+   },
+   {
+    "date": "2026-12-01T11:07:00+00:00",
+    "text": {
+     "en": "Eisenkot Told Trump He Does Not Expect Unity Government With Netanyahu; Yashar! Denies It"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/trump-eisenkot-unity-government-netanyahu"
+   },
+   {
+    "date": "2026-12-01T10:32:49-05:00",
+    "text": {
+     "en": "Iran says its mines hit 3 oil tankers in Strait of Hormuz"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.washingtontimes.com/news/2026/dec/1/iran-says-mines-hit-3-oil-tankers-strait-hormuz/"
+   },
+   {
+    "date": "2026-12-01T10:25:46+00:00",
+    "text": {
+     "en": "ברקע השיחה עם איזנקוט - המתקפה על נתניהו בסביבת טראמפ: \"כמו ילד קטן שלוקחים לו צעצוע\""
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/politics/article-1394172"
+   },
+   {
+    "date": "2026-12-01T09:41:05+00:00",
+    "text": {
+     "en": "טראמפ בדרך למהלך היסטורי על גבול איראן – ובישראל עוקבים מקרוב"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.maariv.co.il/news/world/article-1394154"
+   },
+   {
+    "date": "2026-12-01T09:30:34-05:00",
+    "text": {
+     "en": "UK couple held in Iran resume hunger strikes: family"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/uk-couple-held-iran-resume-hunger-strikes-family"
+   },
+   {
+    "date": "2026-12-01T08:39:37+02:00",
+    "text": {
+     "en": "Trump reaches out to Eisenkot for first conversation as Netanyahu faces ouster"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/israel-news/israel-politics/2026-12-01/ty-article/.premium/trump-reaches-out-to-eisenkot-for-first-conversation-as-netanyahu-faces-ouster/000001a2-3045-d763-a5aa-78fdb7d10000"
+   },
+   {
+    "date": "2026-12-01T08:23:43+00:00",
+    "text": {
+     "en": "British branch of Iranian bank Sepah declares bankruptcy"
+    },
+    "source": "Al Bawaba",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.albawaba.com/business/british-branch-iranian-bank-sepah-1642477"
+   },
+   {
+    "date": "2026-12-01T07:51:13+00:00",
+    "text": {
+     "en": "Morning update"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/morning-update-686"
+   },
+   {
+    "date": "2026-12-01T07:49:53+00:00",
+    "text": {
+     "en": "Israel’s Eisenkot speaks with Trump amid push to form government"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.aljazeera.com/news/2026/12/1/israels-eisenkot-speaks-with-trump-amid-push-to-form-government?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T07:46:29-05:00",
+    "text": {
+     "en": "Iran will soon carry out plans to counter US blockade, Guards' navy official says"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/iran-will-soon-carry-out-plans-counter-us-blockade-guards-navy-official-says"
+   },
+   {
+    "date": "2026-12-01T07:36:07+00:00",
+    "text": {
+     "en": "IRGC Navy says two tankers hit naval mines off the coast of Oman's Musandam"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/irgc-navy-says-two-tankers-hit-naval-mines-coast-omans-musandam"
+   },
+   {
+    "date": "2026-12-01T07:22:27-05:00",
+    "text": {
+     "en": "Netanyahu retreated from striking Iran after failing to get U.S. support, officials say"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.washingtontimes.com/news/2026/dec/1/netanyahu-retreated-striking-iran-failing-get-us-support-officials/"
+   },
+   {
+    "date": "2026-12-01T06:54:57+00:00",
+    "text": {
+     "en": "Trump holds first official phone call with Israel's Eisenkot"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/trump-holds-first-official-phone-call-israels-eisenkot"
+   },
+   {
+    "date": "2026-12-01T06:44:31+00:00",
+    "text": {
+     "en": "An Iran-US deal is still possible"
+    },
+    "source": "Al Jazeera",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.aljazeera.com/opinions/2026/12/1/an-iran-us-deal-is-still-possible?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T06:15:57+00:00",
+    "text": {
+     "en": "Iran targets tugboats in bid to tighten grip on Strait of Hormuz"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.israelhayom.com/2026/12/01/iran-targets-tugboats-in-bid-to-tighten-grip-on-strait-of-hormuz/"
+   },
+   {
+    "date": "2026-12-01T06:15:04+00:00",
+    "text": {
+     "en": "Iran's Baqaei slams US Treasury Secretary’s sanctions campaign as 'shameful'"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/irans-baqaei-slams-us-treasury-secretarys-sanctions-campaign-shameful"
+   },
+   {
+    "date": "2026-12-01T06:04:31+00:00",
+    "text": {
+     "en": "Netanyahu: Iran seeks to develop chemical weapons"
+    },
+    "source": "Al Bawaba",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.albawaba.com/news/netanyahu-iran-seeks-develop-chemical-1642468"
+   },
+   {
+    "date": "2026-12-01T06:01:01+02:00",
+    "text": {
+     "en": "Trump Has Written Netanyahu Off. Bennett Is Buying Him Time"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/israel-news/israel-politics/2026-12-01/ty-article/.premium/trump-has-written-netanyahu-off-bennett-is-buying-him-time/000001a2-2e3f-df92-a1ff-7fff31310000"
+   },
+   {
+    "date": "2026-12-01T05:13:18+02:00",
+    "text": {
+     "en": "US official: Trump holds all the cards in Iran war"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437523"
+   },
+   {
+    "date": "2026-12-01T04:55:06+00:00",
+    "text": {
+     "en": "Iran calls seized Starlink equipment ‘lawful spoils’"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/watch-iran-calls-seized-starlink-equipment-lawful-spoils"
+   },
+   {
+    "date": "2026-12-01T04:46:34+00:00",
+    "text": {
+     "en": "Netanyahu struggles to secure backing for renewed Iran strikes"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.iranintl.com/en/202612016142"
+   },
+   {
+    "date": "2026-12-01T04:00:41+00:00",
+    "text": {
+     "en": "התקיפה באיראן יכולה לחכות: הקלף המנצח של ישראל לא נמצא רק בשדה הקרב | אבי אשכנזי"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.maariv.co.il/news/opinions/article-1393981"
+   },
+   {
+    "date": "2026-12-01T04:00:41+00:00",
+    "text": {
+     "en": "בנט יודע מה נתניהו מתכנן - והגיע הזמן להגיד לו: \"נפתלי, חדל\" | בן כספית"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/politics/article-1394003"
+   },
+   {
+    "date": "2026-12-01T00:16:00+00:00",
+    "text": {
+     "en": "Russia's Cheap Mass-Produced Cruise Missile Raises Fears It Could Reach Iran"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/middleeast/russia-dan-t-cruise-missile-iran-supply-fears"
+   },
+   {
+    "date": "2026-12-01T00:05:21+02:00",
+    "text": {
+     "en": "Somehow, Trump is the responsible one in the room, reining in Netanyahu"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/opinion/2026-12-01/ty-article-opinion/.premium/somehow-trump-is-the-responsible-one-in-the-room-reining-in-netanyahu/000001a2-2db0-d763-a5aa-6dbc2d700000"
+   },
+   {
+    "date": "2026-12-01T00:00:00+00:00",
+    "text": {
+     "en": "Iran vows new naval steps to counter US blockade ‘soon’"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/news/liveblog/2026/12/1/iran-war-live-gas-facility-hit-in-saudi-arabia-houthis-claim-attack?traffic_source=rss"
+   },
+   {
+    "date": "2026-11-30T23:44:50+00:00",
+    "text": {
+     "en": "Iran prepared to ‘break US blockade’, says top security official"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/iran-prepared-break-us-blockade-says-top-security-official"
+   },
+   {
+    "date": "2026-11-30T22:40:28+00:00",
+    "text": {
+     "en": "Bessent says Iran’s Bank Sepah has collapsed in the UK"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/us-treasury-secretary-says-irans-bank-sepah-has-collapsed-uk"
+   },
+   {
+    "date": "2026-11-30T22:37:56+02:00",
+    "text": {
+     "en": "Inside Iran's campaign of terror against Australia's Jewish community"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437511"
+   },
+   {
+    "date": "2026-11-30T22:28:54+00:00",
+    "text": {
+     "en": "Iran’s IRGC and politicians to blame for rial’s record low, US Treasury secretary says"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/us-treasury-blames-irans-irgc-and-politicians-rials-record-low"
+   },
+   {
+    "date": "2026-11-30T22:27:00+00:00",
+    "text": {
+     "en": "Netanyahu Doubts Trump Will Order Iran Strike, Report Says"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/netanyahu-doubts-trump-iran-strike"
+   },
+   {
+    "date": "2026-11-30T22:16:13+00:00",
+    "text": {
+     "en": "Iran says sites used to launch attacks against it will be ‘legitimate targets’"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261130-iran-says-sites-used-to-launch-attacks-against-it-will-be-legitimate-targets/"
+   },
+   {
+    "date": "2026-11-30T22:06:17+00:00",
+    "text": {
+     "en": "Oil prices post first monthly loss since June despite Iran war supply risks"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.iranintl.com/en/202611304042"
+   },
+   {
+    "date": "2026-11-30T21:11:56+00:00",
+    "text": {
+     "en": "US official warns unilateral Iran strike would ‘end’ Netanyahu-Trump relationship – report"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/us-official-warns-unilateral-iran-strike-would-end-netanyahu-trump-relationship-report/"
+   },
+   {
+    "date": "2026-11-30T21:01:58+00:00",
+    "text": {
+     "en": "Iran-Iraq tensions rise as Tehran hardliners invoke Saddam"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.iranintl.com/en/202611307343"
+   },
+   {
+    "date": "2026-11-30T19:29:21+00:00",
+    "text": {
+     "en": "Netanyahu's bid to forestall political change hits a wall with Trump"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.israelhayom.com/2026/11/30/netanyahus-bid-to-forestall-political-change-hits-a-wall-with-trump/"
+   },
+   {
+    "date": "2026-11-30T18:14:47+00:00",
+    "text": {
+     "en": "Iran's 'battle of endurance' comes with a tighter security grip"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.iranintl.com/en/202611300261"
+   },
+   {
+    "date": "2026-11-30T15:57:40+00:00",
+    "text": {
+     "en": "Trump turns on struggling Netanyahu by urging Israel not to strike Iran until they have a government"
+    },
+    "source": "The Independent",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.independent.co.uk/news/world/middle-east/trump-netanyahu-iran-israel-government-b3093998.html"
+   },
+   {
+    "date": "2026-11-30T15:17:41+00:00",
+    "text": {
+     "en": "Rial could halve in value from record low, Iranian MP warns"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.iranintl.com/en/202611309578"
+   },
+   {
+    "date": "2026-11-30T14:30:51+00:00",
+    "text": {
+     "en": "Netanyahu tried to sell an Iran attack as early as this week to rival Eisenkot, sources say"
+    },
+    "source": "Egypt Independent",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.egyptindependent.com/netanyahu-tried-to-sell-an-iran-attack-as-early-as-this-week-to-rival-eisenkot-sources-say/"
+   },
+   {
+    "date": "2026-11-30T14:30:49+00:00",
+    "text": {
+     "en": "\"Greatest economic crisis of the century\": Iran threatens to strike US data centers if war resumes"
+    },
+    "source": "Al Bawaba",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.albawaba.com/news/greatest-economic-crisis-century-iran-1642436"
+   },
+   {
+    "date": "2026-11-30T12:53:24+00:00",
+    "text": {
+     "en": "Trump to Axios: Israel shouldn't attack Iran before new government is formed"
+    },
+    "source": "Axios",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiggFBVV95cUxQSGlpT3ZzTGZ6T0JXd284aElCdkNFb0RzaVBwRUhmZWV0R1M1NWRJdWV0aGtjOGViMjlScnhzU1ZjYW1KRURSVmRSbWRZVGUyeHQ0ekFoaTZ6NEo5RGpjX1pCc0lDRmpPU3RNTm15NzJnbTUwYWM2OFhPSXluMnVuMEV3?oc=5"
+   },
+   {
+    "date": "2026-11-30T11:43:34+00:00",
+    "text": {
+     "en": "Blasts reported in southern Iran; Houthis claim Saudi attack"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxNbTFRV0Q4QTNwcHFjVGtvZ0NlSXpDZHpjWkxXeFlNdEYyQmZhWUY2RVotaVFtZnJjUlF3R1RlWXdUeC1ZNy1KYjFYdFpMTHJSNnNYVU9VOHlHTkU1eE5kVWgwWG9HLWVYeVhoSS1vdjhvMndqRkxJYm81R3hmQ0lnN2N2N3ByMTZDQXVIMkZxc3RPR0I3TUQ0VFdQd2YwU0x1MUVJTWNQdVZONGRQdHI1YkVkYlNQWnRLN1pn0gHAAUFVX3lxTFA1bGxkYUFYZGFpSGlPOGw2bzVkVlN5TWRNeDhqWktaa3pnYlBoaVROU29iQ0EtTTZqVjNSSmc2TkY4WUY0d0VJYm15bFhYSk1vQUJJVFE5TGhiQnJTZmozbXpZUWZnTGxDQU1lNHl2RVl0QUxDU2wwRGJkVXBVVTg2dXV4RlI1cVBCMmF2cGF5RGJVS1V2dEJ1eU1rUUR1ZE14SmVFTFFNZ3owWFRlRHZIbWRrdGNZODl6MVdQWVROOQ?oc=5"
+   },
+   {
+    "date": "2026-11-30T11:23:29+00:00",
+    "text": {
+     "en": "Iran strike must wait until it is clear 'who the government is,' Trump says"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.israelhayom.com/2026/11/30/trump-israel-hold-off-iran-strike-netanyahu-eisenkot-government/"
+   },
+   {
+    "date": "2026-11-30T11:13:00+00:00",
+    "text": {
+     "en": "Iranians mock security chief’s threat to cripple US economy"
+    },
+    "source": "Iran International",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.iranintl.com/en/202611302689"
+   },
+   {
+    "date": "2026-11-30T10:26:00-05:00",
+    "text": {
+     "en": "U.S. forces destroy Iranian mine-laying vessel in the Strait of Hormuz"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.washingtontimes.com/news/2026/nov/30/us-forces-destroy-iranian-mine-laying-vessel-strait-hormuz/"
+   },
+   {
+    "date": "2026-11-30T10:14:28-05:00",
+    "text": {
+     "en": "Iran's security chief warns of 'greatest economic crisis this century' if U.S. strikes resume"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.washingtontimes.com/news/2026/nov/30/irans-security-chief-warns-greatest-economic-crisis-century-us/"
+   },
+   {
+    "date": "2026-11-30T08:33:32-05:00",
+    "text": {
+     "en": "Treasury Secretary Scott Bessent taunts Iran over Weimar-level economic problems"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.washingtontimes.com/news/2026/nov/30/treasury-secretary-scott-bessent-taunts-iran-weimar-level-economic/"
+   },
+   {
+    "date": "2026-11-30T06:01:13+02:00",
+    "text": {
+     "en": "Iranians literally can't afford to take to the streets"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/middle-east-news/iran/2026-11-30/ty-article/.premium/u-s-pressure-deepens-irans-economic-woes-but-may-not-spark-mass-protests/000001a2-28af-d4e3-a3a6-fbaf95ba0000"
+   },
+   {
+    "date": "2026-11-30T05:15:21+00:00",
+    "text": {
+     "en": "Under Trump’s Pressure, Iraq’s Leader Moves to Exert Control Over the Kurds and Pro-Iran Militias (Ian Masters Interview with Juan Cole)"
+    },
+    "source": "Juan Cole",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.juancole.com/2026/11/pressure-control-militias.html"
+   },
+   {
+    "date": "2026-11-30T04:56:18+00:00",
+    "text": {
+     "en": "Haley Demands Trump End Iran Talks as Iran Rules Out Uranium Transfer"
+    },
+    "source": "https://houseofsaud.com/",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTE9TUENHZ253Z1laamoxaXQxNVExUEtXY3dFSWg0WmtOa0lRWXpUS0FnTXlpN1daczFTbWJ6aEFCcWVMbEVadTNkblhpbEFsRjYtSWY4RjFsb0xYQkNTLWNVSzJNZWxHVk5CRGFrRDhNN1NoeXhU?oc=5"
+   },
+   {
+    "date": "2026-11-30T01:34:53+00:00",
+    "text": {
+     "en": "Negotiations with PM Netanyahu are at an 'impasse', says Eisenkot"
+    },
+    "source": "France24",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.france24.com/en/middle-east/20261130-live-israel-gaza-access-international-stabilisation-force"
+   },
+   {
+    "date": "2026-11-29T15:20:54+02:00",
+    "text": {
+     "en": "Israeli developers threaten to abandon Iran war reconstruction projects"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/israel-news/business/2026-11-29/ty-article/.premium/developers-pull-back-from-govt-plan-to-rebuild-sites-struck-by-iranian-missiles/000001a2-26a4-d62c-adb7-2eefc57b0000"
+   },
+   {
+    "date": "2026-11-29T14:47:03+00:00",
+    "text": {
+     "en": "Israeli leadership rivals discuss differences but no more talks planned, reports say"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.bbc.co.uk/news/articles/c862pnqlx73wo?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-11-29T13:24:43-05:00",
+    "text": {
+     "en": "Poll shows GOP midterm voters ranked war concerns behind inflation, immigration, healthcare"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.washingtontimes.com/news/2026/nov/29/poll-shows-gop-midterm-voters-ranked-war-concerns-behind-inflation/"
+   },
+   {
+    "date": "2026-11-29T10:24:34-05:00",
+    "text": {
+     "en": "'Quit trying to negotiate a deal': Nikki Haley calls for tougher military, economic pressure on Iran"
+    },
+    "source": "The Washington Times",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.washingtontimes.com/news/2026/nov/29/quit-trying-negotiate-deal-nikki-haley-calls-tougher-military/"
+   },
+   {
+    "date": "2026-11-28T12:08:32+02:00",
+    "text": {
+     "en": "What a singer's flogging reveals about Iran's embattled clerical rulers"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/middle-east-news/iran/2026-11-28/ty-article-magazine/what-a-singers-flogging-reveals-about-irans-embattled-clerical-rulers/000001a2-2121-d809-adef-6beda6a30000"
+   },
+   {
+    "date": "2026-11-28T09:10:43+02:00",
+    "text": {
+     "en": "U.S. forces repelled drones nearing British airbase earlier this month"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/world-news/europe/2026-11-28/ty-article/.premium/report-about-half-a-dozen-drones-repelled-near-u-k-base-earlier-this-month/000001a2-20d3-d62f-a5ff-efdb169f0000"
+   },
+   {
+    "date": "2026-11-28T08:59:00+02:00",
+    "text": {
+     "en": "Australia sanctions alleged Iranian agents suspected of directing antisemitic attacks"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/world-news/asia-and-australia/2026-11-28/ty-article/australia-sanctions-iranian-agents-suspected-of-directing-antisemitic-attacks/000001a2-1e30-ded0-a5b6-de30a7550000"
+   },
+   {
+    "date": "2026-11-27T15:20:07+01:00",
+    "text": {
+     "en": "British Swimmer Braves Strait Of Hormuz To Warn Of Iran War's Environmental Toll"
+    },
+    "source": "Radio Free Europe",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.rferl.org/a/british-swimmer-braves-strait-of-hormuz-to-warn-of-iran-war-s-environmental-toll/33907016.html"
+   },
+   {
+    "date": "2026-11-27T13:08:46-05:00",
+    "text": {
+     "en": "U.S. military says it disabled another ship that attempted to breach naval blockade on Iranian ports"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.washingtontimes.com/news/2026/nov/27/us-military-says-disabled-another-ship-attempted-breach-naval/"
+   },
+   {
+    "date": "2026-11-27T05:15:59+00:00",
+    "text": {
+     "en": "How the Arab Gulf States are Searching for a Way Out of the Iran War"
+    },
+    "source": "Juan Cole",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.juancole.com/2026/11/arab-states-searching.html"
+   },
+   {
+    "date": "2026-11-26T21:17:53+00:00",
+    "text": {
+     "en": "Two Italians killed in strike in Kuwait, as Iran denies responsibility"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.bbc.co.uk/news/articles/c39w9y5dx4k5o?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-11-26T19:40:43-05:00",
+    "text": {
+     "en": "Trump phones troops during Thanksgiving: 'We have a victory at hand' over Iran"
+    },
+    "source": "The Washington Times",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.washingtontimes.com/news/2026/nov/26/trump-phones-troops-thanksgiving-victory-hand-iran/"
+   },
+   {
+    "date": "2026-11-26T10:44:57+01:00",
+    "text": {
+     "en": "Former US Admiral Sees Washington's 'Adversaries Working Together'"
+    },
+    "source": "Radio Free Europe",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.rferl.org/a/united-states-military-iran-russia-china/33906062.html"
+   },
+   {
+    "date": "2026-11-26T10:22:33+01:00",
+    "text": {
+     "en": "Retired Rear Admiral: US 'Ignored The Lessons' From Ukraine's Battlefield"
+    },
+    "source": "Radio Free Europe",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.rferl.org/a/retired-us-rear-admiral-mark-montgomery-sees-coordinated-challenge-from-russia-iran-and-their-allies/33906216.html"
+   },
+   {
+    "date": "2026-11-25T05:06:30+00:00",
+    "text": {
+     "en": "Trump-Xi-Putin Shenzhen Summit Left the Gulf Out of Its Peace Declaration"
+    },
+    "source": "Juan Cole",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.juancole.com/2026/11/shenzhen-summit-declaration.html"
+   },
+   {
+    "date": "2026-11-24T09:55:48+01:00",
+    "text": {
+     "en": "'Society Is Being Crushed': An Iranian Artist Reflects On Life In Tehran"
+    },
+    "source": "Radio Free Europe",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.rferl.org/a/iran-parastou-forouhar-tehran-war-sanctions/33904150.html"
+   }
+  ]
+ },
+ "20-point-gaza-peace-plan": {
+  "events": [
+   {
+    "date": "2026-12-01T23:08:28+02:00",
+    "text": {
+     "en": "Why the Gaza Stabilization Force will never eradicate Hamas"
+    },
+    "source": "Arutz Sheva",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437602"
+   },
+   {
+    "date": "2026-12-01T21:24:59+02:00",
+    "text": {
+     "en": "IDF eliminates deputy head of Hamas' aerial array"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437595"
+   },
+   {
+    "date": "2026-12-01T21:23:06+00:00",
+    "text": {
+     "en": "US official: Palestinian taxes won’t be used by Board of Peace without PA coordination"
+    },
+    "source": "Times of Israel",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.timesofisrael.com/us-official-palestinian-taxes-wont-be-used-by-board-of-peace-without-pa-coordination/"
+   },
+   {
+    "date": "2026-12-01T20:52:34+00:00",
+    "text": {
+     "en": "Israel’s security chiefs warn against Mohammed Dahlan’s involvement in post-Hamas Gaza"
+    },
+    "source": "JPost",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/defense-news/article-916783"
+   },
+   {
+    "date": "2026-12-01T19:48:42+00:00",
+    "text": {
+     "en": "Israeli drone strike on vehicle northwest of Gaza City wounds two Palestinians"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/two-palestinians-injured-israeli-drone-strike-vehicle-northwest-gaza"
+   },
+   {
+    "date": "2026-12-01T18:55:00+00:00",
+    "text": {
+     "en": "Israel braces for heavy rain as floods threaten Gaza's tent camps"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMi_AFBVV95cUxQQ3pBNE1YcTdvMEU5SndwNWZsRU9nbWNyQnZGX0NaUU5pRnhxMmRlZ09yT1dmSF9rV29HMTl4Ni1MWXl0MVQycUF1dTRVdVcwQndEaUV2ejRSRHBfdllhVUg4MDZoWWRiaE9oNFlROHpIVm1DaXZnQjV6cW5fWUw2Z21KQm1hVUg0SWd5cV9BSUNxdmFWNzNlYnltZWYzNzhrcGNOQ21BWW9wM0Q5OWpPV1NXblZWSzd1Z3dRV25VZWhtQU8teVVYWUtvYUUtdUc2QmZwTktmYmdtVDNZLXd6SXFxQ0VZeVNaQlZuODI1a0RtWVc3QWFkYThtbDI?oc=5"
+   },
+   {
+    "date": "2026-12-01T18:51:26+02:00",
+    "text": {
+     "en": "60 km of tunnels, over 550 launch sites: IDF reveals Hamas stronghold in Khan Yunis"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437578"
+   },
+   {
+    "date": "2026-12-01T18:19:11+00:00",
+    "text": {
+     "en": "Why Trump is frustrated by the Gaza ‘ceasefire’"
+    },
+    "source": "The Spectator",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5sTC0tM25RQlktN0FsLV9mSFBudG9mdXdCcmEwdXJqM1ZGUmhmV3RTY3FyaklIekU0Z0Nhem52VDFseGgwZ1FtVVk4T0kxOUZHUjVtNHJHQUNYMWNTUDFrOEhBNkFINi00d0xaMVJGSlRSUk5GNS1vN2IwcTZFZw?oc=5"
+   },
+   {
+    "date": "2026-12-01T18:07:44+00:00",
+    "text": {
+     "en": "Israeli attacks kill four in Gaza as UK urges entry of more aid"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/news/2026/12/1/israeli-attacks-kill-five-in-gaza-as-uk-urges-entry-of-more-aid?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T17:19:48+00:00",
+    "text": {
+     "en": "צילומי לוויין חושפים: שינויים משמעותיים בגידולים החקלאיים בעוטף עזה מה-7 באוקטובר"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.maariv.co.il/news/israel/article-1394345"
+   },
+   {
+    "date": "2026-12-01T17:01:08+00:00",
+    "text": {
+     "en": "7 European countries pledge $17.4M to evacuate Gaza children for medical care"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.middleeastmonitor.com/20261201-7-european-countries-pledge-17-4m-to-evacuate-gaza-children-for-medical-care/"
+   },
+   {
+    "date": "2026-12-01T16:31:56+00:00",
+    "text": {
+     "en": "IDF: 60 Kilometers of Hamas Tunnels Destroyed in Khan Younis, Where Deif and Sinwar Were Killed"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/idf-khan-younis-hamas-tunnels-deif-sinwar"
+   },
+   {
+    "date": "2026-12-01T16:01:01+00:00",
+    "text": {
+     "en": "60 ק\"מ של מנהרות - שכונת הטרור של רצועת עזה נחשפת במלואה"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.maariv.co.il/news/military/article-1394312"
+   },
+   {
+    "date": "2026-12-01T14:52:47+02:00",
+    "text": {
+     "en": "Israel completes 'Yellow Line' land barrier marking IDF-occupied territory in Gaza"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/gaza/2026-12-01/ty-article/.premium/israel-completes-yellow-line-barrier-marking-idf-occupied-territory-in-gaza/000001a2-3102-d4e3-a3a6-f32b96fc0000"
+   },
+   {
+    "date": "2026-12-01T14:39:05+00:00",
+    "text": {
+     "en": "ICC urged to prosecute Trump and Rubio for complicity in Israel’s crimes in Gaza"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/us-news/2026/dec/01/icc-trump-rubio-investigation-israel-gaza"
+   },
+   {
+    "date": "2026-12-01T14:22:56+00:00",
+    "text": {
+     "en": "Miliband says Israel must ‘change their approach’ on Gaza aid"
+    },
+    "source": "The Independent",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.independent.co.uk/bulletin/news/israel-gaza-aid-ed-miliband-b3094670.html"
+   },
+   {
+    "date": "2026-12-01T14:10:30+00:00",
+    "text": {
+     "en": "Al-Hayya calls for stronger international advocacy, says Israeli threats and assassinations will not deter Palestinian struggle"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-al-hayya-calls-for-stronger-international-advocacy-says-israeli-threats-and-assassinations-will-not-deter-palestinian-struggle/"
+   },
+   {
+    "date": "2026-12-01T14:07:02+00:00",
+    "text": {
+     "en": "The gun or the olive branch: The power struggles remaking Hamas"
+    },
+    "source": "ECFR (European Council on Foreign Relations)",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://ecfr.eu/publication/the-gun-or-the-olive-branch-the-power-struggles-remaking-hamas/"
+   },
+   {
+    "date": "2026-12-01T13:59:22+00:00",
+    "text": {
+     "en": "Miliband tells incoming Israeli government to stop blocking aid into Gaza"
+    },
+    "source": "The Independent",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.independent.co.uk/news/uk/politics/gaza-israel-aid-ed-miliband-b3094642.html"
+   },
+   {
+    "date": "2026-12-01T13:50:18+00:00",
+    "text": {
+     "en": "Britain pledges additional $6.5 million to UNRWA"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.jns.org/news/world/britain-pledges-additional-6-5-million-to-unrwa"
+   },
+   {
+    "date": "2026-12-01T13:42:27+00:00",
+    "text": {
+     "en": "What Palestinians in Gaza say about the ‘stabilisation’ force"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/what-palestinians-in-gaza-say-about-the-stabilisation-force?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T13:22:00+03:00",
+    "text": {
+     "en": "Board of Peace briefs Trump on Gaza plan progress: White House"
+    },
+    "source": "Daily Sabah (Turkey)",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.dailysabah.com/world/mid-east/board-of-peace-briefs-trump-on-gaza-plan-progress-white-house"
+   },
+   {
+    "date": "2026-12-01T13:13:22+00:00",
+    "text": {
+     "en": "A tent in Gaza offers children with autism a space to learn and connect"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/a-tent-in-gaza-offers-children-with-autism-a-space-to-learn-and-connect?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T12:39:37+00:00",
+    "text": {
+     "en": "Italian court orders trial of six accused of funneling millions of euros to Hamas via charities"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/international/article-916719"
+   },
+   {
+    "date": "2026-12-01T12:11:39+00:00",
+    "text": {
+     "en": "IDF completes Yellow Line barrier in south Gaza, strikes after troops come under fire"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.timesofisrael.com/idf-completes-yellow-line-barrier-in-south-gaza-strikes-after-troops-come-under-fire/"
+   },
+   {
+    "date": "2026-12-01T11:47:14-05:00",
+    "text": {
+     "en": "Spain judge seeks ICC review of Maersk over Israel-bound military shipments"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/spain-judge-seeks-icc-review-maersk-over-israel-bound-military-shipments"
+   },
+   {
+    "date": "2026-12-01T11:42:01+00:00",
+    "text": {
+     "en": "IDF, Shin Bet kill Hamas naval cell commander who raided Nir Yitzhak on October 7"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/defense-news/article-916704"
+   },
+   {
+    "date": "2026-12-01T11:39:09+00:00",
+    "text": {
+     "en": "Israel kills two Palestinians in Khan Younis"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/israel-kills-two-palestinians-khan-younis"
+   },
+   {
+    "date": "2026-12-01T11:04:04+00:00",
+    "text": {
+     "en": "Board of Peace envoy: Options for Gaza are recovery or another war"
+    },
+    "source": "JNS",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/israel-news/board-of-peace-envoy-options-for-gaza-are-recovery-or-another-war"
+   },
+   {
+    "date": "2026-12-01T10:55:08+00:00",
+    "text": {
+     "en": "Palestine weekly: Israel kills Gaza officials; settlers run amok"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/news/2026/12/1/palestine-weekly-israel-kills-gaza-officials-settlers-run-amok?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T10:46:01+00:00",
+    "text": {
+     "en": "Israeli air strike kills one near Gaza’s Nuseirat camp"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/israeli-air-strike-kills-one-near-gazas-nuseirat-camp"
+   },
+   {
+    "date": "2026-12-01T10:39:32+01:00",
+    "text": {
+     "en": "Israeli investigation into army's use of Palestinians as human shields sparks backlash"
+    },
+    "source": "Le Monde",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.lemonde.fr/en/international/article/2026/12/01/israeli-investigation-into-army-s-use-of-palestinians-as-human-shields-sparks-backlash_6792601_4.html"
+   },
+   {
+    "date": "2026-12-01T10:26:59+00:00",
+    "text": {
+     "en": "Israel kills senior Hamas aerial commander involved in Oct. 7 massacre"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/israel-news/israel-kills-senior-hamas-aerial-commander-involved-in-oct-7-massacre"
+   },
+   {
+    "date": "2026-12-01T10:14:00+02:00",
+    "text": {
+     "en": "Israel eliminates Hamas naval cell commander involved in October 7 Massacre"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437545"
+   },
+   {
+    "date": "2026-12-01T09:51:24+00:00",
+    "text": {
+     "en": "Israel moves to block Turkish bid to secure Interpol arrest warrants for officials"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-israel-moves-to-block-turkish-bid-to-secure-interpol-arrest-warrants-for-officials/"
+   },
+   {
+    "date": "2026-12-01T09:46:18+02:00",
+    "text": {
+     "en": "IDF intelligence: Hamas unlikely to retaliate until new government is formed"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437542"
+   },
+   {
+    "date": "2026-12-01T09:10:00+00:00",
+    "text": {
+     "en": "'Genocide in Gaza': Cyberattack on Jewish websites in Germany hits 14 organizations"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelhayom.com/2026/12/01/cyberattack-jewish-websites-germany/"
+   },
+   {
+    "date": "2026-12-01T09:09:53+00:00",
+    "text": {
+     "en": "IDF completes Yellow Line barrier in southern Gaza"
+    },
+    "source": "JNS",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.jns.org/news/israel-news/idf-completes-yellow-line-barrier-in-southern-gaza"
+   },
+   {
+    "date": "2026-12-01T09:00:18+00:00",
+    "text": {
+     "en": "Israel has destroyed or damaged 98% of schools in Gaza, says Israeli rights group"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/global-development/2026/dec/01/israel-gaza-schools-children-btselem-human-rights-genocide"
+   },
+   {
+    "date": "2026-12-01T08:47:00-05:00",
+    "text": {
+     "en": "Israeli fire kills four in Gaza despite deal to send in foreign peacekeepers"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/israeli-fire-kills-four-gaza-despite-deal-send-foreign-peacekeepers"
+   },
+   {
+    "date": "2026-12-01T08:18:54+02:00",
+    "text": {
+     "en": "New findings shed light on Hamas-UNRWA ties"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437533"
+   },
+   {
+    "date": "2026-12-01T08:10:27+00:00",
+    "text": {
+     "en": "Board of Peace hails Gaza ‘turning point,’ but Hamas still has little reason to disarm"
+    },
+    "source": "Times of Israel",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.timesofisrael.com/board-of-peace-hails-gaza-turning-point-but-hamas-still-has-little-reason-to-disarm/"
+   },
+   {
+    "date": "2026-12-01T07:30:56+00:00",
+    "text": {
+     "en": "Netanyahu reaffirms Israel’s commitment to Board of Peace"
+    },
+    "source": "JNS",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.jns.org/news/israel-news/netanyahu-reaffirms-israels-commitment-to-board-of-peace"
+   },
+   {
+    "date": "2026-12-01T06:54:29+00:00",
+    "text": {
+     "en": "Eisenkot discusses with Trump the Iranian threat and the disarmament of Hamas amid negotiations to form a government - Demócrata"
+    },
+    "source": "Demócrata",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxQVi1qb2thUThJRGJJSEZPa2o1cFdLMG56MTZiRnd6cFZZbTVqNTRqbmY0RlF4RmI4RVdCMFpfVk9JRFR0dm8wS2NKbE9lRkRVNFh2R0V4NExqY3pwQ0tpTV83QWcxZHp0dTdTM1Q5aGFNRldTNF9NTzV1WmZXMEJpVGFkaDczSVpYNnQ4N2lhWkYwNXI5M1ZwbEx2bnRYVWJ2bGVXZ1F5TGlWdVc3LWQtdTRkb1REd19DSndhZEgyVk5kOVhxc3A0bGFpU0FCY3UzRVptdUZfTzlvM0JpcjdOdU4xWEN0dncyY05FWnB1ZXnSAfYBQVVfeXFMTTdPMFRkcnBjWkVubF9KRUF4cVlSdU1LaFhIOGZia0xib3F2Y0hNcGlyOXRHT3Myd2xPUE9sOVQwZHE2dGs5SG9kX041MG5vbUJrVzVYalBmV0pUOWxtck5qUm1VRkRKYVpzWGpoZ0xVdHBwR3Ita1RRazlCWHFNalBDdE1zSGFYaHdYOVpfQ1laWE5hWTM2b3c1dk5jZHFOeUhjSjQyV0tFdHljSjYtdDVYMnk5THVhcG9ydkdyV1BBSWpnZ2Qzd3Z2UG5XYzBRQmNoSmVlUlhDaUgyRkdtTHdnY3lZbFVwX2MtMmFLR2l6UlktQ1Z3?oc=5"
+   },
+   {
+    "date": "2026-12-01T06:30:53+00:00",
+    "text": {
+     "en": "Cosmetics a luxury for Palestinians in Gaza as shortages bite"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/news/2026/12/1/cosmetics-a-luxury-for-palestinians-in-gaza-as-shortages-bite?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T06:30:06+00:00",
+    "text": {
+     "en": "How Would China Respond if Hamas Withdraws from the Gaza Ceasefire?"
+    },
+    "source": "Modern Diplomacy",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxOUDh4OEZoTUc1VmtGWko4R0ZwMFVWcjFoZy1WTHc4cWdCOFkzTEJjdmd2OWNFeWVVc3ZBWjI1ZC1aRmVUWHkyZ0JmTDk4ZDVnc2tSandHc1RTTXYwNGxqTmhPd2ZoV0tackdhODE3LV9GWjBzbHJEWVVfUzFMZDR3bmVVc2c5WnpPUWZwTmVHajNlbmtsTkVzaGN2S1RLQmZVTWMyVFhLc3o?oc=5"
+   },
+   {
+    "date": "2026-12-01T06:20:00+00:00",
+    "text": {
+     "en": "\"Now is the time to move decisively\": Kushner briefs Trump on Gaza, demands disarmament | LIVE BLOG - i24NEWS"
+    },
+    "source": "i24NEWS",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMi2wFBVV95cUxQNnVfSVdsZWRoMGhxd3hCMTV0YjNCYmg2eFhSeENuVHJpUEIwaF9YTFJzMXdwNnhQc0NQRGxVQVdHS2JGeExWMjlOTW5XV0FoZ0dHX21SdFBmTWZ5SzgtSkRFWE9sUEdmVl81c1gyZjJubnFTTGdBOGhaTFhtaUtXVnNlYXNwSXdGZXBxMTZQS19uMEZiZlk5OHU3VHhMM1R5Ty1MeU1DYkdSMEQwcFB5WUxXcXl1Y2R2bGVnNlF2UTEwdkNTVGlCMm9mOGdNLUhUNnF1SnZVbHB4M0k?oc=5"
+   },
+   {
+    "date": "2026-12-01T05:54:26+00:00",
+    "text": {
+     "en": "Trump confident Israel will implement his Gaza plan, regardless of who’s in charge"
+    },
+    "source": "Times of Israel",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.timesofisrael.com/trump-confident-israel-will-implement-his-gaza-plan-regardless-of-whos-in-charge/"
+   },
+   {
+    "date": "2026-12-01T05:46:33-05:00",
+    "text": {
+     "en": "In Gaza's crowded wards, meningitis surge hits babies hardest"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/gazas-crowded-wards-meningitis-surge-hits-babies-hardest"
+   },
+   {
+    "date": "2026-12-01T05:42:39+00:00",
+    "text": {
+     "en": "IDF says troops came under fire in Gaza yesterday: ‘Violation of the ceasefire’"
+    },
+    "source": "The Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMivwFBVV95cUxQVHowVHY1Znc5OTlQczc1LUVVcEVidW51XzY0SW1SVHlmMC1pOEItc054TmZsQ191M0thLVBLWG5PZExGMklmcnpLSWhZM1hxN3gwaWk0V1BoTG54RzFnRWpEYTMyTFV5Mk9NQldySEVkYjZMeG5nR0lSa3QwQ3NoTXZOdVRjNGtYUmZaeTdJdjdVc3dQT2xOaWxPcjYwSi1aMHlQWXlxQ18zd0kxYnB2UHNubzV0cE5DbmJCUjB3QQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T05:26:44+00:00",
+    "text": {
+     "en": "US envoy Kushner calls on Hamas to disarm"
+    },
+    "source": "Middle East Eye",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/us-envoy-kushner-calls-hamas-disarm"
+   },
+   {
+    "date": "2026-12-01T05:15:28+00:00",
+    "text": {
+     "en": "Kushner after Board of Peace briefs Trump: Time to move to implementation"
+    },
+    "source": "Israel Hayom",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "positive",
+    "link": "https://www.israelhayom.com/2026/12/01/kushner-after-board-of-peace-briefs-trump-time-to-move-to-implementation/"
+   },
+   {
+    "date": "2026-12-01T05:12:31+00:00",
+    "text": {
+     "en": "Gaza's reign of terror: Hamas's public executions"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/feature/gazas-reign-of-terror-hamass-public-executions"
+   },
+   {
+    "date": "2026-12-01T04:35:32+00:00",
+    "text": {
+     "en": "Gaza parents take desperate steps to save diabetic children"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/gaza-parents-take-desperate-steps-save-diabetic-children"
+   },
+   {
+    "date": "2026-12-01T03:17:12+02:00",
+    "text": {
+     "en": "Trump holds Gaza peace plan meeting, reaffirms commitment to Hamas disarmament"
+    },
+    "source": "Arutz Sheva",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437520"
+   },
+   {
+    "date": "2026-12-01T02:41:06+00:00",
+    "text": {
+     "en": "Board of Peace rep praises latest Gaza developments, Israeli envoy says UN Lebanon mission must end"
+    },
+    "source": "JNS",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.jns.org/news/world/board-of-peace-rep-praises-latest-gaza-developments-israeli-envoy-says-un-lebanon-mission-must-end"
+   },
+   {
+    "date": "2026-12-01T02:27:50+02:00",
+    "text": {
+     "en": "Chris Van Hollen represents the Democratic Party's future on Israel. That may not be enough to defeat Schumer"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/us-news/2026-12-01/ty-article/.premium/van-hollen-is-the-democrats-future-on-israel-that-may-not-beat-schumer/000001a2-2edd-d763-a5aa-6efd8f8f0000"
+   },
+   {
+    "date": "2026-12-01T02:24:00+00:00",
+    "text": {
+     "en": "Knesset advances bill repealing legislation that weakens the attorney general"
+    },
+    "source": "Times of Israel",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.timesofisrael.com/liveblog-december-1-2026/"
+   },
+   {
+    "date": "2026-12-01T01:26:49+00:00",
+    "text": {
+     "en": "Trump briefed on Gaza plan, remains committed to Hamas disarmament, White House says"
+    },
+    "source": "JPost",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.jpost.com/middle-east/article-916674"
+   },
+   {
+    "date": "2026-11-30T23:46:29-05:00",
+    "text": {
+     "en": "Germany to fund treatment of sick and injured Gaza children, source says"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.al-monitor.com/originals/2026/11/germany-fund-treatment-sick-and-injured-gaza-children-source-says"
+   },
+   {
+    "date": "2026-11-30T23:29:20+00:00",
+    "text": {
+     "en": "Top Board of Peace envoy: Israel must stop Gaza airstrikes, Hamas must stop using hospitals"
+    },
+    "source": "Times of Israel",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/top-board-of-peace-envoy-israel-must-stop-gaza-airstrikes-hamas-must-stop-using-hospitals/"
+   },
+   {
+    "date": "2026-11-30T23:28:16+00:00",
+    "text": {
+     "en": "Held Back on Gaza Deal, Trump Convenes Board of Peace"
+    },
+    "source": "NYT ME",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.nytimes.com/2026/11/30/world/middleeast/gaza-board-of-peace-trump.html"
+   },
+   {
+    "date": "2026-11-30T23:14:27+00:00",
+    "text": {
+     "en": "UK commits new support for Palestinian refugees as winter floods hit Gaza"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/uk-commits-new-support-palestinian-refugees-winter-floods-hit-gaza"
+   },
+   {
+    "date": "2026-11-30T22:49:15+02:00",
+    "text": {
+     "en": "Question about Hamas sparks uproar in Knesset"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437513"
+   },
+   {
+    "date": "2026-11-30T22:40:53+02:00",
+    "text": {
+     "en": "UNRWA pins hopes on an Eisenkot government"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437512"
+   },
+   {
+    "date": "2026-11-30T21:40:19+00:00",
+    "text": {
+     "en": "Gaza peace envoy urges Israel to restrict strikes to immediate threats"
+    },
+    "source": "ME Monitor",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261130-gaza-peace-envoy-urges-israel-to-restrict-strikes-to-immediate-threats/"
+   },
+   {
+    "date": "2026-11-30T21:24:02+00:00",
+    "text": {
+     "en": "Board of Peace briefs Trump, UN on Gaza ceasefire latest"
+    },
+    "source": "WKRC",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiqgJBVV95cUxQX0g1WDVqc09XWWlOUXIwVVVDelJtY1NpM1NLZEhrUl9Za0J2UGxFVl8yMGtGbi1uc3dCLXJvclpXUm5qZU9fbEN0d2lZVUVsT0l5UG9wczhsZVdzN0VXQ0ViNlVwazBVMHVnQ1dDaER6Y3BfU3BHZzBKRWh3Sk9NdkFpcXdyUkxVZVM3NHViOS1XeDRSems4MHl5X2VPa2pvT3BMUnNYQzBhZGg0TXY2S1NjMHI2T0kwN0NVaUZleU9OSU45dnI3T1drY0xwVjlGalcwRXkwTTV6UF9xNXV6VVV4VTlfbVVBQVBQSzlrTnZfTHVrUURQOVZjVi1OOWZyd0pBNU1keWtPY1gtZjFOQ3VOdGxZaWh6TjBXRVpTS1pWUmxheHAtYTJ3?oc=5"
+   },
+   {
+    "date": "2026-11-30T20:59:57+00:00",
+    "text": {
+     "en": "Board of Peace officials brief Trump as Israel approves deployment of foreign peacekeepers to Gaza"
+    },
+    "source": "France24",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "positive",
+    "link": "https://www.france24.com/en/middle-east/20261130-board-of-peace-officials-brief-trump-as-israel-approves-international-stabilisation-force-in-gaza"
+   },
+   {
+    "date": "2026-11-30T20:08:00+00:00",
+    "text": {
+     "en": "Akunis decries Hamas flags at NYC Palestinian rally"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/u-s-news/akunis-decries-hamas-flags-at-nyc-palestinian-rally"
+   },
+   {
+    "date": "2026-11-30T19:26:03+00:00",
+    "text": {
+     "en": "Troops from Uganda, Morocco would be part of stabilization effort in Gaza, and other Mideast news"
+    },
+    "source": "Boston Herald",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE1CdHlrZldCSzZwdExDMzgzM0JfNFBoWHllVmFHSW45eVpabHVoOV92b1A4aktZMHdxVGp5QkhzTFlrUHlyM0drQlo0eDJvQ2ViSFpBT3QzUFFMc2NhWElzYXhfa0Noa19wTU01M19sOWJfQTROZUpMTnluczFRQjg?oc=5"
+   },
+   {
+    "date": "2026-11-30T18:58:00+00:00",
+    "text": {
+     "en": "Foreign peacekeepers expected to enter Gaza as soon as January, sources say"
+    },
+    "source": "The Detroit News",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxPTUVSVDQzeEl2bHVyLXNFN0ZUc1hOZHJid2NwOC1waEZsd2VpWFo4MWVFa2JPZHpzWUF4U2NrS1N3YnJlNEhnLXhDQTBCWG1lWWxXUGYxbWhQXzVTdUh3ZzhOVnJkRkVnWmdHUFhCR1JseXdmZTNSVTRDaHIxSW5uS19KMzQyRTJYUkcwbEpSRW8yWmtOOUxqVEtqOGY0TzQwNFlZNEh2WURlZ1YtTHJQdElQUWdZZ1pIcHZGQUxxendsLWJaQVowckkxVnlBVjgyajVfT0VvWQ?oc=5"
+   },
+   {
+    "date": "2026-11-30T18:56:33+00:00",
+    "text": {
+     "en": "BoP's mission in Gaza seems destined to fail Israel approves ISF entry to Gaza - analysis"
+    },
+    "source": "JPost",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/article-916638"
+   },
+   {
+    "date": "2026-11-30T18:41:40+00:00",
+    "text": {
+     "en": "New Israeli government is opportunity for reset, Unrwa chief tells BBC"
+    },
+    "source": "BBC ME",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.bbc.co.uk/news/articles/cm2l5pxvw0xlo?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-11-30T18:13:08+00:00",
+    "text": {
+     "en": "\"שיקרא לחמאס להתפרק\": דנון תקף את הנציג הפלסטיני באו\"ם - ועקץ את ביתו"
+    },
+    "source": "Walla",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.walla.co.il/news/israel/383963878"
+   },
+   {
+    "date": "2026-11-30T16:28:28+00:00",
+    "text": {
+     "en": "Board of Peace officials brief Trump and U.N. on Gaza developments"
+    },
+    "source": "LA Times",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.latimes.com/world-nation/story/2026-11-30/board-of-peace-officials-to-brief-trump-u-n-on-gaza-developments"
+   },
+   {
+    "date": "2026-11-30T16:27:39+00:00",
+    "text": {
+     "en": "Gaza peace plan: Can international forces disarm Hamas?"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5DOThWdThTaGI2SThvZkNKMG11Wk45a1lYZFRZUnctUjlLVlhza05PV0stbXRLZWdPVGhfeWFMeXFhNk55RkE4M2hGaUtpaTdmdnRvWXdwZW9IaEJ2?oc=5"
+   },
+   {
+    "date": "2026-11-30T15:54:12+00:00",
+    "text": {
+     "en": "מלאדנוב מפציר בישראל: הפסיקו תקיפות בעזה שאינן תגובה לאיום מיידי"
+    },
+    "source": "Walla",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.walla.co.il/news/israel/383963858"
+   },
+   {
+    "date": "2026-11-30T15:03:42-05:00",
+    "text": {
+     "en": "Board of Peace briefs Trump as Israel yields on international troops in Gaza"
+    },
+    "source": "Al Monitor",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.al-monitor.com/originals/2026/11/board-peace-briefs-trump-israel-yields-international-troops-gaza"
+   },
+   {
+    "date": "2026-11-30T09:57:01+00:00",
+    "text": {
+     "en": "Hamas urges real ceasefire in Gaza and repeats commitment to disarm, and other Mideast news"
+    },
+    "source": "The Independent",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.independent.co.uk/news/world/europe/gaza-israel-hamas-tehran-saudi-arabia-b3093783.html"
+   },
+   {
+    "date": "2026-11-30T06:52:17+00:00",
+    "text": {
+     "en": "Israel greenlights Gaza stabilization force"
+    },
+    "source": "Israel Hayom",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "positive",
+    "link": "https://www.israelhayom.com/2026/11/30/israel-greenlights-multinational-force-for-gaza/"
+   },
+   {
+    "date": "2026-11-30T05:49:34+00:00",
+    "text": {
+     "en": "Israel approves pilot entry of foreign forces into Gaza to disarm Hamas"
+    },
+    "source": "Al Jazeera",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPNGNOLWx2LUlQR2NrdUI3Nl9xRjAyUUJJSy1vUVAxZmszd2hXQktOYmFHRnpsc01wX2liQkRPcFFSUEplSXk0c2RFVTJBZnR5UkRiSXJFQTJOeGF3LUllWkpRaVdFem1WdDdydE9NWmp5R0RraDNWei02ek1Zc2ZXbXVkNHNiaWhuSzdrQ1NhekQyN2owWi1FN19kdWtUQ0d5ZVE4Q3EtYWJUR1IyZjdDbEhDYWbSAboBQVVfeXFMUDN6WVZCcHBGeldxMUtJalN3N09iMlFZcUlfQ0RsVDhWa3NiVUktdWQ2WGlJUGtYTU5PbHNfWUEyOTBiSGR0c01XdnI4UlFXR242djJiRWxHOEdwTjBVdEJSbUd1V1JCU2t4SmwyckVBb3pVWGtXSHhUWkJWNUN6dkhuaWl1M2UwRXhyQ3BpM0xGeFV3QkRKT1dEUXVZQ28taG1KcG80YlVRZURhcEZDdi1XdVhaNjlKdXhn?oc=5"
+   },
+   {
+    "date": "2026-11-29T23:50:17+01:00",
+    "text": {
+     "en": "Israel approves 'initial pilot' deployment of Gaza stabilization force"
+    },
+    "source": "Le Monde",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "positive",
+    "link": "https://www.lemonde.fr/en/international/article/2026/11/29/israel-approves-initial-pilot-deployment-of-gaza-stabilization-force_6791545_4.html"
+   },
+   {
+    "date": "2026-11-29T22:45:00+00:00",
+    "text": {
+     "en": "Israel says it will accept international force in Gaza"
+    },
+    "source": "Politico",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMimgFBVV95cUxOSE1lWjBpMF8wYlgyU29TcG5DUEhtRzdnQ2kyZi05NDNySDBpZER2VTRoamlZeFhLWk9tc3F0MFgxbVVfbC16a2xuaWNTeDEzc3d4dzZBTW1xQlhVYlNWaTVzb3BOU3gxU2ZFQVZhdXpfODEzOGF2dF9GVndacnQ2MjZDMmJjbGFyb0pNenZ2SWlUeTFOaFVIMU5B?oc=5"
+   },
+   {
+    "date": "2026-11-29T21:15:54+00:00",
+    "text": {
+     "en": "Israel authorises pilot deployment of Gaza stabilisation force to ‘disarm Hamas’"
+    },
+    "source": "France24",
+    "tier": "initiative",
+    "signal_level": "major",
+    "sentiment": "positive",
+    "link": "https://www.france24.com/en/middle-east/20261129-israel-pilot-deployment-gaza-stabilisation-force-disarming-hamas-ceasefire-civilians"
+   },
+   {
+    "date": "2026-11-29T18:10:00+02:00",
+    "text": {
+     "en": "UNRWA: 84% of Gaza's population lack access to safe, affordable water"
+    },
+    "source": "PNN",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://english.pnn.ps/news/48408"
+   },
+   {
+    "date": "2026-11-29T12:00:00+00:00",
+    "text": {
+     "en": "UN relief chief ‘outraged’ by killing of two MSF workers in Gaza clinic strike"
+    },
+    "source": "UN News",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.un.org/feed/view/en/story/2026/11/1168896"
+   },
+   {
+    "date": "2026-11-28T16:33:30+00:00",
+    "text": {
+     "en": "Doctors Without Borders condemns Israeli strike that killed 2 Gaza staffers"
+    },
+    "source": "LA Times",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.latimes.com/world-nation/story/2026-11-28/doctors-without-borders-condemns-israeli-strike-that-killed-2-gaza-staffers"
+   },
+   {
+    "date": "2026-11-28T12:22:00+02:00",
+    "text": {
+     "en": "‘Al-Makshouf’: West Bank Stone Industry Stumbles Under Blockades as Experts Eye Gaza Rubble for Reconstruction"
+    },
+    "source": "PNN",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://english.pnn.ps/news/48405"
+   },
+   {
+    "date": "2026-11-28T12:14:49+00:00",
+    "text": {
+     "en": "Two Médecins Sans Frontières staff killed by Israeli strike in Gaza, charity says"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/world/2026/nov/28/medecins-sans-frontieres-staff-killed-gaza-israeli-strike"
+   },
+   {
+    "date": "2026-11-27T12:32:32+00:00",
+    "text": {
+     "en": "Haitham al-Huwajari"
+    },
+    "source": "ECFR (European Council on Foreign Relations)",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://ecfr.eu/special/mapping_palestinian_politics/haitham-al-huwajari/"
+   },
+   {
+    "date": "2026-11-27T12:32:19+00:00",
+    "text": {
+     "en": "Mohannad Rajab"
+    },
+    "source": "ECFR (European Council on Foreign Relations)",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://ecfr.eu/special/mapping_palestinian_politics/mohannad-rajab/"
+   },
+   {
+    "date": "2026-11-27T12:31:58+00:00",
+    "text": {
+     "en": "Ali al-Amoudi"
+    },
+    "source": "ECFR (European Council on Foreign Relations)",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://ecfr.eu/special/mapping_palestinian_politics/ali-al-amoudi/"
+   },
+   {
+    "date": "2026-11-27T12:31:04+00:00",
+    "text": {
+     "en": "Nafiz Sobaih"
+    },
+    "source": "ECFR (European Council on Foreign Relations)",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://ecfr.eu/special/mapping_palestinian_politics/nafiz-sobaih/"
+   },
+   {
+    "date": "2026-11-26T20:33:07+00:00",
+    "text": {
+     "en": "Israeli strikes kill 16 schoolchildren so far this month, Gaza ministry says"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/world/2026/nov/26/gaza-ministry-schoolchildren-killed-this-month-israel-strikes"
+   },
+   {
+    "date": "2026-11-26T13:35:12+00:00",
+    "text": {
+     "en": "The Turkish axis – Monthly review: Syria, Lebanon, Hamas, and the region (October 1 to November 25, 2026)"
+    },
+    "source": "Alma",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://israel-alma.org/the-turkish-axis-monthly-review-syria-lebanon-hamas-and-the-region-october-1-to-november-25-2026/"
+   },
+   {
+    "date": "2026-11-26T10:14:08+00:00",
+    "text": {
+     "en": "Hamas political official and wife among eight Palestinians killed in Israeli strikes on Gaza"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.bbc.co.uk/news/articles/cqvg2n4mzl1jo?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-11-25T00:01:00+00:00",
+    "text": {
+     "en": "Israel/OPT: Women and girls bear the crushing toll of Israel’s ongoing genocide in Gaza"
+    },
+    "source": "Amnesty",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.amnesty.org/en/latest/news/2026/11/women-and-girls-bear-the-crushing-toll-of-israels-ongoing-genocide-in-gaza/"
+   }
+  ]
+ },
+ "israeli-annexation-of-the-west-bank": {
+  "events": [
+   {
+    "date": "2026-12-01T22:48:35+02:00",
+    "text": {
+     "en": "From ADL to J street, U.S. Jewish groups condemn settler attacks on West Bank churches"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/us-news/2026-12-01/ty-article/.premium/u-s-jewish-groups-condemn-settler-attacks-on-west-bank-churches/000001a2-3321-d763-a5aa-7bbd667b0000"
+   },
+   {
+    "date": "2026-12-01T20:35:45+00:00",
+    "text": {
+     "en": "Police launch special investigation into suspected arson, vandalism at West Bank Christian sites"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/defense-news/article-916781"
+   },
+   {
+    "date": "2026-12-01T19:43:24+00:00",
+    "text": {
+     "en": "US does not want occupied West Bank to become another regional flashpoint: Rubio"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-us-does-not-want-occupied-west-bank-to-become-another-regional-flashpoint-rubio/"
+   },
+   {
+    "date": "2026-12-01T19:33:27+00:00",
+    "text": {
+     "en": "מתרכזים בהיבט הכלכלי: שורת צעדים חדשה בישראל נגד המהומות באיו\"ש"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/military/article-1394382"
+   },
+   {
+    "date": "2026-12-01T19:24:28+00:00",
+    "text": {
+     "en": "Jerusalem church leaders urge global action after Israeli occupiers attack churches in West Bank"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-jerusalem-church-leaders-urge-global-action-after-israeli-occupiers-attack-churches-in-west-bank/"
+   },
+   {
+    "date": "2026-12-01T19:14:46+02:00",
+    "text": {
+     "en": "Palestinian Christians watch Israeli settlers torch their churches and wait for a miracle"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/israel-news/haaretz-today/2026-12-01/ty-article/.highlight/palestinian-christians-watch-their-churches-burn-and-wait-for-a-miracle/000001a2-3213-df92-a1ff-73ff65a40000"
+   },
+   {
+    "date": "2026-12-01T19:12:17+02:00",
+    "text": {
+     "en": "Canceling Andrey X: Why Israel is targeting a 'Tiktok phenomenon'"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/israel-news/2026-12-01/ty-article-magazine/.premium/cancelling-andrey-x-why-israel-is-targeting-a-tiktok-phenomenon/000001a2-31fa-d4e3-a3a6-f3fbbf910000"
+   },
+   {
+    "date": "2026-12-01T19:11:05+00:00",
+    "text": {
+     "en": "Switzerland condemns ‘all forms’ of violence in occupied West Bank after Israeli attacks on churches"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-switzerland-condemns-all-forms-of-violence-in-occupied-west-bank-after-israeli-attacks-on-churches/"
+   },
+   {
+    "date": "2026-12-01T19:05:05+00:00",
+    "text": {
+     "en": "Inside a West Bank church set on fire by Israeli extremists"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.bbc.co.uk/news/videos/cx62pljm88y2o?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-12-01T18:56:27+00:00",
+    "text": {
+     "en": "UN ‘shocked and appalled’ by Israeli occupier attacks on churches in West Bank"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-un-shocked-and-appalled-by-israeli-occupier-attacks-on-churches-in-west-bank/"
+   },
+   {
+    "date": "2026-12-01T18:32:26+00:00",
+    "text": {
+     "en": "EU considers new West Bank sanctions over extremist Israeli settler arson attacks, Italian FM says"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/article-916764"
+   },
+   {
+    "date": "2026-12-01T18:16:19+00:00",
+    "text": {
+     "en": "Pastor’s defiant message after Israeli settlers attack his church"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/pastors-defiant-message-after-israeli-settlers-attack-his-church?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T17:34:27+00:00",
+    "text": {
+     "en": "Israeli settlers attack Palestinian church in occupied West Bank – video"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/world/video/2026/dec/01/israeli-settlers-attack-palestinian-church-in-occupied-west-bank-video"
+   },
+   {
+    "date": "2026-12-01T17:33:21+00:00",
+    "text": {
+     "en": "הצתת הכנסיות ביו\"ש: הוקם צוות חקירה מיוחד לאיתור החשודים ולמעצרם"
+    },
+    "source": "Walla",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.walla.co.il/news/israel/383964048"
+   },
+   {
+    "date": "2026-12-01T17:33:21+00:00",
+    "text": {
+     "en": "רוביו על הצתת הכנסיות ביו\"ש: \"טראמפ הבהיר לישראל - ארה\"ב אינה מעוניינת בהסלמה\""
+    },
+    "source": "Walla",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.walla.co.il/news/israel/383964048"
+   },
+   {
+    "date": "2026-12-01T17:32:11+00:00",
+    "text": {
+     "en": "Palestinian president orders restoration of church, mosque torched by Israeli occupiers in West Bank"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-palestinian-president-orders-restoration-of-church-mosque-torched-by-israeli-occupiers-in-west-bank/"
+   },
+   {
+    "date": "2026-12-01T17:26:34+00:00",
+    "text": {
+     "en": "Amid uproar, Israel to give NIS 1m to repair Taybeh church damaged by settler attack"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/amid-uproar-israel-to-give-nis-1m-to-repair-taybeh-church-damaged-by-settler-attack/"
+   },
+   {
+    "date": "2026-12-01T17:18:16+00:00",
+    "text": {
+     "en": "An Eisenkot government will give Democrats a partner for change in Israel"
+    },
+    "source": "The Forward",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://forward.com/opinion/865795/eisenkot-government-israel-democrats-jeffries/"
+   },
+   {
+    "date": "2026-12-01T17:16:25+00:00",
+    "text": {
+     "en": "״בן־גוריון מתהפך בקברו״: שיקלי במתקפה על יאיר גולן"
+    },
+    "source": "Walla",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.walla.co.il/sheva/israel/383964045"
+   },
+   {
+    "date": "2026-12-01T17:11:59+00:00",
+    "text": {
+     "en": "האירוע בשומרון מעורר את זעמם של הנוצרים ברחבי העולם: \"טרור, רדיפה של ממש\""
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/world/article-1394336"
+   },
+   {
+    "date": "2026-12-01T17:00:15+00:00",
+    "text": {
+     "en": "Jerusalem Daily: Israeli settler pogroms target Palestinian Christian sites"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/jerusalem-daily-israeli-settler-pogroms-target-palestinian-christian-sites?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T16:48:03+00:00",
+    "text": {
+     "en": "Israel’s Eisenkot calls church attacks in West Bank ‘acts of terrorism that inflame the region’"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-israels-eisenkot-calls-church-attacks-in-west-bank-acts-of-terrorism-that-inflame-the-region/"
+   },
+   {
+    "date": "2026-12-01T16:12:18+00:00",
+    "text": {
+     "en": "Settlers torch West Bank churches, monastery; Huckabee urges arrest of ‘Israeli terrorists’"
+    },
+    "source": "The Forward",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://forward.com/fast-forward/865771/settlers-torch-west-bank-churches-monastery-huckabee-urges-arrest-of-israeli-terrorists/"
+   },
+   {
+    "date": "2026-12-01T16:06:05+00:00",
+    "text": {
+     "en": "Israeli occupiers set fire to church, vehicles in West Bank attacks"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-israeli-occupiers-set-fire-to-church-vehicles-in-west-bank-attacks/"
+   },
+   {
+    "date": "2026-12-01T15:46:31-05:00",
+    "text": {
+     "en": "Vatican condemns Israeli settler attacks on West Bank churches"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/vatican-condemns-israeli-settler-attacks-west-bank-churches"
+   },
+   {
+    "date": "2026-12-01T15:43:27+00:00",
+    "text": {
+     "en": "הראשון לציון תוקף את מציתי הכנסיות: \"דין רודף\""
+    },
+    "source": "Walla",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.walla.co.il/news/israel/383964030"
+   },
+   {
+    "date": "2026-12-01T15:42:08+02:00",
+    "text": {
+     "en": "Israel's top court demands answers from IDF, police on failure to protect Palestinians"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/israels-top-court-demands-idf-police-explain-failure-to-protect-palestinians/000001a2-30ea-d4e3-a3a6-f3ebf07b0000"
+   },
+   {
+    "date": "2026-12-01T15:35:46+03:00",
+    "text": {
+     "en": "Germany, Luxembourg slam Israeli attack on journos in West Bank"
+    },
+    "source": "Daily Sabah (Turkey)",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.dailysabah.com/world/mid-east/germany-luxembourg-slam-israeli-attack-on-journos-in-west-bank"
+   },
+   {
+    "date": "2026-12-01T15:33:47+00:00",
+    "text": {
+     "en": "‘Intolerable’: Settler attacks on West Bank churches prompt condemnations"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/news/2026/12/1/intolerable-settler-attacks-on-west-bank-churches-prompt-condemnations?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T15:23:55+02:00",
+    "text": {
+     "en": "Binyamin rabbis warn: Attacks on churches could endanger Jews worldwide"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437570"
+   },
+   {
+    "date": "2026-12-01T15:21:30+00:00",
+    "text": {
+     "en": "IDF stations permanent force outside Palestinian home after repeated settler attacks"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/idf-stations-permanent-force-outside-palestinian-home-after-repeated-settler-attacks/"
+   },
+   {
+    "date": "2026-12-01T15:13:09+00:00",
+    "text": {
+     "en": "West Bank church attacks before Christmas draw US envoy’s scathing rebuke as Israel vows arrests: ‘Terrorists’"
+    },
+    "source": "Fox News",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMizgFBVV95cUxNMUZvbjdpNmNoazNLMXc5cDlFcVpCMmpsNzZxcW52bUY2akJBYWpFRVBmN3JNSVZmNkQzbDZwWFl2WXc0aXI4cDVvVFdlTjhXX1ppb1Z1RzBPRndUZ19CLUl2RWdNcjJHRlhfUE9taXdWYXFVclBJUnpMcjBBQ3ZndjdoLWxheWNyT1FoMklCN1lGMWh0dkFtWDlqZnhzZ3RkcHFFZ190enlqOE51V1RRUlpjMlhjak9OMWZyVVJRdE1XUmJfV2NRTHprRV9TUdIB0wFBVV95cUxORkh5Mlo1S242NDl2YmpHWWFCMzNkSVlXM1ZZd3VEQ0ZMdTFWWVVwb1VVbEcwSUpiX1lxTUVURmVuTmNNRHMycDFiOGJqeS1BQ25zb29Hbk40Uks1MGdWSGhrQ2ZJSURzRlVEX08weWRBWWw3Y214Skd1U284akZQWHFOdEdtUFA2ZE9pV2YwUURLVDBlT0FTYWZ6cEtISzhmNWdDQVY2aVdIYUNQZGpNd3dRVF8xZTFDMTNFREtELWh4SGFweHRBUksxajhDTExlTkpJ?oc=5"
+   },
+   {
+    "date": "2026-12-01T15:04:48+00:00",
+    "text": {
+     "en": "UK: Photos and recordings reveal Israeli group Shivat Zion promoted illegal settlements"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/news/israeli-group-promoted-illegal-settlements-uk-photos-and-recordings-reveal"
+   },
+   {
+    "date": "2026-12-01T14:51:50+00:00",
+    "text": {
+     "en": "Israel’s Eisenkot Poised to Form New Government Without Netanyahu"
+    },
+    "source": "NYT ME",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.nytimes.com/2026/12/01/world/middleeast/eisenkot-coalition-forming-new-government.html"
+   },
+   {
+    "date": "2026-12-01T14:49:39+02:00",
+    "text": {
+     "en": "Israel pledges funds for one of three West Bank holy sites hit in settler attack"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/israel-pledges-funds-for-one-of-three-west-bank-churches-hit-in-settler-attack/000001a2-3182-df92-a1ff-71ef139c0000"
+   },
+   {
+    "date": "2026-12-01T14:18:37+00:00",
+    "text": {
+     "en": "IDF Posts Permanent Force at Jalud After Demolition Probe"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/jalud-home-demolition-idf-permanent-force"
+   },
+   {
+    "date": "2026-12-01T14:18:35+02:00",
+    "text": {
+     "en": "Eisenkot, Bennett sign coalition deal in major step toward forming a government"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.haaretz.com/israel-news/israel-politics/2026-12-01/ty-article/.premium/eisenkot-bennett-parties-sign-agreement-in-major-step-toward-forming-govt/000001a2-3183-d839-a9bf-37abf8ec0000"
+   },
+   {
+    "date": "2026-12-01T14:17:24+00:00",
+    "text": {
+     "en": "Israel condemns extremist settler attacks targeting churches in West Bank"
+    },
+    "source": "Fox News",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE9TSUFXcElLd2tncWNlWnpOejhKZ2tWZm11Y0xTdVNyOWhoYmRFX2NaNnktR19rSWlxV1kza3RFd0JmeDlITjZSZlJPT3hGazBCZHlUbFJn?oc=5"
+   },
+   {
+    "date": "2026-12-01T14:14:49+00:00",
+    "text": {
+     "en": "Israeli militants burn nativity scene in ‘acts of terrorism’ at West Bank churches"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/world/2026/dec/01/israeli-militants-set-fire-churches-west-bank-acts-terrorism"
+   },
+   {
+    "date": "2026-12-01T13:46:27+00:00",
+    "text": {
+     "en": "Israeli extremists set fire to West Bank churches as US envoy condemns 'disgusting acts'"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.bbc.co.uk/news/articles/cmn907005893o?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-12-01T13:37:55+00:00",
+    "text": {
+     "en": "Israel Border Police arrest three Hamas terrorists in Binyamin"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.jns.org/news/israel-news/israel-border-police-arrest-three-hamas-terrorists-in-binyamin"
+   },
+   {
+    "date": "2026-12-01T13:31:00+02:00",
+    "text": {
+     "en": "Israel allocates NIS 1 million to restore church damaged in arson attempt"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437562"
+   },
+   {
+    "date": "2026-12-01T13:01:23+00:00",
+    "text": {
+     "en": "Israel’s chief rabbis condemn ‘mindless rioters,’ say attacks on churches must be eradicated"
+    },
+    "source": "The Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMizgFBVV95cUxObUd3dVRHYWFpRE5CUWQ1ZEFiX3RQSURlREo1T0VsTDNtaVlMcVdrOENoUEVmWXpTVTBUUEdUOTgyYV9KTUEyUXVEaGVHaFE5NUk4LVZaejdseGlfREN2amhvV0xEalFYeHRkQXFhUWZVN05ScjY5ZnVtRGdiX3lMS1ZrdkVFQVhLbnZpRGx5b0xpb2NkdDFoUjV2UDRmMVp0UjJ0STZXSUloN0NTZVhocEJRNEh1eDQzZGt2RFVQQmQ2bzlidkVRRHZVSEhaQQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T12:49:01+00:00",
+    "text": {
+     "en": "Israeli settlers set fire to churches, attack monastery in latest West Bank violence"
+    },
+    "source": "NBC News",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxOZ2hEWTNZQ0JPNDBoeEFxck5HQm42UFBWLWJHdDA5MTJqenhaN243aDQ0V1R2OW1oS0h2QnA5ZFhFdnFTUmVnazFZN2VhRTM5Z21xckphQWU1Vkllem1GcHpMVjUwVl9mTVhNZ1NiZzBXa0lxZzRHVGxNOE1WeGFGakloa3lvM243X1Znb3pUVFRGOFpKMDh4TnRxWklQRlhXMTFTZU9YSWphY1pOeS1zcXpn?oc=5"
+   },
+   {
+    "date": "2026-12-01T12:32:42+02:00",
+    "text": {
+     "en": "World leaders charge Netanyahu government with reponsibility for settlers attacking West Bank churches"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/world-news/2026-12-01/ty-article/.premium/world-casts-blame-on-netanyahu-govt-for-settlers-attacking-west-bank-churches/000001a2-30df-d4e3-a3a6-f3ff14ad0000"
+   },
+   {
+    "date": "2026-12-01T12:07:01+00:00",
+    "text": {
+     "en": "UK charity that donated to illegal Israeli settlement shuts after Guardian report"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.theguardian.com/world/2026/dec/01/uk-charity-shuts-friends-of-yeshivat-shavei-hevron-illegal-israeli-settlement-school"
+   },
+   {
+    "date": "2026-12-01T12:01:53+02:00",
+    "text": {
+     "en": "Settler attack on West Bank churches draws rare fire from Netanyahu and allies"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/settler-attack-on-west-bank-churches-draws-rare-fire-from-netanyahu-right-wing/000001a2-30d0-d839-a9bf-36f84fed0000"
+   },
+   {
+    "date": "2026-12-01T12:00:06+00:00",
+    "text": {
+     "en": "Israeli settlers torch churches and target Christian communities in West Bank"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/news/israeli-settlers-torch-churches-and-target-christian-communities-west-bank"
+   },
+   {
+    "date": "2026-12-01T11:57:09+00:00",
+    "text": {
+     "en": "Israeli Extremists Attack 2 Palestinian Churches in West Bank"
+    },
+    "source": "NYT ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.nytimes.com/2026/12/01/world/middleeast/west-bank-settlers-violence.html"
+   },
+   {
+    "date": "2026-12-01T11:47:14-05:00",
+    "text": {
+     "en": "UN chief says he hopes for peace talks with new Israeli government"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/un-chief-says-he-hopes-peace-talks-new-israeli-government"
+   },
+   {
+    "date": "2026-12-01T11:41:48+02:00",
+    "text": {
+     "en": "When outrage becomes routine: The Mark of Cain we must not accept"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437553"
+   },
+   {
+    "date": "2026-12-01T11:36:02+00:00",
+    "text": {
+     "en": "Israeli extremists set fire to churches in West Bank, drawing outrage"
+    },
+    "source": "BBC",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9memlUVVJHRXdnLU1td09VV3ZPQjVIV25yVm01MmFiNF93c09JQ2lCbnRhNzhwRVI2alVtOWdpREhDanNuOHZaQ3RSdUFXVDZYemNIeFQ0bFR5VTQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T11:16:00+03:00",
+    "text": {
+     "en": "Israeli settler terrorists torch churches in occupied West Bank"
+    },
+    "source": "Daily Sabah (Turkey)",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.dailysabah.com/world/mid-east/israeli-settler-terrorists-torch-churches-in-occupied-west-bank"
+   },
+   {
+    "date": "2026-12-01T11:06:06+00:00",
+    "text": {
+     "en": "Huckabee demands Israel prosecute 'terrorists' behind attacks on Christian sites in West Bank"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/crime-in-israel/article-916708"
+   },
+   {
+    "date": "2026-12-01T10:54:00+00:00",
+    "text": {
+     "en": "Smotrich Blames Police and Prosecutors After Overnight Arson at Two Binyamin Churches"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/smotrich-police-church-arson-binyamin"
+   },
+   {
+    "date": "2026-12-01T10:47:42+00:00",
+    "text": {
+     "en": "'Despicable acts': Netanyahu slams attacks on churches"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/israel-news/despicable-acts-netanyahu-slams-attacks-on-churches"
+   },
+   {
+    "date": "2026-12-01T10:43:14+00:00",
+    "text": {
+     "en": "3 West Bank churches attacked by settlers overnight; Huckabee decries ‘Israeli terrorists’"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/3-west-bank-churches-attacked-by-settlers-overnight-huckabee-decries-israeli-terrorists/"
+   },
+   {
+    "date": "2026-12-01T10:30:52+00:00",
+    "text": {
+     "en": "IDF establishes West Bank outpost after failing to prevent attacks by Jewish settler extremists"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/defense-news/article-916700"
+   },
+   {
+    "date": "2026-12-01T10:10:01+00:00",
+    "text": {
+     "en": "Jewish settlers set fire to church in occupied West Bank’s last entirely Christian village"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/jewish-settlers-set-fire-church-occupied-west-banks-last-entirely"
+   },
+   {
+    "date": "2026-12-01T09:43:10+00:00",
+    "text": {
+     "en": "Israeli settlers target churches in attacks on Palestinian villages"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/news/2026/12/1/israeli-settlers-target-churches-in-attacks-on-palestinian-villages?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T09:10:06+00:00",
+    "text": {
+     "en": "US demands arrests of Jewish rioters after church attacks; IDF to protect Palestinians"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelhayom.com/2026/12/01/us-demands-arrests-of-jewish-rioters-after-church-attacks-idf-to-protect-palestinians/"
+   },
+   {
+    "date": "2026-12-01T09:02:04+02:00",
+    "text": {
+     "en": "Churches targeted in Judea and Samaria, monastery vandalized near Jerusalem"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437536"
+   },
+   {
+    "date": "2026-12-01T08:30:33-05:00",
+    "text": {
+     "en": "Israeli settler attacks on West Bank churches spark outcry"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/israeli-settler-attacks-west-bank-churches-spark-outcry"
+   },
+   {
+    "date": "2026-12-01T08:09:37+00:00",
+    "text": {
+     "en": "Church and priest's car torched in suspected settler attacks in West Bank villages"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/israel-news/crime-in-israel/article-916689"
+   },
+   {
+    "date": "2026-12-01T07:56:18+02:00",
+    "text": {
+     "en": "IDF: Four outposts evacuated in Judea and Samaria"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.israelnationalnews.com/news/437531"
+   },
+   {
+    "date": "2026-12-01T07:38:00+02:00",
+    "text": {
+     "en": "Israeli Settlers Attack Two Palestinian Towns, Set Fire to Church and Vehicles"
+    },
+    "source": "PNN",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://english.pnn.ps/news/48410"
+   },
+   {
+    "date": "2026-12-01T06:55:53+00:00",
+    "text": {
+     "en": "Churches targeted in suspected hate crimes near Ramallah, Jerusalem"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelhayom.com/2026/12/01/churches-targeted-in-suspected-hate-crimes-near-ramallah-jerusalem/"
+   },
+   {
+    "date": "2026-12-01T06:52:42+02:00",
+    "text": {
+     "en": "Israeli settlers set two Palestinian churches on fire in West Bank"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/israeli-settlers-set-fire-to-church-in-west-bank-town-of-taybeh/000001a2-2feb-d445-a3ab-effb9c3a0000"
+   },
+   {
+    "date": "2026-12-01T06:52:09+00:00",
+    "text": {
+     "en": "IDF: Settler arson attacks on 2 churches, monastery in West Bank are a 'national problem for Israel'; no arrests"
+    },
+    "source": "The Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMi6AFBVV95cUxNTmdWQUdZbE9PMS1zMjhFdGI4ek1mZDd2SHhiUC01dHdJb3hreHRMZE1kRnJMLXh4c1pFcWJyMmhybzZwT213dzliNnhCbm5SWVdVekM5ZGIwcERwLVBRVkNNOTZsOXFmSkVQSTRKQnhIX0hTNG5RQ1dFTmdqTE45cG91WExrdzNOazZMNno1V194T2FGMThMZWlFSVFXSzZ2aFZPaHFTV0U3QzByaEs4QS1tZkxmWTQ3a3ZJc1EySWpUSkJoNUUtdldROUlneFNEclVSRThhOTVYcEVaS0RpUWZ2TDhodWdr?oc=5"
+   },
+   {
+    "date": "2026-12-01T06:49:18+00:00",
+    "text": {
+     "en": "אחרי אזהרת הרמטכ\"ל: ניסיונות הצתת כנסיות בשומרון"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/military/article-1394064"
+   },
+   {
+    "date": "2026-12-01T06:12:20+00:00",
+    "text": {
+     "en": "The retired Israeli generals protecting Palestinians from West Bank settler attacks"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.bbc.co.uk/news/articles/cv5y1pzre737o?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-12-01T04:46:39-05:00",
+    "text": {
+     "en": "Italy denounces 'outright persecution' of Palestinians in West Bank"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/italy-denounces-outright-persecution-palestinians-west-bank"
+   },
+   {
+    "date": "2026-12-01T02:46:28-05:00",
+    "text": {
+     "en": "Israeli settlers attack Catholic churches, Orthodox monastery in West Bank"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/israeli-settlers-attack-catholic-churches-orthodox-monastery-west-bank"
+   },
+   {
+    "date": "2026-12-01T02:46:28-05:00",
+    "text": {
+     "en": "Israeli settlers set fire to church in Palestinian Christian village"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/israeli-settlers-set-fire-church-palestinian-christian-village"
+   },
+   {
+    "date": "2026-12-01T02:24:00+00:00",
+    "text": {
+     "en": "Reports: Settlers set fire to church entrance in West Bank village of Taybeh"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/liveblog-december-1-2026/"
+   },
+   {
+    "date": "2026-12-01T01:47:30+02:00",
+    "text": {
+     "en": "Palestinian lawyer arrested at military court after Ben-Gvir claimed she threatened him"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/israel-news/israel-crime/2026-12-01/ty-article/.premium/palestinian-lawyer-arrested-at-military-court-after-clash-with-ben-gvir/000001a2-2e4d-d533-a5fa-eedf35950000"
+   },
+   {
+    "date": "2026-11-30T22:27:41+02:00",
+    "text": {
+     "en": "Israeli court orders release of five suspects in West Bank settler incitement probe"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/west-bank/2026-11-30/ty-article/.premium/court-orders-release-of-five-held-over-alleged-incitement-against-palestinians/000001a2-2de2-dfb2-afeb-7fef26db0000"
+   },
+   {
+    "date": "2026-11-30T21:57:37+00:00",
+    "text": {
+     "en": "What we know: Spanish journalist assaulted by Israeli settler in the West Bank"
+    },
+    "source": "France24",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.france24.com/en/tv-shows/truth-or-fake/20261130-what-we-know-spanish-journalist-assaulted-by-israeli-settler-in-the-west-bank"
+   },
+   {
+    "date": "2026-11-30T19:20:33+00:00",
+    "text": {
+     "en": "בעקבות גל הטרור היהודי: מג\"ב יקבל את הפיקוד על המאבק באלימות"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/military/article-1393970"
+   },
+   {
+    "date": "2026-11-30T18:27:45+00:00",
+    "text": {
+     "en": "Israeli court extends detention of Palestinian facing 1st death penalty request under new law"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261130-israeli-court-extends-detention-of-palestinian-facing-1st-death-penalty-request-under-new-law/"
+   },
+   {
+    "date": "2026-11-30T17:24:58+00:00",
+    "text": {
+     "en": "\"מי אתה, אוסקוט\": סנגורית המחבל ברצח שקרון עוכבה לחקירה בחשד לאיומים על בן גביר | תיעוד"
+    },
+    "source": "Walla",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.walla.co.il/news/israel/383963870"
+   },
+   {
+    "date": "2026-11-29T11:22:39+02:00",
+    "text": {
+     "en": "IDF ignored soldier's warning before settlers demolished Palestinian homes"
+    },
+    "source": "Haaretz",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.haaretz.com/israel-news/israel-security/2026-11-29/ty-article/.premium/idf-ignored-soldiers-warning-before-settlers-demolished-palestinian-homes/000001a2-263c-dd41-a1fa-777ffb4d0000"
+   },
+   {
+    "date": "2026-11-29T04:15:00+00:00",
+    "text": {
+     "en": "UN chief calls for end to 'creeping spectre of annexation in West Bank'"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPeWVLekc5SHJHYzJYRmF6M1VCU25SQmRENl83aFdpNFo2M3BCV1BrVVRiY1oyNmVzaG52QTUyNUlQZXJoSnQ4TTI4ZFplOVdMcjhGUzRMem03eDF5MzVscnF0NzZiQVlzWEQ5dXJQZGxkX0pJSFFWMmdEbnhMV2hEeHo1ajJUQTJLWUdINGJtdmRNLWM1YjVVRDhsM3l6ZmJsSl9vYm1GMFdvUVNjN3htemZBcw?oc=5"
+   },
+   {
+    "date": "2026-11-27T06:00:57+00:00",
+    "text": {
+     "en": "‘Systematic assault’: paramedics blocked and attacked by Israeli settlers and soldiers in West Bank"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/world/2026/nov/27/paramedics-blocked-attacked-by-settlers-west-bank"
+   },
+   {
+    "date": "2026-11-26T10:19:00+02:00",
+    "text": {
+     "en": "UN: More than 1,500 Palestinians displaced in Jordan Valley since start of 2026"
+    },
+    "source": "PNN",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://english.pnn.ps/news/48403"
+   },
+   {
+    "date": "2026-11-24T10:06:00+02:00",
+    "text": {
+     "en": "Al-Jab’a’s Olive Trees Await Their Owners as Farmers Struggle to Reach Their Land"
+    },
+    "source": "PNN",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://english.pnn.ps/news/48402"
+   }
+  ]
+ },
+ "lebanon-hezbollah-conflict": {
+  "events": [
+   {
+    "date": "2026-12-01T23:31:00+03:00",
+    "text": {
+     "en": "Lebanese soldier killed amid Hezbollah protests over explosives case"
+    },
+    "source": "Daily Sabah (Turkey)",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.dailysabah.com/world/mid-east/lebanese-soldier-killed-amid-hezbollah-protests-over-explosives-case"
+   },
+   {
+    "date": "2026-12-01T21:28:16+00:00",
+    "text": {
+     "en": "Danon accuses UN human rights commissioner of bias"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/world/danon-accuses-un-human-rights-commissioner-of-bias"
+   },
+   {
+    "date": "2026-12-01T20:37:56+00:00",
+    "text": {
+     "en": "Lebanon PM condemns Beirut protests violence"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/lebanon-pm-condemns-beirut-protests"
+   },
+   {
+    "date": "2026-12-01T20:16:45+00:00",
+    "text": {
+     "en": "לבנון עולה בלהבות: תומכי חיזבאללה נוהרים לרחובות, חייל לבנוני נדרס למוות"
+    },
+    "source": "Maariv",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.maariv.co.il/news/world/article-1394401"
+   },
+   {
+    "date": "2026-12-01T19:55:43+00:00",
+    "text": {
+     "en": "Protests erupt in Beirut over Hezbollah explosives case"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/protests-erupt-in-beirut-over-hezbollah-explosives-case?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T18:36:25+00:00",
+    "text": {
+     "en": "Hezbollah supporters block roads after government refers explosives to top judicial body"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/hezbollah-supporters-block-roads-after-government-refers-explosives-top"
+   },
+   {
+    "date": "2026-12-01T18:20:59+00:00",
+    "text": {
+     "en": "Protests erupt as Lebanon refers Hezbollah case to Judicial Council"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/news/2026/12/1/protests-erupt-as-lebanon-refers-hezbollah-case-to-judicial-council?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T17:47:24+00:00",
+    "text": {
+     "en": "Roads blocked in Beirut protest as government refers Hezbollah explosives case to court"
+    },
+    "source": "Reuters",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiywFBVV95cUxQakRQOEFsblM4YWNFMlFEUmptMXl0WUpTOTZFSlhybUdGbGg4Xy1ZTVlnT3VjN3VsY0NHb3cxRnpOTDZVTlBraHQ4OWl6Y0JtT0hETHFwRE1XeDM2b1hlUWZ0SFR4SjNBZjN1MjdLa0ZXeXBCNnp1NDd3d092X1RWNFhoZ3hmUHQ1VzdFdm15Z0RUdVFscGpzQjNKNmk0cWFxN25Gei1ReTRwMmRFQXl4MEdOTjRnNXNmVWVoRjdBdHJtSndndk5wak9LVQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T17:28:00+00:00",
+    "text": {
+     "en": "IDF Uncovers Hezbollah Weapons Shaft Beneath Home in Southern Lebanon"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/idf-hezbollah-weapons-shaft-lebanon-home"
+   },
+   {
+    "date": "2026-12-01T17:20:00+00:00",
+    "text": {
+     "en": "Lebanon's Cabinet Confiscates Explosives Truck Bound for Hezbollah, Defying Terror Group's Threats"
+    },
+    "source": "JFeed",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.jfeed.com/middleeast/lebanon-confiscates-hezbollah-explosives-truck"
+   },
+   {
+    "date": "2026-12-01T16:57:26+00:00",
+    "text": {
+     "en": "Hezbollah supporters launch anti-government protests in Beirut"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5fMFJDeTRQcTctOWVyQXBDT2FUX2haZUV3dHlxTUx0SW5zVy1qQk1pYks5TjltSGhYMnVMYXJoUFpUX3hzWkp4cklyWDIySlNYblFJbzNVcEMxUV9f?oc=5"
+   },
+   {
+    "date": "2026-12-01T16:35:37+00:00",
+    "text": {
+     "en": "Hezbollah supporters take to streets of Beirut in protest of state prosecution of bomb smugglers"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5fMFJDeTRQcTctOWVyQXBDT2FUX2haZUV3dHlxTUx0SW5zVy1qQk1pYks5TjltSGhYMnVMYXJoUFpUX3hzWkp4cklyWDIySlNYblFJbzNVcEMxUV9f?oc=5"
+   },
+   {
+    "date": "2026-12-01T16:34:11+00:00",
+    "text": {
+     "en": "UN report finds ‘reasonable grounds’ to believe Israel committed war crimes in Lebanon since March 2026"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-un-report-finds-reasonable-grounds-to-believe-israel-committed-war-crimes-in-lebanon-since-march-2026/"
+   },
+   {
+    "date": "2026-12-01T16:23:08+02:00",
+    "text": {
+     "en": "IDF uncovers underground tunnel shaft, weapons hidden in Lebanese home"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437574"
+   },
+   {
+    "date": "2026-12-01T15:53:00+00:00",
+    "text": {
+     "en": "Hezbollah supporters rally in Beirut over detained members in seized-explosives case"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/hezbollah-supporters-rally-in-beirut-over-detained-members-in-seized-explosives-case/"
+   },
+   {
+    "date": "2026-12-01T15:34:25-05:00",
+    "text": {
+     "en": "Lebanon: Soldier killed as Hezbollah supporters riot, block roads in Beirut"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/lebanon-soldier-killed-hezbollah-supporters-riot-block-roads-beirut"
+   },
+   {
+    "date": "2026-12-01T15:06:23+00:00",
+    "text": {
+     "en": "Hezbollah supporters rally against Lebanese government discussion on seized explosives"
+    },
+    "source": "The Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMizAFBVV95cUxNaDQ5bUZERXdtb21hNzJHMmQwdjh6dEZKMUhIVmVmZVEtemFaOHM4ZWhKcmQtNTI4ZVgxZG1JZW1ENVB3WjE2dzJwM0JMaFpPWTBiSTJvZlVEcnBsQzhwNXFZSkpubjFoS3hNVVdNWFlxbTFlSjRzbGNXQ3ZQWXVTTlNmOTd0aHd6VWV6Y04tNU5kWVc5Qk81SkxLWS1mRkpjeDJHdVFDalJjTEhNSGdIN3hnYWg1X0VJSW1TekU5WENEQndPa2p4LWpYT04?oc=5"
+   },
+   {
+    "date": "2026-12-01T14:46:31-05:00",
+    "text": {
+     "en": "Lebanese soldier dies after vehicle runs him over on airport road"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/lebanese-soldier-dies-after-vehicle-runs-him-over-airport-road"
+   },
+   {
+    "date": "2026-12-01T14:30:22+00:00",
+    "text": {
+     "en": "UN says Israel, Hezbollah may have committed war crimes in Lebanon conflict"
+    },
+    "source": "Times of Israel",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.timesofisrael.com/un-says-israel-hezbollah-may-have-committed-war-crimes-in-lebanon-war/"
+   },
+   {
+    "date": "2026-12-01T14:02:00+00:00",
+    "text": {
+     "en": "Iran War Updates: U.N. accuses Israel of war crimes in Lebanon as Houthis kill dozens of Yemeni soldiers"
+    },
+    "source": "CBS News",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMie0FVX3lxTE1fc205UlFWb0JsQ3RoWFlzQ1RnZGNLMnVnWU8wbms2S2tUVmg3QnhLYlNqcThGLTM3Vm5CTkN0bzVQR21ac1RfZkE5cGRlcHlnRkxEc3lkeDA5M3RHc2gwTDZSeEZRYjdyZHVRU1c4VndTdTBlY2lzeDNiQQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T12:20:15+00:00",
+    "text": {
+     "en": "UN inquiry finds Israel committed war crimes in Lebanon"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/un-inquiry-finds-israel-committed-war-crimes-lebanon"
+   },
+   {
+    "date": "2026-12-01T12:00:00+00:00",
+    "text": {
+     "en": "Lebanon: UN's Türk urges accountability for Israel ‘crimes against humanity’"
+    },
+    "source": "UN News",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.un.org/feed/view/en/story/2026/12/1168906"
+   },
+   {
+    "date": "2026-12-01T11:47:14-05:00",
+    "text": {
+     "en": "Hezbollah supporters block Beirut roads as Lebanese cabinet discusses explosives smuggling case"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/hezbollah-supporters-block-beirut-roads-lebanese-cabinet-discusses-explosives"
+   },
+   {
+    "date": "2026-12-01T11:47:14-05:00",
+    "text": {
+     "en": "Lebanese government refers explosives smuggling case to judicial council, state news agency says"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/lebanese-government-refers-explosives-smuggling-case-judicial-council-state-news"
+   },
+   {
+    "date": "2026-12-01T11:33:37+00:00",
+    "text": {
+     "en": "UN group accuses Israel of crimes against humanity in Lebanon"
+    },
+    "source": "Guardian",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.theguardian.com/world/2026/dec/01/israel-crimes-against-humanity-lebanon-hezbollah-un-report-human-rights"
+   },
+   {
+    "date": "2026-12-01T11:31:55+00:00",
+    "text": {
+     "en": "UN report accuses Israel of war crimes in Lebanon, Israel dismisses findings as 'Ode to Hezbollah'"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/middle-east/article-916710"
+   },
+   {
+    "date": "2026-12-01T11:12:16+00:00",
+    "text": {
+     "en": "Israeli envoy slams UN Lebanon report as ‘Ode to Hezbollah’"
+    },
+    "source": "JNS",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/world/israeli-envoy-slams-un-lebanon-report-as-ode-to-hezbollah"
+   },
+   {
+    "date": "2026-12-01T11:07:03+00:00",
+    "text": {
+     "en": "UN says Israel may have committed war crimes in Lebanon since March, Hezbollah may have, too"
+    },
+    "source": "The Times of Israel",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE1yY2RvZlZ3MVRPczJudGdmeGFmXzZrQ1Z4SmRhRTlrOFZheEx2Y0taQXl1d0E4SGVSdVdBSWN3THpZdmtwYmJBYVUxVTd1d3JCTTgyRnFsUThGenAxSHFtTThUVnctUdIBa0FVX3lxTE5TUXNNZ0pvNUNIa0V0Z25vWFpxNWwtYV9JaEtKamhMVTdFZS1pX3laUkljWVNyODlqVnFoNENUMmVpZEh5d1ZhSncwZnBwaUVIbUZtTUpWTXFRX052emM0VDh6M1dXVUp6ZkNZ?oc=5"
+   },
+   {
+    "date": "2026-12-01T10:38:23+00:00",
+    "text": {
+     "en": "Israel's destruction of southern Lebanon may amount to crimes against humanity, UN finds"
+    },
+    "source": "The National",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxQSlV4eWVsd1l5LWlUbHhqNG9PMVlLZ0hyMHNIRnJaZTI1UFZYMGxldnBLbTFjaDhRVTE4RVJ2WUg0WXRDVjVYelRiYlQzN25tcElYS1M4a0R6UWxpbUZRVm5RbjhWRFlrV2dyTXNHTjRTeHlUcDBJX3NlZFRUcEtXWkg1WGk3ejZyci1pcEx5Y0VDakE5MXQzYjFIZFV1VGxYUm9BUjh3YkdoVGh3YmRVcTEwMVJOcmpZaGR2cEJiNjczWVlKUEN1NjVseGl2UWNzRXlyYTRGYw?oc=5"
+   },
+   {
+    "date": "2026-12-01T10:35:59+00:00",
+    "text": {
+     "en": "Israel rejects report on possible war crimes in Lebanon as ‘UN slop’ that encourages terror"
+    },
+    "source": "The Times of Israel",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQY0ZOb0FDOVZNRGRaU19pSms4Y255elk5LTQtUUlLYTdUT3ZwY21UM0ZhNnlSUUZJVGRNNzlhUExoYmR5R2V5aHZ1a1BDU2pZLXVTaFRQVXJDbEFmOV9WUkRqd2VFQUdtN1l1dkgybEZ0aFJjdGNVODFXNmpWM2Myd0pJaHdNTVhpS2trT3BrMGJpUTFVRWdLakpuUzNJdXljbVNxWm5hTkwtWENmandZZmF3bml5ODI5N2xGcFFyaTd2WWNfWEtBenhELS11b19R?oc=5"
+   },
+   {
+    "date": "2026-12-01T10:23:02+00:00",
+    "text": {
+     "en": "The Arrest of Five Suspects in Northern Lebanon – A Suspected Hezbollah Military Cell and Another Test of the Lebanese State’s Sovereignty"
+    },
+    "source": "Alma",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://israel-alma.org/the-arrest-of-five-suspects-in-northern-lebanon-a-suspected-hezbollah-military-cell-and-another-test-of-the-lebanese-states-sovereignty/"
+   },
+   {
+    "date": "2026-12-01T10:10:58+00:00",
+    "text": {
+     "en": "The UN has accused Israel of committing war crimes in the course of its war in Lebanon since March. A report by the UN human rights office, published on Tuesday, December 1, \"found reasonable grounds to believe that Israel committed war crimes and that it"
+    },
+    "source": "Facebook",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMi4AFBVV95cUxQcV9fbTBmbnBidDIzbzhrbmVCZWN4UUVXdl9vU3cxUVkxUTBpSmV0a2JFT21UVnJEQkJhWkgyRk1SaWhobnJmeUl0RHNXT3RxUTRsa0wwV2FGS0pjTElPMXNwWjFNc01IVEtmV1ZGWUpMNmdHRm9Fd2l3VUNhVlNSTC1WT0FZR05peG5oaXRqRFQ3UnJFbkZVOHIxbTZLdjY5V2VPb2NnUjNCZGtqNDZFc1dhZ2lUR2ljQ1BpSWd1LVZhMmFsbE1BVDgwMXZuRmFZblhFMGplMVNnYnpaZVhkcQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T09:23:23+00:00",
+    "text": {
+     "en": "Lebanon: UN Human Rights report charges war crimes and crimes against humanity in Israel’s conflict with Hezbollah"
+    },
+    "source": "ohchr",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMitwFBVV95cUxOQ2Z6eDhEU25nZU1GSk1yNEdUejB1QllJSG1lY0N3RXgzU2YxcDZ0d2Z4ck5WR2RMeGxWd3dZY2g4TVhvZ0Jfc0xsT05KSWtGcmExWGUzbW1mM3AxZXByNUpUTGhZVWpTRDUzWXllMW14VGgtSXlxXzRtb2hlOWpkcnZ2STg4bTY1T2RWY2Y1Z1o4QUcwQjRMMmFDRjEwV2JiYS1HOXdadzNydkR2eTBUWGU4VkZPakU?oc=5"
+   },
+   {
+    "date": "2026-12-01T09:09:00+00:00",
+    "text": {
+     "en": "UN says it believes Israel may have committed crimes against humanity in Lebanon"
+    },
+    "source": "AP News",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMingFBVV95cUxNcm1mZUEySS1UY1hfRUVBSWg2Q0dFdHprZWFqMERxVlZWMVV4N3YzUC1FSGpFZEg4YjBRUGJqR3U2S0MxVmVmM0hvMFRNTW1fOXQtcUdhTHhWMHJhNG1yLVZMVW9KVHRpTXdrLTJtalgyWFU1V0N6Q3FYSmVub3cwSWY1eVR4X1BPTDd5VE9BWnYxOTVtaDZFeDkxdmFpZw?oc=5"
+   },
+   {
+    "date": "2026-12-01T09:00:48+00:00",
+    "text": {
+     "en": "UN accuses Israel of committing 'war crimes' in southern Lebanon"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.israelhayom.com/2026/12/01/un-investigation-israel-war-crimes-lebanon/"
+   },
+   {
+    "date": "2026-12-01T07:25:16+00:00",
+    "text": {
+     "en": "Israeli defense startup Oraqon emerges from stealth after deployment against Hezbollah"
+    },
+    "source": "Ynetnews",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE9veTVOang0NUlCSnpZNTNuZkV6N1F6cHVPcVM3OFRXMzRGWDdFZHVtR0hOSk1iaHhpNXplQnFxb1NUYXRsYkhTMENGalNLVWY2d3FMb0lHNmQ3bEJOdU5raGRB?oc=5"
+   },
+   {
+    "date": "2026-12-01T06:30:25-05:00",
+    "text": {
+     "en": "UN slams likely Israeli 'war crimes' in Lebanon"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/un-slams-likely-israeli-war-crimes-lebanon"
+   },
+   {
+    "date": "2026-12-01T04:46:39-05:00",
+    "text": {
+     "en": "Israel committed war crimes of murder and forcible transfer in Lebanon, UN investigation says"
+    },
+    "source": "Al Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.al-monitor.com/originals/2026/12/israel-committed-war-crimes-murder-and-forcible-transfer-lebanon-un-investigation"
+   },
+   {
+    "date": "2026-11-30T22:16:56+02:00",
+    "text": {
+     "en": "Iran and Hezbollah are trying to gain a foothold in Jordan"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437510"
+   },
+   {
+    "date": "2026-11-30T20:32:26+00:00",
+    "text": {
+     "en": "Amid Israel-Hezbollah Conflict, How Life Goes On in Lebanon"
+    },
+    "source": "NYT ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.nytimes.com/2026/11/30/world/middleeast/beyond-resilience-beirut-lebanon.html"
+   },
+   {
+    "date": "2026-11-30T18:41:19+00:00",
+    "text": {
+     "en": "Lebanon, Hezbollah in standoff amid U.S.-Iran uncertainty"
+    },
+    "source": "upi",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMitgFBVV95cUxNTlg3OGpHd0RGZmFLTWJRcmlNWEh6THNxcHl2cEp6bWVDQVc3Tm1xamNMcUx6ZjhNSjZPZTQwWFJBZ2JCV2ZWM2pfTkpPQVhVVmc5S2F2bnMyWmVDbWhiRmxYdVlVWUlSTmxmaXFia3IyaGtTbjFMRFhYTzNnd3JGSkRiUmQ2SDNDUU1JRDlGSFdsUW43ZklkOE53eUNwclhOaXRvRVNOUHdLTjF1RzhpdDUxYXpPZ9IBuwFBVV95cUxQQU80Ujh0bGhId2hlTlZLUjNjOUZXTXNlaTEzTWkweGxOeDJKY3cwSUhXYWVTYndGNk41SHloUXdzQnhRQy1pMUtxT3F2N3VsR2h6dEJJSXVXSmx3aFB6UHNRRUoyOW9jTWh1NzZ4Tl9GeDVGNVJCU3E3aldoRUVfTV9hN2dGSk5uNVBjeklvbTF0cGN0TnpveDh6a0NMTnRLd1dIdVlHeU9xRUZBRnpEZXVraUpscTVDOTlV?oc=5"
+   },
+   {
+    "date": "2026-11-30T12:41:00+00:00",
+    "text": {
+     "en": "Hezbollah official slams authorities, says Berri will not fall short when needed"
+    },
+    "source": "Naharnet",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMivwFBVV95cUxNM2JZVk1fbkZldERWYnkySjRZQVhKNWlBQ3hEanlmQ1dlY2V3NXJwS3VONU5VNzFDQ0dKRkFOWUxndjdNQzY2Sk5vVS04X3BiOFJQTVdDaVFoQ0FQbUx3dUdMUG0zRHRwdVdCbm1yQkYtT21TcUNsSUpTMG9fRW5HaTlYa3lBc01KS1RkejhmWVN4WDR6TGMwakFRdUFGZk5YVGkwcTBBYzJCU21oU19ZaG0zYkp0TXg0eUZkb2tQYw?oc=5"
+   },
+   {
+    "date": "2026-11-30T12:30:00-05:00",
+    "text": {
+     "en": "Lebanon: Israeli Military’s School Visit Endangered Children’s Right to Education"
+    },
+    "source": "HRW (Human Rights Watch)",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.hrw.org/news/2026/11/30/lebanon-israeli-militarys-school-visit-endangered-childrens-right-to-education"
+   },
+   {
+    "date": "2026-11-30T12:09:09+00:00",
+    "text": {
+     "en": "Hezbollah's 'tent' deception: Israel's northern residents demand a new pact with the state"
+    },
+    "source": "Ynetnews",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE91NnVuYjI5T3FqWHpWLVJmSE5obFhJb1VTb25GUlYtUnhLNnNNSFlRVllJRlQ3c0FQa1NBTG9WS0ZpdFRNWVdINDEwcGY1OXgxbjJQOG1mTk9vc0N4cW0ySXU3ZjhxRmdUVnNsVDFn?oc=5"
+   },
+   {
+    "date": "2026-11-30T07:49:44+00:00",
+    "text": {
+     "en": "IDF Airstrike on Loaded Hezbollah Rocket Launchers Near Ain-EL-Tineh – 26 November, 2026"
+    },
+    "source": "Alma",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://israel-alma.org/idf-airstrike-on-loaded-hezbollah-rocket-launchers-near-ain-el-tineh-26-november-2026/"
+   },
+   {
+    "date": "2026-11-29T23:53:00+00:00",
+    "text": {
+     "en": "US backs existing framework for IDF withdrawal from southern Lebanon amid UNIFIL uncertainty, i24NEWS learns"
+    },
+    "source": "i24NEWS",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMi_gFBVV95cUxOLURDYUZZTGo2RDNCaVR4dXM5VzV2X3VqeGs3dXA5cHdGYlJHb3YwZWJESkdGbVk4S0FoWllpVGR3Zm0wQzJsei1fd05tdkxsM3l6d05mcVpUUVdMaTItOWhvcWxCa2Vhb0IzUnpqWFY1MlVEampBd0ZIN3BUNExFSElFM0VSemdQdWFIWVlJR2VuaThNc2VHWVNXX0tZbEdwWDNCd0EtWG1GMjlDckNVb1pLU0ZPT25BMEhJclRlWVVoMnQwY0daZzBHU1pudXB3TzBtVE94WHR6UzB0VEoyV2VLVjVsZlk0M25lQ3dzZE1DdnBReDNCeTVkZ0p6UQ?oc=5"
+   },
+   {
+    "date": "2026-11-29T16:33:24+00:00",
+    "text": {
+     "en": "Lebanon's legal paradoxes: Hunting Hezbollah, arrest over Nasrallah poster, Israel-linked funds"
+    },
+    "source": "Yahoo",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMioAFBVV95cUxNa2kwRi13RDBucDVNeUh3d3JzT1REUnFHb2IxalRnSWFKWllGbGpuMVJQNlV2dWl3MkJBbUlPV1k3cFoyalJRUGhZYU5xT093R20tOURzNTl4S0lsWmFoVnNmd3hYbGdvNndMVnpSWmQyYTdDSmRiaHRSdk9IZTdHVzFkWXlIX3BJM1ZwTlhzMVNiSzJpNTE0N3BudzlSOXRR?oc=5"
+   },
+   {
+    "date": "2026-11-27T22:54:23+00:00",
+    "text": {
+     "en": "IDF says Hezbollah exploits Lebanese fishing boats to monitor naval forces"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTFBLS0NwRV9JdW9yLUwtM3JxVmd0UzVJb3R1TVFfSjMyMTVxbnNjYkdnN0FJYWtVZ2lQWWl5V0t5ZlhJUzdGVk00RTlmMGlyVVpEMmZJbVBnbmpKdDFpN1dsTTJlTU5mTS1fVmY1bUVn?oc=5"
+   },
+   {
+    "date": "2026-11-27T14:24:10+00:00",
+    "text": {
+     "en": "Lebanon facing uncertain future as UN peacekeepers prepare to depart"
+    },
+    "source": "The Conversation",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://theconversation.com/lebanon-facing-uncertain-future-as-un-peacekeepers-prepare-to-depart-297693"
+   },
+   {
+    "date": "2026-11-27T04:14:00+00:00",
+    "text": {
+     "en": "Analysis • Who will guard the Israel-Lebanon border after the UN?"
+    },
+    "source": "Haaretz",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMigAJBVV95cUxPb0tRSDhRaDlJekw5Ynk5VTl0TkxTT3ZxTmpaZkJYSm5DM3ZlSl9ya2YtWk0zTUNxRVFlWW1QTFMwT0pMVjd2SGIwQ0lCY1BrWVU1aU5saWU5YkNOYlFFX1A4bk9ULUw1Ni15VHFTT0JoYkZObWlpZmVjNDllYW1wdGM5QmswQWo0Nl9IWHJNUzZqZmZ5aG5UODFCcjhzQkpfZjRZR2c2LXdQODVmd3dwcWllZFMzenhCUmJQVjZaZzctRDZJNll4RnhhZktWdW1fZTdIV1pTQ1pEMG1rT1BIRGZScHpyRzBKbU9jbXRNQVBfNXNlU1JyTGVzRm5Wd1ZT?oc=5"
+   },
+   {
+    "date": "2026-11-26T10:14:51+00:00",
+    "text": {
+     "en": "An Equestrian Club as Cover for a Covert Hezbollah Infrastructure in Jordan: Another Manifestation of Iran’s Strategic Effort in the Jordanian Arena"
+    },
+    "source": "Alma",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://israel-alma.org/an-equestrian-club-as-cover-for-a-covert-hezbollah-infrastructure-in-jordan-another-manifestation-of-irans-strategic-effort-in-the-jordanian-arena/"
+   },
+   {
+    "date": "2026-11-25T09:52:57+00:00",
+    "text": {
+     "en": "Hezbollah Against Israel"
+    },
+    "source": "Alma",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://israel-alma.org/hezbollah-against-israel/"
+   },
+   {
+    "date": "2026-11-24T13:31:24+00:00",
+    "text": {
+     "en": "The El-Irschad Association in Berlin and Hezbollah’s Civilian Activities Outside Lebanon"
+    },
+    "source": "Alma",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://israel-alma.org/the-el-irschad-association-in-berlin-and-hezbollahs-civilian-activities-outside-lebanon/"
+   },
+   {
+    "date": "2026-11-24T13:26:40+00:00",
+    "text": {
+     "en": "14 Interdicted Arms Shipments and an Active Supply Route: Hezbollah’s Military Buildup Continues"
+    },
+    "source": "Alma",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://israel-alma.org/14-interdicted-arms-shipments-and-an-active-supply-route-hezbollahs-military-buildup-continues/"
+   }
+  ]
+ },
+ "geneva-initiative": {
+  "events": [
+   {
+    "date": "2026-12-01T19:05:14+00:00",
+    "text": {
+     "en": "Palestinians ‘cannot celebrate a ceasefire while mourning their children,’ envoy tells UN"
+    },
+    "source": "ME Monitor",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.middleeastmonitor.com/20261201-palestinians-cannot-celebrate-a-ceasefire-while-mourning-their-children-envoy-tells-un/"
+   },
+   {
+    "date": "2026-12-01T18:13:14+00:00",
+    "text": {
+     "en": "Israel transfers Palestinian prisoner to new ‘death row’ wing with red uniforms"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-israel-transfers-palestinian-prisoner-to-new-death-row-wing-with-red-uniforms/"
+   },
+   {
+    "date": "2026-12-01T18:03:09+00:00",
+    "text": {
+     "en": "Saudi Arabia Proposes Five Priorities at Two-State Solution Alliance Meeting in The Hague"
+    },
+    "source": "ASHARQ AL-AWSAT English",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxOV1pRODFBVl81eDk5UXpwajI0cENtVTZxb1EzOEU5a3RLQWR1NVY4UDJ1Vlc0MVBEeFlibklUZHBvY0xRNGo3cExleWZfVU51RkVGMUdGT1llMjBYb0pVZzM1Y3JuMUM4eUZBYk9RWldqRVdBUVJpbTlBaE8zN2h2bTRWcUp2Y3ZHTGljZGg0NzM5bF9GQUZYRTZ0MTdjNnEyUVk5M040VzVEcUI2ZGJuTGVjV2tYVnA0WlY4?oc=5"
+   },
+   {
+    "date": "2026-12-01T17:21:01+00:00",
+    "text": {
+     "en": "UN chief Guterres urges two-state solution for Israel, Gaza peace"
+    },
+    "source": "Reuters",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTFAxREl2aWVldTZHeWt3NVp5aU9ST29IRkl3eWJyYk1TVFFGcTNteEdyTmxkc1JLU09famhyT0NWT2pXYjZiVm9NOWlKMzdRMFZDSzFFVG9qQlA5djF0cUtBUEsxc3JKU3c?oc=5"
+   },
+   {
+    "date": "2026-12-01T16:30:40+00:00",
+    "text": {
+     "en": "How political ‘neutrality’ impedes humanitarian efforts in Palestine"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-how-political-neutrality-impedes-humanitarian-efforts-in-palestine/"
+   },
+   {
+    "date": "2026-12-01T16:17:54+00:00",
+    "text": {
+     "en": "US group urges ICC to seek Trump and Rubio arrest warrants over Israel's crimes and court sanctions"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/us-group-urges-icc-seek-trump-and-rubio-arrest-warrants-over-israels"
+   },
+   {
+    "date": "2026-12-01T15:46:19+02:00",
+    "text": {
+     "en": "PA ordered to pay NIS 4.5 million to family of security guard murdered in Ariel"
+    },
+    "source": "Arutz Sheva",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.israelnationalnews.com/news/437571"
+   },
+   {
+    "date": "2026-12-01T15:06:52+00:00",
+    "text": {
+     "en": "UN chief says he hopes for peace talks with new Israeli government"
+    },
+    "source": "Reuters",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMitwFBVV95cUxNYWItWk9zbk9KbUFSUlpmczVSWXUzMklvd25UejZ5MURteDhUZWlmeWZEeVJEVXNoS25tMmNzUVhBUmZ5TlRwUFdUaWFydTVjaFFZc2dsNFpWdDVnY2VOWno0b2JRZ0pSVEszU2VOUklFUEhlWXFrYi1MLXN0cXA0cUNtRkZvczJESlBhQnZuR1VLNXdnWlgyRVJSY3B6SEQ0dFFDeHV4RUFZajdhQjhJV2RVWUw3eXM?oc=5"
+   },
+   {
+    "date": "2026-12-01T14:30:38+00:00",
+    "text": {
+     "en": "Amir: No alternative to two-state solution; Qatar rejects forced displacement of Palestinians, annexation of parts of West Bank"
+    },
+    "source": "The Peninsula Qatar",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMigwJBVV95cUxPMUJpV0F3cFhNQjA1OXZ0b3V2U0NvaldNVHJMQ0FnVVlxZUtabkNCbnNZRzFQbWx2ZGZKVFlXeURwVlBHZDFqWDlBTmlrZXZweGpRMHR5UFU5cVMxZXlVcHhrX04wbE9lYy1kLWF3TjFJa2hYSnhxUjBoS2JyWTk0djgyZ29BZi1QRmJhNlZaVDZrLVUyblZ5cmNVMGE2a1hMUGJYNUVwWHBaT2NDVnlmSFU0R2swd2xIUnM0MXJOOTVaYjBieWUxQ0hBNUtlY01CMmxVWms0Z20xMjRHUjF6VzNTMFFjeDhMYXhNLVJDUnczd0ZNX0VQN2hqTVpyVTg1M0dz?oc=5"
+   },
+   {
+    "date": "2026-12-01T14:30:00+00:00",
+    "text": {
+     "en": "Analysis • Strange bedfellows: Poll shows Israel's Jews and Arabs find (some) common ground"
+    },
+    "source": "Haaretz",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMimAJBVV95cUxQV1NpZDJzbXpKVllYdkdDb3dzYi1WV0NZdExKNjlQSUdnUzlycEY2Y2F6U0VnaEt6d3BEaDR0c1VCWkZmUUpOeHFwblB0TU1tREVZUnNwWlRjWFpyaU44UmFjUGdNMzFsTUlRMUt3UEpySzQtbWhudW8weVdiQ1BBWXFnYV9icjdnQ1Fsd0FXSnJqSVVySU5IeVY3TlpxR1BwUTFmVkhSOWdqclhPVDBVcUlwNW9yWExERUh5bEVhdTJtV0JxMkhaUWIzWllRSmtRQ1ZKaVBIYS1SWTdETm5ZLVppbUc4dE1YNXo1ZUd1eHJ6bktfT2FPWVJlblhZZWpFVjJXVlFmaTl6VzZWeVJhWFlBanBoeXhB?oc=5"
+   },
+   {
+    "date": "2026-12-01T14:14:00+00:00",
+    "text": {
+     "en": "Palestinian Authority to Pay NIS 4.5 Million to Family of Ariel Terror Victim"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/palestinian-authority-compensation-ariel-golev"
+   },
+   {
+    "date": "2026-12-01T14:09:48+00:00",
+    "text": {
+     "en": "ICJ could shift burden of proof onto Israel after Myanmar genocide ruling, legal expert warns"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jpost.com/podcast/jpost-sits-down-with/article-916734"
+   },
+   {
+    "date": "2026-12-01T13:50:00+00:00",
+    "text": {
+     "en": "Israel Prison Service Opens Special Wing for Terrorists Facing the Death Penalty"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.jfeed.com/news-israel/israel-prison-death-penalty-wing-terrorists"
+   },
+   {
+    "date": "2026-12-01T10:29:19+00:00",
+    "text": {
+     "en": "Indonesia Pushes for Implementation of Two-State Solution in The Hague"
+    },
+    "source": "The Diplomatic Insight",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5qVWhaNThWaXc4SGdraEVsQWZWcURqZVlPNXg2bU5ycVpUeTE2eDlfdlRTQVNPWGRKeXZDdHpIbnBZaGVGUVlGaHhZUjlXQXpCTjRrMk00eGFaWVE1WkU2SmYtMHpvZkUxWFczRE41UHRUSmcwZTlHbndPWElyZw?oc=5"
+   },
+   {
+    "date": "2026-12-01T09:19:25+00:00",
+    "text": {
+     "en": "Why Russia and China’s Eyes Are Not on Palestine"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-why-russia-and-chinas-eyes-are-not-on-palestine/"
+   },
+   {
+    "date": "2026-12-01T08:58:38+00:00",
+    "text": {
+     "en": "What does Spain’s shift to the right mean for the pro-Palestine movement?"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/opinions/2026/12/1/what-does-spains-shift-to-the-right-mean-for-the-pro-palestine-movement?traffic_source=rss"
+   },
+   {
+    "date": "2026-12-01T06:42:27+00:00",
+    "text": {
+     "en": "Feijóo gov could bring ‘course correction’ to Spanish-Israeli relations, experts say"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.jns.org/analysis/feijoo-gov-could-bring-course-correction-to-spanish-israeli-relations-experts-say"
+   },
+   {
+    "date": "2026-12-01T05:54:22+00:00",
+    "text": {
+     "en": "Spain’s election offers Israel a chance to reset strained diplomatic relations - editorial"
+    },
+    "source": "JPost",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.jpost.com/opinion/article-916655"
+   },
+   {
+    "date": "2026-12-01T05:11:31+00:00",
+    "text": {
+     "en": "Strategic junction in Binyamin faces PA-funded takeover"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.jns.org/news/israel-news/strategic-junction-in-binyamin-faces-pa-funded-takeover"
+   },
+   {
+    "date": "2026-12-01T04:00:00+00:00",
+    "text": {
+     "en": "On Nov. 29, 1947, the root of the Middle East conflict was revealed"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.jns.org/opinion/shimon-refaeli/on-nov-29-1947-the-root-of-the-middle-east-conflict-was-revealed"
+   },
+   {
+    "date": "2026-12-01T02:19:50+00:00",
+    "text": {
+     "en": "Israel moves to execute first Palestinian prisoner since passing of capital punishment bill"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/watch-israel-moves-execute-first-palestinian-prisoner-passing-capital"
+   },
+   {
+    "date": "2026-12-01T02:09:22+00:00",
+    "text": {
+     "en": "First Palestinian to face death penalty under new law"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/first-palestinian-to-face-death-penalty-under-new-law?traffic_source=rss"
+   },
+   {
+    "date": "2026-11-30T22:22:05+00:00",
+    "text": {
+     "en": "Did Palestine just lose its staunchest supporter in Europe?"
+    },
+    "source": "Al Jazeera",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/did-palestine-just-lose-its-staunchest-supporter-in-europe?traffic_source=rss"
+   },
+   {
+    "date": "2026-11-30T21:46:20+00:00",
+    "text": {
+     "en": "Spain Lurches Right in Snap Elections"
+    },
+    "source": "Foreign Policy",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://foreignpolicy.com/2026/11/30/spain-election-results-pedro-sanchez-vox-feijoo-abascal-far-right/"
+   },
+   {
+    "date": "2026-11-30T19:07:54+00:00",
+    "text": {
+     "en": "Spain votes out Israel critic Sánchez, signaling the rise of the far right"
+    },
+    "source": "The Forward",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://forward.com/fast-forward/865600/spain-votes-out-israel-critic-sanchez-signaling-the-rise-of-the-far-right/"
+   },
+   {
+    "date": "2026-11-30T18:20:08+00:00",
+    "text": {
+     "en": "Spain’s Rightward Turn Will Mean a Very Different Foreign Policy"
+    },
+    "source": "Foreign Policy",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://foreignpolicy.com/2026/11/30/spain-election-right-wing-vox-abascal-feijoo/"
+   },
+   {
+    "date": "2026-11-30T18:16:12+00:00",
+    "text": {
+     "en": "The United Kingdom remains steadfast in our commitment to a two-state solution, and to full implementation of Resolution 2803 as a pathway towards that goal: UK statement at the UN Security Council"
+    },
+    "source": "GOV.UK",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMimAJBVV95cUxORUJfNTlhTlZRR1VSOWRwbU1iOC1BU04yU2hhSXZMNVFpWFliMFhWQnBOUkpKZ3VPMW15MWFISkMxaVh2Nl93N09xdUt0NjlrcFZRcF9YODlKQmhudE9HTXlpeDBlZmFaQU5vZlhteTQ4d1Y0ZnRYcEtYWW9ab181a0dTc29VV2FwTEZvU2pWSV9raUdDMUVINWRfYjl1QlJZakQwZmhZNEpkclltc2VlWkY0Q0MzckxoTmI2ZVdyZVhQTnYwN1c3a1FpTlZmdmtVVUhZSEhWNEFJamV5bVByd0FYd0VpSjAwUllZY3VRbUx4Z3lpZVNIUGVfa01XOXNlTzNvWFprcFdlNGV0RVcydW1yck91N2NC?oc=5"
+   },
+   {
+    "date": "2026-11-30T16:06:34+00:00",
+    "text": {
+     "en": "Norway warns Gaza ceasefire remains ‘extremely fragile,’ backs Palestinian statehood"
+    },
+    "source": "ME Monitor",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.middleeastmonitor.com/20261130-norway-warns-gaza-ceasefire-remains-extremely-fragile-backs-palestinian-statehood/"
+   },
+   {
+    "date": "2026-11-30T14:58:34+00:00",
+    "text": {
+     "en": "The political chief of Hamas says that Great Israel has gone from being a project to being a reality for the Israeli authorities - Demócrata"
+    },
+    "source": "Demócrata",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMigAJBVV95cUxNMGktSlBDUE83dDNtVTRlNldjaVI5X0FqLU5jeGRIRXZNM1Z6MHhoYXpWdEphcjI0Zm5yN2dtSi1nRkJVdi05bkNHanpyQ0pVQ29NZGtYSVhTOU9tZC13bFNXTmNoOWE2cldJcnlxQXk2R213LUYydGlKdVhyQ2NDbzZzTnJKTzFyeGhNSjEyTTY5LVo1VElNYkdSTmh1YU54bUdiLWQ4Mm56MGFhQllXYVhGdTRDaWRBNl9XWHhxbmlEVU5MenNFeU9rTENMR283WnVnMldJNUhXcDhGTzBPSEtGdHNNUE5uN3VTS2xFamxHdTJLVWExRFpJRXZnY29R0gGGAkFVX3lxTE05bXpndTIweEw4YlJ5OVZiV01SRmRqd0xoS1pmcllyMExWNHFWUlhkbFVIZDhyYVZpdktHZFRoMTRrWVUxUGFWVUt3MUo5QWo1cjVPcVl4TkdySlBHandKTzBMdi11NzNWOWdQTWhCemdfS0N6dEZpMnJCUVJjc3pZcllxTjhlWjZaMUhaN3NhT2Jfc3JESWhXU2lPd0I1a2RvU3otNjhxZktxdk92UmE0eGRtZ0tKaUFxSnpMcGdxOWdUUjVJaUpmWEppLWExZ1FFblJPUFNUaS1wQTdpSTdfVjFIUmI3LWZIUm5aM0JMdE1CQ25ZUU43ZVlqQTQ1U3E0T2NTM1E?oc=5"
+   },
+   {
+    "date": "2026-11-30T13:38:43+00:00",
+    "text": {
+     "en": "Costa Rica bars UN special rapporteur on Palestinian territories from entering country over ‘links to terrorist acts’"
+    },
+    "source": "Egypt Independent",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.egyptindependent.com/costa-rica-bars-un-special-rapporteur-on-palestinian-territories-from-entering-country-over-links-to-terrorist-acts/"
+   },
+   {
+    "date": "2026-11-30T03:00:00+00:00",
+    "text": {
+     "en": "Pedro Sánchez’s luck finally runs out"
+    },
+    "source": "Politico",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.politico.eu/article/spain-election-pedro-sanchez-luck-finally-runs-out/?utm_source=RSS_Feed&#038;utm_medium=RSS&#038;utm_campaign=RSS_Syndication"
+   },
+   {
+    "date": "2026-11-30T02:38:59+01:00",
+    "text": {
+     "en": "'Mahmoud Abbas has become the president of Palestinian division and of refusing to hold elections'"
+    },
+    "source": "Le Monde",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.lemonde.fr/en/international/article/2026/11/30/mahmoud-abbas-has-become-the-president-of-palestinian-division-and-refusal-to-hold-elections_6791611_4.html"
+   },
+   {
+    "date": "2026-11-30T01:01:58+00:00",
+    "text": {
+     "en": "A Post Election Two State Solution – OpEd - Eurasia Review"
+    },
+    "source": "Eurasia Review",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMihgFBVV95cUxNcnl5dEpqOTdLOTVHQmFrV1lwbWttUlhKN1RMYU9FYXBBWm9jNnFsZFNiaVBYQ0stNzJtM1hOellmWTF5WTJMeFdkZ0duVlhuSTV1MzVRU1NEWFFHVTYzdVRJcENBTWEtYlptQzd4WjdDNEp5TFVEYVJiTTJETmdLX0J4RnVwUQ?oc=5"
+   },
+   {
+    "date": "2026-11-30T00:18:53+00:00",
+    "text": {
+     "en": "Trump taunts Sánchez over Spanish election defeat"
+    },
+    "source": "Politico",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.politico.eu/article/spain-election-2026-donald-trump-taunts-pedro-sanchez-over-defeat/?utm_source=RSS_Feed&#038;utm_medium=RSS&#038;utm_campaign=RSS_Syndication"
+   },
+   {
+    "date": "2026-11-29T10:53:00+00:00",
+    "text": {
+     "en": "Two-state solution 'only viable path to peace' in Mideast: UN chief | Daily Sabah"
+    },
+    "source": "Daily Sabah",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxOb25qZUt6UF94UGJaVzFGVGNSRlBYMmFYNWhka3NaX0VRQkhuWmtjemNfbmZNTWx2MzNxYkl3N1lDU2N5SW42YlNHa2xWS1pVbkdvTlhkb2ZqUE5QZVFlT0RXR0t4OUloOU5FazZxZVdDdTFTNXNGZmVmWXRwUk02WmZFQXFhVGNnRUM0MGZGNXpnQWFqNjVsdE5fNE5ZYWVidHQ0a3BJX3duZ9IBrwFBVV95cUxOZ0o2QU9lMjVFcnhjSHVETzBHbF9xbnA4anc1N3A1Tjh5NEFDRTFyNFA3b1JSSzREdUVqSUV5bG00RUVKUXl2bEVLYmxqUFVFTnhuZzhNMWxaOFZpczJoWDRzRXZRMTNJQkVkQThfN1dEbVJfY19iN05idjFVMmRWd3hicmNzUlFpZFJicjBBQ19abXVrVTlpdHJweWlHOE5qMmlNT1NfT29hWFFoVVhR?oc=5"
+   },
+   {
+    "date": "2026-11-29T10:10:22+01:00",
+    "text": {
+     "en": "Six countries, including France, call for Palestinian elections in early 2027"
+    },
+    "source": "Le Monde",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.lemonde.fr/en/international/article/2026/11/29/six-countries-including-france-call-for-palestinian-elections-in-early-2027_6791149_4.html"
+   },
+   {
+    "date": "2026-11-29T07:53:25+00:00",
+    "text": {
+     "en": "Guterres calls for two-state solution along pre-1967 borders for Palestinians"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTFA5eUNTN2J6MlBrZDJLTDJma3dRY0c2bVV1WGlydlJ1THZZS01vNXhsdVVEMHFYM2dnOTZDSDBGT1NvX2F1cVFZRTR2ZE4xSDQtNVRjTmJfZ1c2QThf?oc=5"
+   },
+   {
+    "date": "2026-11-29T02:52:01+00:00",
+    "text": {
+     "en": "Two-state solution to Palestinian question, peace in the Middle East"
+    },
+    "source": "CGTN",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxPTkRsZ0dqRkllMzg5UU9ueDdzNDllS2JFXzhRaS1YUlBMNVVxMzdOOFdCRDNnQXFES0xEZUoyTV9zYWZZLXMwWjA5UUFsZVF2Zm5pS0pCT1dVR1VaRmhhVEtvdHpHdWxnU3pqQ3JzdGZKeFpOZF9TczZwajR6aGpQZ2RVZ3RCRDRQYi1VQm1ZODV3X0J2bmY2cmZtSW5XcGt3WEhXNzVDcmdFNjV5TXdkal9SakJPQkdIV0NXU2hNMFB3Zw?oc=5"
+   },
+   {
+    "date": "2026-11-25T12:00:00+00:00",
+    "text": {
+     "en": "Türk warns of widening risk of atrocity crimes against Palestinians"
+    },
+    "source": "UN News",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.un.org/feed/view/en/story/2026/11/1168879"
+   }
+  ]
+ },
+ "abraham-accords": {
+  "events": [
+   {
+    "date": "2026-12-01T17:07:21+00:00",
+    "text": {
+     "en": "UK military aircraft and drone-related exports to UAE soared after start of Sudan war"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.middleeasteye.net/live-blog/live-blog-update/uk-military-aircraft-and-drone-related-exports-uae-soared-after-start"
+   },
+   {
+    "date": "2026-12-01T16:55:00+00:00",
+    "text": {
+     "en": "Trump Says US Will Supply F-35s to Turkey After Erdogan Agrees to Give Up S-400s"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.jfeed.com/news-world/turkey-f35-s400-deal"
+   },
+   {
+    "date": "2026-12-01T16:49:46+00:00",
+    "text": {
+     "en": "Trump Says US Will Supply F-35 Stealth Fighters to Turkey"
+    },
+    "source": "JFeed",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.jfeed.com/middleeast/trump-f35-turkey-announcement"
+   },
+   {
+    "date": "2026-12-01T16:35:25+00:00",
+    "text": {
+     "en": "Israel Aerospace Industries to establish first defense joint venture in Morocco"
+    },
+    "source": "The Times of Israel",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxPTVJYeXFrMGZvQldFVkxrZlIzazFzUlpLM1dLRk4xSEoxdzhwSUFiTGJXZURORTVnaUk5eXBXOWpKS2xfR05ZNUp2U0FnajAzbUJYSnE2WjhDSHpudE1aRklsQTl2VnVKSl9kWFBhZFI1ZnEwV1lIZ2huRkhPLVdHRFpvYU1MaFdSNkZndFZFVnhZeFJLdWZYMFpJbzRzU25MVXV2XzlheDlwMTNkQlRNNVo5cTh3aUJFNXBEUENiZXQzNEE?oc=5"
+   },
+   {
+    "date": "2026-12-01T16:22:07+00:00",
+    "text": {
+     "en": "לראשונה: צעד ביטחוני משמעותי במזרח התיכון - עם משמעויות כלכליות"
+    },
+    "source": "Maariv",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.maariv.co.il/news/military/article-1394321"
+   },
+   {
+    "date": "2026-12-01T15:54:23+00:00",
+    "text": {
+     "en": "From Periphery to Core: The Maturing of an Abrahamic Security Network"
+    },
+    "source": "Middle East Forum",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQdkdGR2RJM0JKOC05dGhEUkQwTnlKUkpXVk5hVW5tdUFNVE9OWjJhcUtZWUxHNXdJMVJLQUVDUksyYkJXd0psZ2RHT0VocEp1Y1ZKNk1UYjFyRUhEV2Y0YmxmUXNFWU1SczBfalZvRWlDU2tKZGVJMjB5eEY1aGRCc1BSTERFNUkwX1pFOFBVZ29tOUNHbTJTdHNUbnI?oc=5"
+   },
+   {
+    "date": "2026-12-01T15:39:39+00:00",
+    "text": {
+     "en": "Israel, Morocco look to tackle shared water crisis through Abraham Accords"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9FdHY3TTFrS2dNV0tlSEd6dDIyZTkzblVIR0tMXzhiaWhMbnNZd2NzcTlxUUM1VmlobUJpdVpCWXlscFVxR1hqZTh5RjdWMlJhQUdpQzdDYkZrYTVhRkJSc1laMWxGNnNfY0JZTg?oc=5"
+   },
+   {
+    "date": "2026-12-01T15:29:49+00:00",
+    "text": {
+     "en": "Israel saw a surge in Turkish imported goods in 2026"
+    },
+    "source": "Middle East Eye",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.middleeasteye.net/news/surge-turkish-imported-goods-israel-2026"
+   },
+   {
+    "date": "2026-12-01T14:52:17+01:00",
+    "text": {
+     "en": "Does Pakistan's Troop Deployment In Saudi Arabia Risk Escalating Tensions With Iran?"
+    },
+    "source": "Radio Free Europe",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.rferl.org/a/pakistan-troop-deployment-houthis-iran-saudi-arabia/33908596.html"
+   },
+   {
+    "date": "2026-12-01T14:22:23+00:00",
+    "text": {
+     "en": "The pact without a common enemy"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.middleeastmonitor.com/20261201-the-pact-without-a-common-enemy/"
+   },
+   {
+    "date": "2026-12-01T13:39:36+00:00",
+    "text": {
+     "en": "Israel’s Biggest Telco Works With Saudis After Wars Jar Region"
+    },
+    "source": "Bloomberg.com",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPY3RjS1R5RFBoZklYUVplaDVUX250dThraDJ5c2RoTG5iS2xkWENydExsbHc3UTJ2NkxPOGJIUGtsSG55aFJ2SjRxeGVWRHJ0ZE9QUGhVZU9zRkVYblpQSnlYT1l5eDVITDVnR0x5S1UyNS1aOXFUREMtMlJfMXlPUml6S2RDSVF2bVFJUzBsWkRzUHhYQnJ2ejN5Mm5rakRzTk5yV3RnRWplWFdHSVJXbFRvTQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T13:05:25+00:00",
+    "text": {
+     "en": "Trump Calls Eisenkot, Discussing \"Iran, Gaza and the Abraham Accords\" - صحيفة سبق الإلكترونية"
+    },
+    "source": "صحيفة سبق الإلكترونية",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMimAFBVV95cUxNVU8yS2RibExaRVp5QlQ3a2RDeF9ja2RHTm5XSXNYc1VWUjE2WU02TXhTSzY1QUQtT2RNUDJDeHJNcGNSemNRUVlseDZCWl9Nbk0ySkV1UlV1RjR1QjZkYTMxTk0xbEVycUc4VmZtQjhTVTFEd0lWZFpRVWZNcWR1RGNWdU83emZDYTFCcklUV3ZqSlNNbUdsRQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T11:52:48+00:00",
+    "text": {
+     "en": "Eisenkot speaks with Trump for first time, says he looks forward to working with him"
+    },
+    "source": "Times of Israel",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.timesofisrael.com/eisenkot-speaks-with-trump-for-first-time-says-he-looks-forward-to-working-with-him/"
+   },
+   {
+    "date": "2026-12-01T10:07:11+00:00",
+    "text": {
+     "en": "Kuwait refuses to face Israel in youth goalball match"
+    },
+    "source": "ME Monitor",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "negative",
+    "link": "https://www.middleeastmonitor.com/20261201-kuwait-refuses-to-face-israel-in-youth-goalball-match/"
+   },
+   {
+    "date": "2026-12-01T09:36:07+00:00",
+    "text": {
+     "en": "Israel and Morocco – A Partnership of Convenience or a Relationship of Shared Values? - Begin-Sadat Center for Strategic Studies"
+    },
+    "source": "Begin-Sadat Center for Strategic Studies",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxORVFtZHVlWmw4ZDZLaFFtQjZDeG1jQTlXRThxUDFobk55Y2l2bnpwbE1VSV91UmEzRTdQLWNlWk93b0xfeklqQm5PTFhVSlRvQzJhTXFWZTNmbFJoUHpyc1ZBOXBaTnF4cjY5Y0VvZGtPclJudC1sN1RVTGxhRkc5QU1Xb25DaHhPMFdOOUpNYlBHS1NOTkxfclZqR2pKNFhyc2s2NDlvTWFUUQ?oc=5"
+   },
+   {
+    "date": "2026-12-01T09:20:31+00:00",
+    "text": {
+     "en": "Trump speaks with Israeli opposition leader Gadi Eisenkot, and other Mideast news"
+    },
+    "source": "WRAL",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMitwFBVV95cUxOWDU1dnYtQUdZbUIzV3BQc24ybzdCTmlOXy03akdnWTZjZkhSaEJOWVl6bmpOTlNCSGZ1U1cyeFA0OUlUNVRiVTlIei1wT0xHV2RGMmNTbHRpV0VDa043RDR1YTc2blF6cEozUXdwUlVmLXRzOUNZdW1NWEQxMTNfMTZTVmg3ZHIyNmljN2xXU2Q4V2RYN3h2Nm5ja25MSldSajJxY2pRVHk3SDN2NVhpMks2dmhnZHc?oc=5"
+   },
+   {
+    "date": "2026-12-01T08:45:34+00:00",
+    "text": {
+     "en": "Gadi Eisenkot, Donald Trump hold first-ever phone call on Iran, Hamas, Abraham Accords"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE95V3AxT1dDa3pqRDNGUTdLMlJvREJ1V3E3WU5SNlRRY1YycGYyelpQb3NJekwxbWZjUDhfaWVoRGIyNEdSVXg3WVVPZkpFNEw4eXpwSEpKQXhURjFG?oc=5"
+   },
+   {
+    "date": "2026-12-01T08:10:00+02:00",
+    "text": {
+     "en": "Eisenkot pledges close cooperation with Trump in strategic phone call"
+    },
+    "source": "Arutz Sheva",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.israelnationalnews.com/news/437534"
+   },
+   {
+    "date": "2026-12-01T08:07:44+00:00",
+    "text": {
+     "en": "Eisenkot talks with Trump, discusses Iran, Hamas, Abraham Accords, bilateral relations"
+    },
+    "source": "JPost",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.jpost.com/middle-east/article-916688"
+   },
+   {
+    "date": "2026-12-01T08:07:44+00:00",
+    "text": {
+     "en": "Trump calls Eisenkot for first time, discusses Iran, Hamas, expanding Abraham Accords"
+    },
+    "source": "JPost",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.jpost.com/middle-east/article-916688"
+   },
+   {
+    "date": "2026-12-01T07:54:03+00:00",
+    "text": {
+     "en": "Eisenkot, Trump discuss Iran, pressing security issues"
+    },
+    "source": "JNS",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.jns.org/news/israel-news/eisenkot-trump-discuss-iran-pressing-security-issues"
+   },
+   {
+    "date": "2026-12-01T07:04:27+00:00",
+    "text": {
+     "en": "At White House's request, Trump and Eisenkot hold first call"
+    },
+    "source": "Israel Hayom",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://www.israelhayom.com/2026/12/01/at-white-houses-request-trump-and-eisenkot-hold-first-call/"
+   },
+   {
+    "date": "2026-12-01T06:07:44+00:00",
+    "text": {
+     "en": "'Israel has never had a better friend': Gadi Eisenkot praises Donald Trump in talks"
+    },
+    "source": "The Jerusalem Post",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE95V3AxT1dDa3pqRDNGUTdLMlJvREJ1V3E3WU5SNlRRY1YycGYyelpQb3NJekwxbWZjUDhfaWVoRGIyNEdSVXg3WVVPZkpFNEw4eXpwSEpKQXhURjFG?oc=5"
+   },
+   {
+    "date": "2026-12-01T06:07:08+00:00",
+    "text": {
+     "en": "איזנקוט שוחח עם טראמפ על האיום האיראני ופירוז רצועת עזה"
+    },
+    "source": "Walla",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://www.walla.co.il/news/israel/383963919"
+   },
+   {
+    "date": "2026-12-01T05:30:36+00:00",
+    "text": {
+     "en": "Gadi Eisenkot speaks to Trump over phone; discusses Iran threat, Hamas and Abraham Accords"
+    },
+    "source": "MillenniumPost",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiywFBVV95cUxNbWNYanBabmVfWTI1aUd4MVRGRFZ2RXdfLU1paC1SLWVEWmZvVGdDVFlGU3pBUjRIRDBOaDlNdzgxWGdLNVpnNVpvbXFpV040UG5nTmp5SG9yVTZOUm54MEQwUGFjOU40WDRlNXl1Z1dFV3lyb2VsdDR6ck80UjVYZlQzWWFlZzluZ0MwWXZ5YmE2T2lIZTFzbnd5cmcyS21CNkZWQVFBZmZCVHlfbXBEMU9rS1JuSWJqbDZ0SXgwdXdLaHdsVGR3dzlzc9IB0AFBVV95cUxNMU11T2F5U1VKdkRUXzl0NGhTTmVsaTVYR2poRUp3VWxpbGtFdnl1MF9XdWp1T0JCQXJxYUVQT1F4RHVhLXpJS0gwbkZDRzdwTEEwSlJ0THRMREUtRy1KcGM2Q21CRHY0X01QZHNyWUJTM09JTjdvaFlSYnIzQW5jVG9CeG9vWlcyWk16cDN4Z3NIUXJqUXpVMDNJME9jcjFsRkN2U2plV1V5RTlYTmQtUGVHZXZaSG4wQ3lwbEZnM2xMQU5PbVUwS19DS09xekpz?oc=5"
+   },
+   {
+    "date": "2026-11-30T01:51:19+00:00",
+    "text": {
+     "en": "Morocco And Israel: Fraternity, Trust, Dialogue, And Mutual Understanding – Analysis - Eurasia Review"
+    },
+    "source": "Eurasia Review",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://news.google.com/rss/articles/CBMiugFBVV95cUxOOFVvbUVEal94SkJnQlpMa2kyY0JtekJhemJmXzV0VkF4bXJIbEU2S2YyV200cWJFZG9PcGtPbVRncE5Pb1pqa3BpakR2UUtreTVnVThJNUxWa3RpTmVvNU1VSWV4TjQ2VXNURElhNlpnTnJTdERvWW9qZXAwWmFlWmdFRVZ1Smo5VzdIb3hoOHJVTHc5eUVzTFdpNG0xMUYxRkNCMHNPVktWekkwUm9QOUFSNlZPVzJIalE?oc=5"
+   },
+   {
+    "date": "2026-11-29T21:25:49+00:00",
+    "text": {
+     "en": "Houthis say they targeted Saudi gas facilities and port of Jeddah"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://www.bbc.co.uk/news/articles/cmx2rd4glgy0o?at_medium=RSS&amp;at_campaign=rss"
+   },
+   {
+    "date": "2026-11-29T17:34:13+00:00",
+    "text": {
+     "en": "Pakistan will send troops to Saudi Arabia to strengthen defenses"
+    },
+    "source": "France24",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "neutral",
+    "link": "https://www.france24.com/en/pakistan-will-send-troops-to-saudi-arabia-to-strengthen-defenses"
+   },
+   {
+    "date": "2026-11-27T06:04:51+00:00",
+    "text": {
+     "en": "Inside Saudi Arabia, Houthi attacks test kingdom's image of security"
+    },
+    "source": "BBC ME",
+    "tier": "context",
+    "signal_level": "minor",
+    "sentiment": "neutral",
+    "link": "https://www.bbc.co.uk/news/articles/c6ly7jgv7jzdo?at_medium=RSS&amp;at_campaign=rss"
+   }
+  ]
+ },
+ "india-middle-east-europe-economic-corridor": {
+  "events": [
+   {
+    "date": "2026-12-01T09:28:21+00:00",
+    "text": {
+     "en": "Gulf states lay track around Hormuz as India's IMEC corridor finds a second life"
+    },
+    "source": "IntelliNews",
+    "tier": "initiative",
+    "signal_level": "notable",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMixwFBVV95cUxNV1IzblNGZ3J4Ym1JM0lQZ0EyanNYel9Md242SUVXQU5rSGFGa0NjbjBBU2R5MHZHNnZVV3Q0VG02UERzd3B3SS00RVFPbWo2aWF4UHBTUWdmS2swN1dCQjRLRWxjc05jdjZCZF9EeS0wZHl0blctVjV1NXFiUW5VXzkteGZXNHRuUWFvT0UtUVNFUE9pMFZDTTQ5Q1RaQjFPMERJU3RCMU1RcDBodm1uX3cydWNkVGRLWjlSYk5pTWZ2NmUtckk4?oc=5"
+   },
+   {
+    "date": "2026-11-27T12:12:23+00:00",
+    "text": {
+     "en": "From Corridor to Network: What the Hormuz Closure Has Done to IMEC"
+    },
+    "source": "Mepei",
+    "tier": "context",
+    "signal_level": "notable",
+    "sentiment": "negative",
+    "link": "https://news.google.com/rss/articles/CBMijAFBVV95cUxNMm90c3FhV3hMd0RYQTZiOXlQeG1ZR0pEYWp6X3hrcDA3MEpZZ0NHR29HM0xLckJFU1ZJNkFWZFZxWFR1SXlHU05LaHBLTUxTVGxsMDZ2am92WENuY2ZqNWl6N2tqZWZzQWR5YnI1X1M1WEZ1ZUNjZGY4Mmsya3Q3eGNNeWFPMWIwY1cxMQ?oc=5"
+   },
+   {
+    "date": "2026-11-27T07:01:00+00:00",
+    "text": {
+     "en": "Northern Israel promotes Haifa as a gateway to Europe on India-Middle East trade route as wars choke shipping"
+    },
+    "source": "i24NEWS",
+    "tier": "initiative",
+    "signal_level": "minor",
+    "sentiment": "positive",
+    "link": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxNVnZweGtCSWpSU2gzOGpfRTd2NjM3azl0TEdVWVlieXVVWjFnb0xDblpOaU9tQTh2dUNTZV8wOVVSUEpxRzZ0VW43WDUtREZhX0hRdDNJdmxma3JyRHZzbnMwSFMwVHB3b1RxVzUtS05ZMVJPY1Z2X1hxMFotMXpZVi12RHBQWEtyWk9LWHN1VU1QbTg5eFdrSjFMeHlQT3lGcE16Y1ZWbjdCRTY0WmhRT2p0a3lXRlpXQVloam5ObG5HcnNhSHM5aUZVS3VSZ0c4Mkh0UkRWQ3VBQll2STEzWVhyM1dSLWVyVVBuLTg0aw?oc=5"
+   }
+  ]
+ }
+}

@@ -94,6 +94,15 @@ def check_memory_pairs():
 
 
 FLOOD_FIXTURE = os.path.join(ROOT, "tests", "fixtures", "archive-2026-12-01-flood.json")
+# The whole published memory of this deployment on 2026-12-02: 427 rows over 7 trackers, trimmed to
+# the fields the resolution rule reads. Folding is a property of the whole archive, not of one
+# tracker's bad day, so the measurement that sets the default has to run over all of it.
+FULL_FIXTURE = os.path.join(ROOT, "tests", "fixtures", "archive-full-2026-12-02.json")
+
+# The keyword list of the tracker the synthetic flood belongs to, used as the vocabulary that must
+# not count as evidence in the lower folding tier.
+EXAMPLE_TERMS = ["west", "bank", "settler", "settlers", "attack", "palestinian", "annexation",
+                 "settlement"]
 
 # One development, eleven publishers, one morning. Each headline is phrased differently, because
 # that is what a news day looks like when it arrives through eleven feeds: the archive rule has to
@@ -126,19 +135,21 @@ def flood_rows():
 
 
 def check_flood():
-    """The archive merge has to keep up with a news day, and say what it costs."""
+    """The archive merge has to keep up with a news day, and say what each setting costs."""
     fails = 0
 
-    def run(passes=None, floor=None, threshold=None):
-        old_p, old_f = P.ARCHIVE_DEDUP_MAX_PASSES, P.ARCHIVE_CHAIN_FLOOR
-        if passes is not None:
-            P.ARCHIVE_DEDUP_MAX_PASSES = passes
-        if floor is not None:
-            P.ARCHIVE_CHAIN_FLOOR = floor
+    def run(passes=None, floor=None, threshold=None, words=None):
+        old = (P.ARCHIVE_DEDUP_MAX_PASSES, P.ARCHIVE_CHAIN_FLOOR, P.ARCHIVE_GATE_WORDS)
         try:
-            return P._dedupe_events(flood_rows(), threshold=threshold)
+            if passes is not None:
+                P.ARCHIVE_DEDUP_MAX_PASSES = passes
+            if floor is not None:
+                P.ARCHIVE_CHAIN_FLOOR = floor
+            if words is not None:
+                P.ARCHIVE_GATE_WORDS = words
+            return P._dedupe_events(flood_rows(), threshold=threshold, kw_terms=EXAMPLE_TERMS)
         finally:
-            P.ARCHIVE_DEDUP_MAX_PASSES, P.ARCHIVE_CHAIN_FLOOR = old_p, old_f
+            P.ARCHIVE_DEDUP_MAX_PASSES, P.ARCHIVE_CHAIN_FLOOR, P.ARCHIVE_GATE_WORDS = old
 
     kept, merged = run()
     ok = merged >= 7
@@ -156,8 +167,7 @@ def check_flood():
     strict = run(floor=1.0)[0]
     ok = len(strict) > len(kept)
     print(f"  [{'OK  ' if ok else 'FAIL'}] the chain guard changes the outcome "
-          f"(floor 1.0 keeps {len(strict)} rows against {len(kept)}) — it is wired; measured on the "
-          "live archive it is not what stops a lowered threshold")
+          f"(floor 1.0 keeps {len(strict)} rows against {len(kept)})")
     fails += 0 if ok else 1
 
     attested = max(len(e.get("attestations") or []) for e in kept)
@@ -168,56 +178,97 @@ def check_flood():
     return fails
 
 
-def check_flood_archive():
-    """What the shipped rule does to a real flood, and where a lowered threshold would break.
+def check_folding_tiers():
+    """The lower folding tier, measured against a whole week of a real archive.
 
-    Print rather than assert for the 0.45 measurement: it is the reason the default threshold is
-    0.55, recorded where the next person who wants to lower the number will read it.
+    Shipped off (ARCHIVE_GATE_WORDS = 0). This function exists so the decision stays checkable: a
+    site that wants the trade turns the knob on and gets the rows below; a site that does not keeps
+    the plain rule. What is asserted is the *measurement*, not a preference.
     """
-    if not os.path.exists(FLOOD_FIXTURE):
-        print("  SKIP  the flood archive fixture is missing")
+    if not os.path.exists(FULL_FIXTURE):
+        print("  SKIP  the full archive fixture is missing")
         return 0
-    data = json.load(io.open(FLOOD_FIXTURE, encoding="utf-8"))
-    sols = {s["id"]: s["events"] for s in data["solutions"]}
-    annex = sols.get("israeli-annexation-of-the-west-bank") or []
-    gaza = sols.get("20-point-gaza-peace-plan") or []
+    arch = json.load(io.open(FULL_FIXTURE, encoding="utf-8"))
+    kw = categories_keywords()
     fails = 0
 
-    def headline(e):
-        return P._ev_plain_text(e) or ""
+    def sweep(words):
+        old = P.ARCHIVE_GATE_WORDS
+        P.ARCHIVE_GATE_WORDS = words
+        rows = {}
+        try:
+            for sid, blob in arch.items():
+                kept, merged = P._dedupe_events(json.loads(json.dumps(blob["events"])),
+                                                kw_terms=kw.get(sid))
+                rows[sid] = (len(blob["events"]), len(kept), merged)
+        finally:
+            P.ARCHIVE_GATE_WORDS = old
+        return rows
 
-    def swallowed_at(events, threshold):
-        """The headlines that stopped being their own row at this threshold."""
-        src = json.loads(json.dumps(events))
-        kept = P._dedupe_events(src, threshold=threshold)[0]
-        survivors = {id(e) for e in kept}
-        return [headline(e) for e in src if id(e) not in survivors], len(src) - len(kept)
+    off = sweep(0)
+    on = sweep(2)
+    tot_off = sum(v[0] for v in off.values())
+    kept_off = sum(v[1] for v in off.values())
+    kept_on = sum(v[1] for v in on.values())
+    print(f"  note  the archive as published: {tot_off} rows; the plain rule keeps {kept_off}")
+    for sid in sorted(on, key=lambda k: -(off[k][0] - on[k][1])):
+        a, b, _ = off[sid]
+        c, _ = on[sid][0], on[sid][1]
+        if a - on[sid][1]:
+            print(f"        {sid:45} {a:>3} -> {on[sid][1]:>3} with the tier on")
+    ok = kept_on < kept_off
+    print(f"  [{'OK  ' if ok else 'FAIL'}] the tier folds what the plain rule does not "
+          f"({kept_off} -> {kept_on} rows) — it is wired, and it is off by default "
+          f"(ARCHIVE_GATE_WORDS = {P.ARCHIVE_GATE_WORDS})")
+    fails += 0 if ok else 1
 
-    a_gone, a_merged = swallowed_at(annex, P.ARCHIVE_SIM_THRESHOLD)
-    print(f"  note  the 2026-12-01 flood, as published: {len(annex)} rows on the annexation tracker, "
-          f"{len(annex) - a_merged} after the merge at the shipped threshold "
-          f"{P.ARCHIVE_SIM_THRESHOLD} — the rule as configured does not collapse a story covered by "
-          f"thirty outlets in thirty ways ({a_merged} folded)")
-    l_gone, l_merged = swallowed_at(annex, 0.45)
-    print(f"  note  the same archive at 0.45 folds {l_merged} — under a tenth of that story")
-    lg_gone, lg_merged = swallowed_at(gaza, 0.45)
+    ok = kept_off == tot_off
+    print(f"  [{'OK  ' if ok else 'FAIL'}] the plain rule finds no repeat row in what is already "
+          f"published ({tot_off} -> {kept_off}) — every row the tier folds is one it missed, not one "
+          "it chose to keep")
+    fails += 0 if ok else 1
 
-    # A briefing and a security-cabinet decision, printed the same day. Lowering the threshold to
-    # catch the flood loses both: measured at 0.45, each stops being its own row.
-    x = "Board of Peace briefs Trump"
-    y = "Israel approves pilot entry of foreign forces"
-    low_x = any(x.lower() in t.lower() for t in lg_gone)
-    low_y = any(y.lower() in t.lower() for t in lg_gone)
-    print(f"  note  the gaza plan archive at 0.45 folds {lg_merged}, and «{x}…» and «{y}…» both "
-          f"stop being their own rows ({low_x}, {low_y}) — a briefing and a cabinet decision, "
-          "absorbed into other coverage. That is the measured reason the threshold is not lower.")
-    def_gone, def_merged = swallowed_at(gaza, P.ARCHIVE_SIM_THRESHOLD)
-    ok = not any(x.lower() in t.lower() for t in def_gone) \
-        and not any(y.lower() in t.lower() for t in def_gone)
-    print(f"  [{'OK  ' if ok else 'FAIL'}] at the shipped threshold they stay their own rows "
-          f"({def_merged} folded in this archive)")
+    # The measured cost, named. These four pairs fold with the tier on and are not four phrasings
+    # of one happening: three of them are a statement about an event folding into the event or into
+    # another state's statement. Words cannot separate them because both rows say "churches" and
+    # "attacks"; only knowing *who acted* would, and the archive stores a publisher, not a subject.
+    annex = arch.get("israeli-annexation-of-the-west-bank", {}).get("events") or []
+    named = [("Vatican condemns Israeli settler attacks on West Bank churches",
+              "Switzerland condemns"),
+             ("Israel condemns extremist settler attacks targeting churches in West Bank",
+              "Israeli Extremists Attack 2 Palestinian Churches"),
+             ("Israeli settlers attack Catholic churches, Orthodox monastery in West Bank",
+              "Israeli settler attacks on West Bank churches spark outcry")]
+    old = P.ARCHIVE_GATE_WORDS
+    P.ARCHIVE_GATE_WORDS = 2
+    src = json.loads(json.dumps(annex))
+    kept = P._dedupe_events(src, kw_terms=kw.get("israeli-annexation-of-the-west-bank"))[0]
+    P.ARCHIVE_GATE_WORDS = old
+    still_rows = " || ".join((e.get("text") or {}).get("en", "") for e in kept).lower()
+
+    def is_row(needle):
+        return needle.lower() in still_rows
+
+    merged = [(a, b) for a, b in named if not (is_row(a) and is_row(b))]
+    for a, b in merged:
+        print(f"        merged: «{a[:46]}» + «{b[:34]}»")
+    print(f"  note  in the full tracker, {len(merged)} of the {len(named)} named pairs stop being two "
+          "rows — a statement about an event, or one state's statement, becomes the event. That is "
+          "the trade the default refuses, and it is why the tier ships off.")
+    ok = len(named) >= 3 and len(merged) >= 1
+    print(f"  [{'OK  ' if ok else 'FAIL'}] the trade is pinned to named pairs in this fixture "
+          f"({len(named)} pairs, {len(merged)} of them merge with the tier on)")
     fails += 0 if ok else 1
     return fails
+
+
+def categories_keywords():
+    """Each tracker's own keyword list, from the config this checkout has (or the example mocks)."""
+    try:
+        _cat_map, _all_ids, _core, all_kws = P.load_categories()
+        return all_kws or {}
+    except SystemExit:
+        return {}
 
 
 def main():
@@ -285,10 +336,11 @@ def main():
         fails += 0 if ok else 1
     fails += check_memory_pairs()
 
-    print("\nthe flood case: one development, eleven publishers, one morning")
+    print("the flood case: one development, eleven publishers, one morning")
     fails += check_flood()
-    print("\nthe same rule against a real news day (tests/fixtures/archive-2026-12-01-flood.json)")
-    fails += check_flood_archive()
+    print()
+    print("the lower folding tier, measured over the whole published archive")
+    fails += check_folding_tiers()
     print(f"\n{'all checks passed' if not fails else str(fails) + ' CHECK(S) FAILED'}"
           f"  (rule: title tokens vs title+snippet tokens, whichever matches better)")
     return 1 if fails else 0
