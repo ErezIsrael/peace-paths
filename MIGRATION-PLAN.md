@@ -151,7 +151,7 @@ def upload_to_cloudflare(data):
     
     import urllib.request, urllib.parse
     
-    kv_id = "badf4fb7acfe4d1c905db77ed8d5e70f"
+    kv_id = os.environ["CLOUDFLARE_KV_NAMESPACE_ID"]   # this deployment's namespace
     url = f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT}/storage/kv/namespaces/{kv_id}/bulk"
     
     with open(DATA_JSON_FILE, "rb") as f:

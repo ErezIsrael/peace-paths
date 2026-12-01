@@ -41,3 +41,18 @@ scp prompts.json categories.json taxonomy.json stakeholders.json rss-feeds.json 
 After a `git pull` on the server, files that were removed from tracking are deleted from the
 working tree — restore them from the local copy first (the operator keeps theirs in
 `~/peace-paths-local/`, and the laptop's copy lives in `local-config/`).
+
+## Where a value can come from, and which one wins
+
+Three places can hold the same variable, in this precedence order:
+
+1. `.env` next to `ai-analyze-prod.py` — read with `load_dotenv(override=True)`, so it **beats the
+   shell and the Windows user environment**. If it is missing, the loader also looks in the script's
+   parent directory once.
+2. The process or user environment (`LLAMA_CPP_URL` and `AI_MODEL` are set at Windows *User* scope on
+   the operator's laptop, which is why a checkout with no `.env` still finds an AI server).
+3. The code's own defaults — which are deliberately unusable-but-honest: `http://localhost:8080`, an
+   empty model (the server is then asked), and an empty KV namespace id (publishing is refused).
+
+A stale value in the user environment is invisible while `.env` exists, and takes over the moment
+`.env` is removed. Check both when a run talks to an unexpected model or server.
