@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.8.9';
+const APP_VERSION = 'v0.9.0';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -64,16 +64,82 @@ function t(key) {
   return lang[key] || translations.en?.[key] || key;
 }
 
-function getLangDirection() {
-  return (currentLang === 'he' || currentLang === 'ar') ? 'rtl' : 'ltr';
+/* ── The site's own identity, read from the payload ──────────────────────
+   `meta` is written by the pipeline out of site.json: what the site is called, what it promises
+   under that name, which languages it publishes and what its default is. The name and the address
+   used to be typed into the renderer, which meant the engine could not describe another site — and
+   meant a clone shipped the wrong brand. */
+let siteMeta = null;
+
+function setSiteMeta(meta) {
+  siteMeta = (meta && typeof meta === 'object') ? meta : null;
+}
+
+function metaText(field) {
+  const v = siteMeta ? siteMeta[field] : null;
+  if (typeof v === 'string') return v.trim();
+  if (v && typeof v === 'object') return String(v[currentLang] || v.en || '').trim();
+  return '';
+}
+
+// The payload's word if it has one for this language, otherwise the UI word the site ships.
+function brandName() { return metaText('name') || t('siteTitle'); }
+function taglineText() { return metaText('tagline') || t('tagline'); }
+
+// A language is offered only if the payload publishes it and the UI words cover it; a switcher that
+// offers a language the payload cannot serve shows the reader English and tells them it is Arabic.
+function availableLanguages() {
+  const words = Object.keys(translations || {});
+  const published = siteMeta && Array.isArray(siteMeta.languages)
+    ? siteMeta.languages.map((l) => String(l).toLowerCase()) : null;
+  const list = published ? published.filter((l) => words.includes(l)) : words;
+  return list.length ? list : (words.length ? words : ['en']);
+}
+
+// One storage key per site, keyed by the slug in meta, so two trackers served from the same browser
+// do not overwrite each other's language. The pre-rename key is still read for one release.
+const LEGACY_LANG_KEY = 'peace-paths-lang';
+function langStorageKey() {
+  const slug = siteMeta && typeof siteMeta.slug === 'string' ? siteMeta.slug : '';
+  return `${slug || 'papertrail'}-lang`;
+}
+
+/* Take the identity out of the payload and make the page match it. Called once the payload is in
+   hand: until then the page is dressed with the words in translations.json, which is what a first
+   paint has to use, and it is also why the language buttons are rebuilt here — they were built from
+   the UI words, and only the payload says which languages this site publishes. */
+function applySiteMeta() {
+  setSiteMeta(data ? data.meta : null);
+  initLanguageSwitcher();
+  // Until the payload arrived, the language could only be guessed from the browser. The payload
+  // declares one, and that declaration outranks the guess — unless the reader has already chosen,
+  // in which case their choice wins and is left exactly where they left it.
+  const chosen = localStorage.getItem(langStorageKey()) || localStorage.getItem(LEGACY_LANG_KEY)
+    || (new URLSearchParams(window.location.search).get('lang') || '');
+  if (!chosen || !availableLanguages().includes(currentLang)) currentLang = detectLanguage();
+  applyLanguage(currentLang);
+}
+
+// Direction is a property of the language, not of this site: any right-to-left language the payload
+// lists must render rtl, or a future language arrives broken.
+const RTL_LANGS = new Set(['ar', 'dv', 'fa', 'he', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi']);
+const LANGUAGE_LABELS = {
+  ar: '\u0627\u0644\u0639\u0631\u0628\u064a\u0629', de: 'Deutsch', en: 'English', es: 'Espa\u00f1ol',
+  fr: 'Fran\u00e7ais', he: '\u05e2\u05d1\u05e8\u05d9\u05ea', it: 'Italiano', pl: 'Polski',
+  pt: 'Portugu\u00eas', ru: '\u0420\u0443\u0441\u0441\u043a\u0438\u0439', tr: 'T\u00fcrk\u00e7e',
+  uk: '\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430',
+};
+
+function getLangDirection(lang) {
+  return RTL_LANGS.has(lang || currentLang) ? 'rtl' : 'ltr';
 }
 
 function applyLanguage(lang) {
   currentLang = lang;
   document.documentElement.lang = lang;
   document.documentElement.dir = getLangDirection();
-  localStorage.setItem('peace-paths-lang', lang);
-  document.title = t('siteTitle');
+  localStorage.setItem(langStorageKey(), lang);
+  document.title = brandName();
 
   // Update language switcher
   document.querySelectorAll('.lang-btn').forEach(btn => {
@@ -82,9 +148,9 @@ function applyLanguage(lang) {
 
   // Update static UI elements
   const logoText = document.getElementById('logoText');
-  if (logoText) logoText.textContent = t('siteTitle');
+  if (logoText) logoText.textContent = brandName();
   const tagline = document.querySelector('.tagline');
-  if (tagline) tagline.textContent = t('tagline');
+  if (tagline) tagline.textContent = taglineText();
   const infoBtn = document.getElementById('infoBtn');
   if (infoBtn) infoBtn.textContent = `ℹ ${t('howItWorks')}`;
   const modalClose = document.getElementById('modalClose');
@@ -150,20 +216,28 @@ function applyLanguage(lang) {
 }
 
 function detectLanguage() {
-  // Check localStorage first
-  const saved = localStorage.getItem('peace-paths-lang');
-  if (saved && translations[saved]) return saved;
+  const offered = availableLanguages();
 
-  // Check URL param
+  // A choice the reader already made, under this site's own key or the one written before keys
+  // were per-site.
+  const saved = localStorage.getItem(langStorageKey()) || localStorage.getItem(LEGACY_LANG_KEY);
+  if (saved && offered.includes(saved)) return saved;
+
   const params = new URLSearchParams(window.location.search);
-  const urlLang = params.get('lang');
-  if (urlLang && translations[urlLang]) return urlLang;
+  const urlLang = (params.get('lang') || '').toLowerCase();
+  if (offered.includes(urlLang)) return urlLang;
 
-  // Check browser preference (only for he/ar, default to Hebrew otherwise)
-  const browser = navigator.language.slice(0, 2);
-  if (browser === 'he' || browser === 'ar') return browser;
+  // The language the site declares outranks a guess from the visitor's locale: "this site speaks
+  // Hebrew first" is the operator's answer, not something to infer. The browser is consulted only
+  // when nothing declares anything — which is what an English-only site needs, and it is then asked
+  // for a language the payload actually publishes.
+  const declared = siteMeta ? String(siteMeta.defaultLanguage || '').toLowerCase() : '';
+  if (offered.includes(declared)) return declared;
 
-  return currentLang;
+  const browser = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  if (offered.includes(browser)) return browser;
+
+  return offered[0];
 }
 
 /* ── Helpers ─────────────────────────────────────────── */
@@ -288,6 +362,7 @@ async function loadData() {
   if (fresh && fresh.payload) {
     data = fresh.payload;
     dataServedFrom = fresh.servedFrom;
+    applySiteMeta();
     renderAll(data);
     return;
   }
@@ -404,26 +479,16 @@ function renderMomentum(momentum) {
   const cfg = MOMENTUM_ICONS[momentum.direction] || MOMENTUM_ICONS.stable;
   banner.className = `momentum-banner ${cfg.cls}`;
 
-  // Build counts from solutions
-  const solutions = data.solutions || [];
-  const counts = { advancing: 0, stable: 0, stalling: 0 };
-  solutions.forEach(s => { if (counts.hasOwnProperty(s.direction)) counts[s.direction]++; });
-
-  // Pick the right welcome text variant
-  const key = momentum.direction === 'advancing' ? 'welcomeTextPositive'
-            : momentum.direction === 'stalling' ? 'welcomeTextNegative'
-            : 'welcomeTextMixed';
-  let text = t(key)
-    .replace('{advancing}', counts.advancing)
-    .replace('{stable}', counts.stable)
-    .replace('{stalling}', counts.stalling);
-
-  // Render as two paragraphs (split on blank line)
+  // One owner for a sentence that reports a measurement: the pipeline. `overallMomentum.summary` is
+  // assembled from this site's own words (vocabulary.json), in the site's own languages. The browser
+  // used to recount the directions out of solutions[] and build a second sentence out of
+  // translations.json — two owners, and the two counts had already drifted apart once. The greeting
+  // above it is voice, not measurement, and stays in translations.json.
   const welcomeEl = document.getElementById('welcomeText');
   const summaryEl = document.getElementById('momentumSummary');
-  const parts = text.split('\n\n');
-  welcomeEl.textContent = parts[0] || '';
-  summaryEl.textContent = parts[1] || '';
+  const said = getLangText(momentum.summary, '') || getLangText(momentum.label, '');
+  welcomeEl.textContent = t('missionText');
+  summaryEl.textContent = said;
 }
 
 /* ── Activity Feed ───────────────────────────────────── */
@@ -1217,11 +1282,13 @@ function initLanguageSwitcher() {
   const container = document.getElementById('langSwitcher');
   if (!container) return;
 
-  const langs = [
-    { code: 'en', label: 'English', dir: 'ltr' },
-    { code: 'he', label: 'עברית', dir: 'rtl' },
-    { code: 'ar', label: 'العربية', dir: 'rtl' },
-  ];
+  // Whatever the payload publishes and the words cover — no more, no fewer. An English-only site
+  // gets one button, and it is not the Hebrew one.
+  const langs = availableLanguages().map((code) => ({
+    code,
+    label: LANGUAGE_LABELS[code] || code,
+    dir: RTL_LANGS.has(code) ? 'rtl' : 'ltr',
+  }));
 
   container.innerHTML = '';
   langs.forEach(l => {
@@ -1438,6 +1505,7 @@ setInterval(async () => {
       dataServedFrom = res.headers.get('X-Peace-Paths-Data') || 'kv';
       if (fresh.lastUpdated !== data.lastUpdated) {
         data = fresh;
+        applySiteMeta();
         renderAll(fresh);
       } else {
         renderFreshness();

@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Brand and social preview tags are the one place this file still carries the site's own
+         identity, and deliberately so: a crawler that does not run JavaScript must read the real
+         name here, and app.js overwrites it from the payload's `meta` the moment data arrives. When
+         the frontend is generated from the engine template, `pt publish` substitutes these tags from
+         site.json instead of leaving a placeholder for JavaScript to fix. -->
     <title>Peace Paths — נתיבי השלום</title>
     <meta name="description" content="מעקב אחרי יוזמות שלום קונקרטיות במזרח התיכון: מה קרה השבוע, לאן הגיעו, ומה הצעד הבא. Tracking concrete peace initiatives in the Middle East with layered narratives.">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛤</text></svg>">
@@ -37,7 +42,7 @@
     </script>
     <!-- The default UI is Hebrew: fetch its font subset immediately. -->
     <link rel="preload" href="./fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=0.8.9">
+    <link rel="stylesheet" href="styles.css?v=0.9.0">
 </head>
 <body>
     <a href="#solutionsGrid" class="skip-link">דלגו לפתרונות</a>
@@ -47,7 +52,7 @@
         <header class="header" aria-label="Header">
             <div>
                 <h1 class="logo"><a href="#">🕊 <span id="logoText">Peace Paths</span></a></h1>
-                <div class="tagline">לאן מכוונות מאמצי השלום</div>
+                <div class="tagline" id="taglineText">לאן מכוונות מאמצי השלום</div>
             </div>
             <div class="header-right">
                 <span class="last-updated" id="lastUpdated"></span>
@@ -127,6 +132,6 @@
         </div>
     </div>
 
-    <script src="app.js?v=0.8.9"></script>
+    <script src="app.js?v=0.9.0"></script>
 </body>
 </html>
