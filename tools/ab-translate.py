@@ -161,7 +161,8 @@ def assemble(rules_block, glossaries):
 
 def generic_template():
     return ("Translate each English news line to BOTH Hebrew and Arabic.\n\n"
-            "Input (JSON array): {input_json}\n\n" + SHAPE + "\n\n" + GENERIC_RULES)
+            "Input (JSON array): {input_json}\n\n" + SHAPE + "\n\n" + GENERIC_RULES +
+            "\n{he_glossary}\n{ar_glossary}")
 
 
 def fill(tpl, glossaries, chunk):
@@ -239,6 +240,10 @@ def main():
     ap.add_argument("--chunk", type=int, default=5)
     ap.add_argument("--payload", default="https://peace-paths.pages.dev/data.json")
     ap.add_argument("--out", default=os.path.join(os.environ.get("TEMP", "/tmp"), "ab-translate.json"))
+    ap.add_argument("--with-b", action="store_true",
+                    help="also spend inference on the assembled-rules variant; it is built to be "
+                         "byte-identical to the control, which the tool checks without calling the "
+                         "model, so this is usually unnecessary")
     args = ap.parse_args()
 
     P = load_engine()
@@ -254,7 +259,10 @@ def main():
     # corpus: lines the site really translates, plus lines built to tempt the banned calques
     payload = load_payload(args.payload)
     real = []
-    for ev in payload.get("recentEvents", []):
+    sources = list(payload.get("recentEvents", []))
+    for sol in payload.get("solutions", []):
+        sources.extend(sol.get("events", []))
+    for ev in sources:
         t = (ev.get("text") or {}).get("en") or ""
         if 40 < len(t) < 300:
             real.append(t)
@@ -297,12 +305,24 @@ def main():
     variants = [
         ("A-inline", system_inline, user_inline, glossaries),
         ("A2-inline", system_inline, user_inline, glossaries),
-        ("B-assembled", system_inline, b_tpl, glossaries),
+        *([( "B-assembled", system_inline, b_tpl, glossaries)] if args.with_b else []),
         ("C-generic", GENERIC_SYSTEM, generic_template(), glossaries),
         ("D-generic+bans", GENERIC_SYSTEM, generic_template(), glos_with_bans),
     ]
 
     all_recs = []
+    # Guard, because this harness once quietly measured the same prompt twice: two variants that
+    # send an identical prompt prove nothing, and the difference is invisible in the counters.
+    filled_prompts = [(name, fill(tpl, gl, [corpus[0]])) for name, _sys, tpl, gl in variants]
+    for i in range(1, len(filled_prompts)):
+        if filled_prompts[i][1] == filled_prompts[0][1]:
+            print(f"  ⚠ {filled_prompts[i][0]} sends the identical prompt to {filled_prompts[0][0]} "
+                  "— the comparison between them measures nothing")
+    term_here = glossaries[0][:24]
+    print("prompts: " + ", ".join(
+        f"{n}={len(f)}chars{'' if term_here not in f else '+terms'}"
+        for n, f in filled_prompts))
+
     for name, system, tpl, gl in variants:
         recs = []
         for chunk in chunks:
@@ -323,12 +343,22 @@ def main():
     for r in all_recs:
         by[r["variant"]].append(r)
     print(f"{'variant':18s} {'he_ok':>7s} {'ar_ok':>7s} {'bans':>5s} {'glossary':>10s} {'bad':>5s}")
+    per_word = collections.defaultdict(collections.Counter)
     for name, rs in by.items():
         hit = sum(glossary_score(r, pairs)[0] for r in rs)
         need = sum(glossary_score(r, pairs)[1] for r in rs)
         print(f"{name:18s} {sum(r['he_ok'] for r in rs):7d} {sum(r['ar_ok'] for r in rs):7d} "
               f"{sum(count_bans(r, bans) for r in rs):5d} {hit:5d}/{need:<4d} "
               f"{sum(1 for r in rs if not r['he_ok'] or not r['ar_ok']):5d}")
+        for r in rs:
+            for word, rx in bans:
+                field = r["he"] if re.match(r"[\u0590-\u05ff]", word) else r["ar"]
+                if rx.search(field):
+                    per_word[name][word] += 1
+    print("which calques came back:")
+    for name in by:
+        if per_word[name]:
+            print(f"  {name:16s} " + ", ".join(f"{w} x{c}" for w, c in per_word[name].most_common()))
     print(f"\nfull outputs: {args.out}")
 
 
