@@ -45,6 +45,23 @@ ENGINE = os.path.join(ROOT, "ai-analyze-prod.py")
 DATA_URL = None  # resolved from the payload the site publishes; see --payload
 
 
+def load_payload(src):
+    """The corpus comes from a published payload or a local copy of one. A pinned file makes a
+    later A/B comparable line for line, so `--payload app/data.json` is the reproducible option."""
+    if src and not src.startswith("http"):
+        return json.load(io.open(src, encoding="utf-8"))
+    import urllib.request
+    req = urllib.request.Request(src, headers={"User-Agent": "papertrail-ab-translate/1.0"})
+    try:
+        return json.load(urllib.request.urlopen(req, timeout=30))
+    except Exception as e:
+        local = os.path.join(ROOT, "app", "data.json")
+        if os.path.exists(local):
+            print(f"  payload fetch failed ({e}); using the local copy {local}")
+            return json.load(io.open(local, encoding="utf-8"))
+        raise
+
+
 def load_engine():
     spec = importlib.util.spec_from_file_location("pipeline", ENGINE)
     P = importlib.util.module_from_spec(spec)
@@ -235,8 +252,7 @@ def main():
           f"{len(pairs)} glossary pairs")
 
     # corpus: lines the site really translates, plus lines built to tempt the banned calques
-    import urllib.request
-    payload = json.load(urllib.request.urlopen(args.payload, timeout=30))
+    payload = load_payload(args.payload)
     real = []
     for ev in payload.get("recentEvents", []):
         t = (ev.get("text") or {}).get("en") or ""
@@ -298,7 +314,9 @@ def main():
               f"he {sum(r['he_ok'] for r in recs)}/{len(recs)}  "
               f"ar {sum(r['ar_ok'] for r in recs)}/{len(recs)}  "
               f"banned {sum(count_bans(r, bans) for r in recs)}  glossary {hit}/{need}")
-        io.open(args.out, "w", encoding="utf-8").write(json.dumps(all_recs, ensure_ascii=False, indent=1))
+        io.open(args.out, "w", encoding="utf-8").write(json.dumps(
+            {"corpus": corpus, "banned": [w for w, _ in bans],
+             "glossary_pairs": pairs, "records": all_recs}, ensure_ascii=False, indent=1))
 
     print("\n=== summary ===")
     by = collections.defaultdict(list)
