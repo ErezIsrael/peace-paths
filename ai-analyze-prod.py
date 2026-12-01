@@ -3292,6 +3292,21 @@ def _load_translation_cache():
         if isinstance(loaded, dict):
             _translation_cache = {k: v for k, v in loaded.items()
                                   if isinstance(k, str) and isinstance(v, str) and v}
+            # A cached translation is a decision this site made in the past. If the site later
+            # decides a word is wrong, the cache must not serve the old answer forever: entries
+            # carrying a forbidden term are dropped and retranslated, so vocabulary.json governs
+            # accumulated state and not only fresh output.
+            forbidden = [src for pairs in load_vocabulary()["calque_repairs"].values()
+                         for src, _to in pairs]
+            if forbidden:
+                stale = [k for k, v in _translation_cache.items()
+                         if any(w in v for w in forbidden)]
+                for k in stale:
+                    del _translation_cache[k]
+                if stale:
+                    print(f"  ⚠ Translation cache: {len(stale)} "
+                          f"{'entry' if len(stale) == 1 else 'entries'} dropped for carrying a term "
+                          "this site forbids — retranslating")
             print(f"♻\ufe0f Translation cache: {len(_translation_cache)} entries loaded")
     except FileNotFoundError:
         pass

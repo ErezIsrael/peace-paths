@@ -207,6 +207,47 @@ def main():
                    ["\u05d0\u05e0\u05e7\u05e1\u05d9\u05d5\u05ea", "\u05e1\u05d9\u05e4\u05d5\u05d7\u05d9\u05dd"]],
             "ar": [["\u0623\u0646\u0643\u0633\u064a\u0627", "\u0636\u0645"]]})
 
+    print("what the translation rules forbid, and what the engine can repair")
+    rules_txt = (P.load_prompts().get("translation") or {}).get("rules", "") or ""
+
+    forb = {"he": set(), "ar": set()}
+    # The bans sit in prose the site writes. Split on the language marker, drop the parenthetical
+    # hints ("סנקציה (use סנקציות)" names the ban and its fix), then read words by script.
+    for line in rules_txt.splitlines():
+        if "instead):" not in line:
+            continue
+        tail = line.split("instead):", 1)[1]
+        heb_part, _, arab_part = tail.partition("Banned in Arabic:")
+        for lang, chunk in (("he", heb_part), ("ar", arab_part)):
+            chunk = re.sub(r"\([^)]*\)", " ", chunk)
+            rng = "\u0590-\u05ff" if lang == "he" else "\u0600-\u06ff"
+            forb[lang] |= set(re.findall(f"[{rng}]{{2,}}", chunk))
+    repaired = {lang: {pair[0] for pair in rep.get(lang, [])} for lang in ("he", "ar")}
+    # A term can be forbidden in the rules or in the term list ("Annexation -> סיפוח (NOT אנקסיה)"),
+    # and both are the site's words. The engine only repairs what one of them forbids.
+    nots = {}
+    for lang in ("he", "ar"):
+        txt = (P.load_prompts().get("translation") or {}).get(f"{lang}_glossary", "") or ""
+        got = set()
+        for m in re.finditer(r"\((?:NOT|not)\s*([^)]+)\)", txt):
+            got |= {t for t in re.split(r"[\s,]+", m.group(1).strip()) if t}
+        nots[lang] = got
+    for lang in ("he", "ar"):
+        if not forb[lang]:
+            continue
+        allowed = forb[lang] | nots[lang]
+        gap = sorted(allowed - repaired.get(lang, set()))
+        print(f"  note  {lang}: {len(allowed)} calques forbidden in words "
+              f"({len(forb[lang])} in the rules, {len(nots[lang])} in the term list, "
+              f"{len(forb[lang] & nots[lang])} in both), "
+              f"{len(allowed) - len(gap)} of them also repaired by vocabulary.json"
+              + (f" — no repair pair for: {', '.join(gap)}" if gap else ""))
+    check("every term the site repairs is also forbidden by its words, so prompt and code agree",
+          all(repaired.get(lang, set()) <= (forb[lang] | nots[lang])
+              for lang in ("he", "ar") if forb[lang] or nots[lang]),
+          str({l: sorted(repaired.get(l, set()) - (forb[l] | nots[l]))
+               for l in ("he", "ar") if forb[l] or nots[l]}))
+
     print("the engine keeps no reader-facing sentences of its own")
     # String constants containing Hebrew or Arabic *words* are the site's voice, and it must live in
     # config. Two exemptions are mechanism rather than voice, and both are named and countable:
