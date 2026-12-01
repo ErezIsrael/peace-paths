@@ -54,6 +54,12 @@ which made every verification run against it meaningless. Point it elsewhere wit
 
 **If verification fails:** Fix the issue, bump version again, commit, push, and re-verify. Do not declare the task complete.
 
+**Before pushing any pipeline change, run the whole battery:** `python tools/run-checks.py` (add
+`--live` for the checks that call the model or the published site). It runs every checker in this
+repo, prints the verdict of each, and exits with the number of failures — so "all green" is one
+command and one number rather than eight commands and a memory of which ones read real config, which
+read example config, and which read a fixture.
+
 **Rules:**
 - **NEVER commit `app/data.json`** to Git — served from KV.
 - **NEVER deploy frontend via `npx wrangler pages deploy`** — use GitHub push only.

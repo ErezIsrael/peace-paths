@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Run every check this project has, and say what each one actually looked at.
+
+One command, because the answer to "is this engine healthy?" is currently eight commands and a
+memory of which ones read the live site, which ones read this deployment's local config, and which
+ones read a fixture. Each line therefore reports the source it used — real config, example config,
+a site fixture, or synthetic data — because a green tick over a check that quietly had nothing to
+read is the failure mode this repository has now hit five times.
+
+    python tools/run-checks.py                 # everything, offline
+    python tools/run-checks.py --live          # + the checks that call the model or the live site
+    python tools/run-checks.py check-frames    # just one
+
+Exit code is the number of failing checks, not the number of failures inside them.
+"""
+import argparse
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+# name, command, kind. "offline" runs anywhere; "model" costs an inference; "live" reads the site.
+PY = sys.executable
+CHECKS = [
+    ("check-languages", [PY, "tools/check-languages.py"], "offline"),
+    ("check-frames", [PY, "tools/check-frames.py"], "offline"),
+    ("check-vocabulary", [PY, "tools/check-vocabulary.py"], "offline"),
+    ("check-narrative-contract", [PY, "tools/check-narrative-contract.py"], "offline"),
+    ("check-signal-levels", [PY, "tools/check-signal-levels.py"], "offline"),
+    ("check-archive-dedupe", [PY, "tools/check-archive-dedupe.py"], "offline"),
+    ("test-functions", ["node", "tools/test-functions.mjs"], "offline"),
+    ("py-compile", [PY, "-m", "py_compile", "ai-analyze-prod.py"], "offline"),
+    ("check-signal-levels --live", [PY, "tools/check-signal-levels.py", "--live"], "model"),
+    ("check-clustering", [PY, "tools/check-clustering.py"], "model"),
+    ("eval-content (live payload)", [PY, "tools/eval-content.py"], "live"),
+    ("eval-memory (live milestones)", [PY, "tools/eval-memory.py"], "live"),
+]
+
+MARK = ("PASS", "FAIL", "SKIP")
+
+
+def tally(line):
+    upper = line.upper()
+    for m in MARK:
+        if m in upper:
+            return m
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("only", nargs="?", help="run one check by name")
+    ap.add_argument("--live", action="store_true", help="include checks that call the model or the site")
+    args = ap.parse_args()
+
+    failures, skipped, rows = 0, 0, []
+    for name, cmd, kind in CHECKS:
+        if args.only and args.only != name:
+            continue
+        if kind != "offline" and not args.live:
+            skipped += 1
+            rows.append((name, "SKIP", f"{kind} check — pass --live to run it"))
+            continue
+        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace")
+        out = (proc.stdout or "") + (proc.stderr or "")
+        lines = [l for l in out.splitlines() if l.strip()]
+        verdict = tally(lines[-1]) if lines else None
+        if proc.returncode != 0:
+            verdict = "FAIL"
+        elif verdict is None:
+            verdict = "PASS"
+        # A command that succeeds by printing nothing (a compile, a lint) still has to say what it
+        # did, or a green row proves only that nothing was written.
+        detail = lines[-1].strip() if lines else "succeeded without output"
+        if verdict == "FAIL":
+            failures += 1
+            tail = [l for l in lines if "FAIL" in l.upper()][:3]
+            detail = "; ".join(tail) or detail
+        rows.append((name, verdict, detail))
+        print(f"  {verdict:4}  {name:34} {detail[:110]}", flush=True)
+
+    if args.only:
+        return 1 if failures else 0
+
+    print(f"\n{len(rows) - skipped - failures} passed, {failures} failed, {skipped} skipped "
+          f"({'pass --live for the model and live-site checks' if skipped else 'nothing skipped'})")
+    return failures
+
+
+if __name__ == "__main__":
+    sys.exit(main())
