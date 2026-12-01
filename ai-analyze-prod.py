@@ -105,7 +105,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.7.0-tracker-frames"
+SCRIPT_VERSION = "3.7.1-archive-flood-folds"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -286,6 +286,9 @@ TUNABLES = {
                                   "kind": int, "up": "rows further apart in time can still be recognised as one development"},
     "archive_max_passes":        {"const": "ARCHIVE_DEDUP_MAX_PASSES", "default": 4, "range": (1, 10), "kind": int,
                                   "up": "the merge keeps looking for pairs, one pass at a time"},
+    "archive_chain_floor":       {"const": "ARCHIVE_CHAIN_FLOOR", "default": 0.6, "range": (0.0, 1.0), "kind": float,
+                                  "up": "a row must resemble every member of a group, not just its combined wording, "
+                                        "before it joins — 0 allows folding through a bridging headline"},
     "milestone_window_hours":    {"const": "MILESTONE_WINDOW_HOURS", "default": 36, "range": (1, 24 * 14), "kind": int,
                                   "up": "a turning point re-proposed later is still recognised as the same one"},
     "milestone_sim_threshold":   {"const": "MILESTONE_SIM_THRESHOLD", "default": 0.20, "range": (0.01, 1.0),
@@ -4946,6 +4949,9 @@ def _absorb_event(host, incoming, source_profiles=None):
 ARCHIVE_SIM_THRESHOLD = 0.55      # stricter than clustering: a false merge deletes an event
 ARCHIVE_DEDUP_WINDOW_HOURS = 24 * 8
 ARCHIVE_DEDUP_MAX_PASSES = 4
+# A row may only join a group if it also resembles every row already in it, as a fraction of the
+# similarity threshold. 0 turns the guard off and returns to comparing merged token bags alone.
+ARCHIVE_CHAIN_FLOOR = 0.6
 
 
 def _group_doc(idxs, docs):
@@ -4964,16 +4970,48 @@ def _group_doc(idxs, docs):
             "norm": docs[idxs[0]]["norm"]}
 
 
+def _docs_alike(ga, gb, docs, wt, threshold):
+    """May these two groups be folded into one development?
+
+    The group comparison merges token bags, which is what lets one development swallow a *different*
+    one printed the same day. Measured on the live archive of 2026-12-01 at a threshold of 0.45:
+    "Board of Peace briefs Trump on Gaza plan progress" and "Israel approves pilot entry of foreign
+    forces into Gaza to disarm Hamas" are two happenings; the compound headline "Board of Peace
+    officials brief Trump as Israel approves deployment of foreign forces" is similar to each of them,
+    and a merged token bag lets it bridge the two into one row.
+
+    So the merged bags must be similar **and** no member of one group may be unrelated to a member of
+    the other: a cross-pair under ARCHIVE_CHAIN_FLOOR x threshold says the two groups hold rows that
+    are not the same development, however alike their combined vocabulary looks.
+    """
+    if _doc_sim(_group_doc(ga, docs), _group_doc(gb, docs), wt) < threshold:
+        return False
+    floor = threshold * ARCHIVE_CHAIN_FLOOR
+    if floor <= 0:
+        return True
+    for i in ga:
+        for j in gb:
+            if _doc_sim(docs[i], docs[j], wt) < floor:
+                return False
+    return True
+
+
 def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=None):
     """Resolve one development once per archive, oldest coverage as the survivor.
 
     Two properties this has to have, both learned from the live archive:
-    - **iterate to a fixed point.** IDF weights are computed over the rows in front of
-      them, so duplicate phrasings drag each other's weight down; once the first fold
-      removes them, the same rule finds pairs the first pass missed (measured: passes of
-      3 then 0 on the Gaza tracker). One pass is not enough.
-    - **merge groups, not rows**, so an absorbed phrasing keeps counting towards the
-      survivor (see _group_doc).
+    - **fold every pair a pass can fold.** One story, thirty outlets: on 2026-12-01 the annexation
+      tracker published 42 rows for one wave of settler church arsons and its reactions, and the
+      archive rule folding one pair per pass could undo four of them per run. A pass now takes every
+      pair it accepts — a group joins one fold per pass, so chains still wait for the re-weighted
+      sweep that follows.
+    - **iterate to a fixed point.** IDF weights are computed over the rows in front of them, so
+      duplicate phrasings drag each other's weight down; once the first fold removes them, the same
+      rule finds pairs the first pass missed (measured: passes of 3 then 0 on the Gaza tracker).
+      One pass is not enough.
+    - **merge groups, not rows**, so an absorbed phrasing keeps counting towards the survivor (see
+      _group_doc) — but only when no member of one group is unrelated to a member of the other, which
+      is what a merged token bag hides (see _docs_alike).
 
     The threshold stays at 0.55 for a reason: at 0.50 the rule merged "Kazakhstan's
     pharmaceutical ambitions could shape Israel's next chapter in the Abraham Accords"
@@ -5005,27 +5043,31 @@ def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=No
         def wt(term, _df=df, _n=n):
             return 1.0 / (1.0 + _df[term] / _n)
 
-        hit = None
+        used = set()
+        folded_any = False
         for a in range(len(keys)):
             for b in range(a + 1, len(keys)):
                 ka, kb = keys[a], keys[b]
+                if ka in used or kb in used:
+                    continue
                 dates = [events[i].get("date") or "" for i in groups[ka] + groups[kb]]
                 if _hours_between(min(dates), max(dates)) > window_hours:
                     continue
-                if _doc_sim(_group_doc(groups[ka], docs), _group_doc(groups[kb], docs), wt) >= threshold:
-                    hit = (ka, kb)
-                    break
-            if hit:
-                break
-        if not hit:
+                if not _docs_alike(groups[ka], groups[kb], docs, wt, threshold):
+                    continue
+                # A group joins one fold per pass. Chains are what the next re-weighted sweep is
+                # for: A~B and B~C may be true while A~C is not, and folding all three in one pass
+                # would decide by the order the pairs were enumerated.
+                used.update((ka, kb))
+                host = events[groups[ka][0]]
+                for j in groups[kb]:
+                    _absorb_event(host, events[j], source_profiles)
+                    merged += 1
+                groups[ka].extend(groups[kb])
+                groups[kb] = []
+                folded_any = True
+        if not folded_any:
             break
-        ka, kb = hit
-        host = events[groups[ka][0]]
-        for j in groups[kb]:
-            _absorb_event(host, events[j], source_profiles)
-            merged += 1
-        groups[ka].extend(groups[kb])
-        groups[kb] = []
         groups = [g for g in groups if g]
     kept = [events[g[0]] for g in groups]
     kept.sort(key=lambda e: e.get("date") or "", reverse=True)

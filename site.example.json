@@ -12,6 +12,7 @@
   ],
   "default_language": "en",
   "tuning": {
+    "archive_chain_floor": 0.6,
     "archive_max_passes": 4,
     "archive_sim_threshold": 0.55,
     "archive_window_hours": 192,

@@ -1,0 +1,3373 @@
+{
+ "_note": "Snapshot of the live archives of 2026-12-01, the day one story — a wave of settler arson attacks on West Bank churches and the reactions to it — filled 42 of the 77 rows on the annexation tracker. Fixture for the archive merge: how a flood collapses, and how the chain guard stops a compound headline bridging two different developments.",
+ "solutions": [
+  {
+   "id": "israeli-annexation-of-the-west-bank",
+   "events": [
+    {
+     "date": "2026-12-01T20:35:45+00:00",
+     "text": {
+      "en": "Police launch special investigation into suspected arson, vandalism at West Bank Christian sites",
+      "he": "המשטרה פתחה בחקירה מיוחדת על חשד להצתות וונדליזם באתרים נוצריים בגדה המערבית",
+      "ar": "الشرطة تفتح تحقيقاً خاصاً حول شبهة حرق عمد وتخريب في مواقع مسيحية بالضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/defense-news/article-916781",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T19:14:46+02:00",
+     "text": {
+      "en": "Palestinian Christians watch Israeli settlers torch their churches and wait for a miracle",
+      "he": "נוצרים פלסטינים צופים במתיישבים ישראליים מציתים את כנסיותיהם ומחכים לנס",
+      "ar": "مسيحيون فلسطينيون يشاهدون المستوطنين الإسرائيليين يحرقون كنائسهم وينتظرون معجزة"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/israel-news/haaretz-today/2026-12-01/ty-article/.highlight/palestinian-christians-watch-their-churches-burn-and-wait-for-a-miracle/000001a2-3213-df92-a1ff-73ff65a40000",
+     "type": "opinion",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T18:56:27+00:00",
+     "text": {
+      "en": "UN ‘shocked and appalled’ by Israeli occupier attacks on churches in West Bank",
+      "he": "האו\"ם: 'מזועזעים ומבוהלים' מתקיפות ישראליות על כנסיות בגדה",
+      "ar": "الأمم المتحدة: 'مصدومة ومذعورة' من هجمات إسرائيلية على كنائس في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261201-un-shocked-and-appalled-by-israeli-occupier-attacks-on-churches-in-west-bank/",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "20-point-gaza-peace-plan"
+     ],
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T18:32:26+00:00",
+     "text": {
+      "en": "EU considers new West Bank sanctions over extremist Israeli settler arson attacks, Italian FM says",
+      "he": "שר החוץ האיטלקי: האיחוד האירופי שוקל סנקציות חדשות על הגדה המערבית בעקבות הצתות של מתנחלים קיצוניים",
+      "ar": "وزير الخارجية الإيطالي: الاتحاد الأوروبي يدرس فرض عقوبات جديدة على الضفة الغربية بسبب هجمات حرق متعمد من قبل مستوطنين متطرفين"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/article-916764",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T18:16:19+00:00",
+     "text": {
+      "en": "Pastor’s defiant message after Israeli settlers attack his church",
+      "he": "כומר מוסר מסר של התנגדות לאחר שתוקפים מתנחלים תקפו את כניסתו",
+      "ar": "رسالة تحدٍّ من القس بعد هجوم المستوطنين على كنيسته"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/pastors-defiant-message-after-israeli-settlers-attack-his-church?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:34:27+00:00",
+     "text": {
+      "en": "Israeli settlers attack Palestinian church in occupied West Bank – video",
+      "he": "מתיישבים ישראליים תקפו כנסייה פלסטינית בגדה המערבית – סרטון",
+      "ar": "مستوطنون إسرائيليون يهاجمون كنيسة فلسطينية في الضفة الغربية المحتلة – فيديو"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/video/2026/dec/01/israeli-settlers-attack-palestinian-church-in-occupied-west-bank-video",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "geneva-initiative"
+     ],
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:33:21+00:00",
+     "text": {
+      "en": "הצתת הכנסיות ביו\"ש: הוקם צוות חקירה מיוחד לאיתור החשודים ולמעצרם",
+      "he": "הצתת כנסיות ביהודה ושומרון: הוקם צוות חקירה מיוחד לאיתור החשודים ולמעצרם",
+      "ar": "إحراق الكنائس في الضفة الغربية: تشكيل فريق تحقيق خاص لتحديد المشتبه بهم واعتقالهم"
+     },
+     "sentiment": "neutral",
+     "source": "Walla",
+     "link": "https://www.walla.co.il/news/israel/383964048",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:32:11+00:00",
+     "text": {
+      "en": "Palestinian president orders restoration of church, mosque torched by Israeli occupiers in West Bank",
+      "he": "הנשיא הפלסטיני הורה לשקם כנסייה ומסגד שהוצתו על ידי כוחות הכיבוש הישראליים בגדה המערבית",
+      "ar": "الرئيس الفلسطيني يأمر بإعادة إعمار كنيسة ومسجد أحرقهما المحتلون الإسرائيليون في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261201-palestinian-president-orders-restoration-of-church-mosque-torched-by-israeli-occupiers-in-west-bank/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:26:34+00:00",
+     "text": {
+      "en": "Amid uproar, Israel to give NIS 1m to repair Taybeh church damaged by settler attack",
+      "he": "לאחר הסערה, ישראל תשקיע מיליון שקלים בתיקון כנסיית טייבה שנפגעה בתקיפת מתנחלים",
+      "ar": "وسط الجدل، إسرائيل تخصص مليون شيكل لإصلاح كنيسة طيبة التي تضررت من هجوم المستوطنين"
+     },
+     "sentiment": "negative",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/amid-uproar-israel-to-give-nis-1m-to-repair-taybeh-church-damaged-by-settler-attack/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:18:16+00:00",
+     "text": {
+      "en": "An Eisenkot government will give Democrats a partner for change in Israel",
+      "he": "ממשלת איזנקוט תעניק לדמוקרטים שותף לשינוי בישראל",
+      "ar": "حكومة أشكنازي ستوفر للديمقراطيين شريكاً للتغيير في إسرائيل"
+     },
+     "sentiment": "negative",
+     "source": "The Forward",
+     "link": "https://forward.com/opinion/865795/eisenkot-government-israel-democrats-jeffries/",
+     "type": "opinion",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:16:25+00:00",
+     "text": {
+      "en": "״בן־גוריון מתהפך בקברו״: שיקלי במתקפה על יאיר גולן",
+      "he": "\"בן-גוריון מתהפך בקברו\": שיקלי תקף את יאיר גולן",
+      "ar": "\"بن غوريون يتقلب في قبره\": شاكلي يشن هجوماً على يائير غولان"
+     },
+     "sentiment": "negative",
+     "source": "Walla",
+     "link": "https://www.walla.co.il/sheva/israel/383964045",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:11:59+00:00",
+     "text": {
+      "en": "האירוע בשומרון מעורר את זעמם של הנוצרים ברחבי העולם: \"טרור, רדיפה של ממש\"",
+      "he": "האירוע בשומרון מעורר את זעמם של הנוצרים ברחבי העולם: \"טרור, רדיפה אמיתית\"",
+      "ar": "الحادثة في السامرة تثير غضب المسيحيين حول العالم: \"إرهاب واضطهاد حقيقي\""
+     },
+     "sentiment": "negative",
+     "source": "Maariv",
+     "link": "https://www.maariv.co.il/news/world/article-1394336",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T17:00:15+00:00",
+     "text": {
+      "en": "Jerusalem Daily: Israeli settler pogroms target Palestinian Christian sites",
+      "he": "ירושלים דיילי: פוגרומים של מתנחלים ישראליים מכוונים כלפי אתרים נוצריים פלסטינים",
+      "ar": "صحيفة جيروزاليم بوست: اعتداءات المستوطنين الإسرائيليين تستهدف المواقع المسيحية الفلسطينية"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/jerusalem-daily-israeli-settler-pogroms-target-palestinian-christian-sites?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T16:48:03+00:00",
+     "text": {
+      "en": "Israel’s Eisenkot calls church attacks in West Bank ‘acts of terrorism that inflame the region’",
+      "he": "איזנקוט מכנה את התקיפות על כנסיות בגדה 'פעולות טרור שמלהיבות את האזור'",
+      "ar": "إيزنكوت يصف الهجمات على الكنائس في الضفة الغربية بأنها 'أعمال إرهاب تشعل المنطقة'"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261201-israels-eisenkot-calls-church-attacks-in-west-bank-acts-of-terrorism-that-inflame-the-region/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T16:12:18+00:00",
+     "text": {
+      "en": "Settlers torch West Bank churches, monastery; Huckabee urges arrest of ‘Israeli terrorists’",
+      "he": "מתנחלים הציתו כנסיות ומנזר בגדה המערבית; האקבי קרא לעצור 'טרוריסטים ישראלים'",
+      "ar": "مستوطنون يحرقون كنائس وديرًا في الضفة الغربية؛ هاكابي يدعو لاعتقال 'إرهابيين إسرائيليين'"
+     },
+     "sentiment": "negative",
+     "source": "The Forward",
+     "link": "https://forward.com/fast-forward/865771/settlers-torch-west-bank-churches-monastery-huckabee-urges-arrest-of-israeli-terrorists/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T16:06:05+00:00",
+     "text": {
+      "en": "Israeli occupiers set fire to church, vehicles in West Bank attacks",
+      "he": "כוחות הכיבוש הישראליים הציתו כנסייה ורכבים בתקיפות בגדה המערבית",
+      "ar": "المحتلون الإسرائيليون يضرمون النار في كنيسة ومركبات خلال هجمات في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261201-israeli-occupiers-set-fire-to-church-vehicles-in-west-bank-attacks/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:43:27+00:00",
+     "text": {
+      "en": "הראשון לציון תוקף את מציתי הכנסיות: \"דין רודף\"",
+      "he": "הרב הראשי לישראל תקף את תוקפי הכנסיות: 'דין רודף'",
+      "ar": "الحاخام الرئيسي لإسرائيل يهاجم مهاجمي الكنائس: 'قانون المطاردة'"
+     },
+     "sentiment": "negative",
+     "source": "Walla",
+     "link": "https://www.walla.co.il/news/israel/383964030",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:42:08+02:00",
+     "text": {
+      "en": "Israel's top court demands answers from IDF, police on failure to protect Palestinians",
+      "he": "בג'ץ העליון דורש תשובות מצה'ל והמשטרה על הכשל בהגנה על פלסטינים",
+      "ar": "المحكمة العليا الإسرائيلية تطلب تفسيرات من الجيش والشرطة بشأن فشل حماية الفلسطينيين"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/israels-top-court-demands-idf-police-explain-failure-to-protect-palestinians/000001a2-30ea-d4e3-a3a6-f3ebf07b0000",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:35:46+03:00",
+     "text": {
+      "en": "Germany, Luxembourg slam Israeli attack on journos in West Bank",
+      "he": "גרמניה ולוקסמבורג גינו את התקיפה הישראלית על עיתונאים בגדה המערבית",
+      "ar": "ألمانيا ولوكسمبورغ تدينان الهجوم الإسرائيلي على الصحفيين في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Daily Sabah (Turkey)",
+     "link": "https://www.dailysabah.com/world/mid-east/germany-luxembourg-slam-israeli-attack-on-journos-in-west-bank",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:33:47+00:00",
+     "text": {
+      "en": "‘Intolerable’: Settler attacks on West Bank churches prompt condemnations",
+      "he": "'בלתי נסבל': התקפות מתנחלים על כנסיות בגדה המערבית גוררות גינויים",
+      "ar": "'غير مقبول': هجمات المستوطنين على كنائس الضفة الغربية تثير إدانات"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/news/2026/12/1/intolerable-settler-attacks-on-west-bank-churches-prompt-condemnations?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:23:55+02:00",
+     "text": {
+      "en": "Binyamin rabbis warn: Attacks on churches could endanger Jews worldwide",
+      "he": "רבנים בבנימין מזהירים: התקפות על כנסיות עלולות לסכן יהודים ברחבי העולם",
+      "ar": "حاخامات بنيامين يحذرون: الهجمات على الكنائس قد تعرض اليهود حول العالم للخطر"
+     },
+     "sentiment": "negative",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437570",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:21:30+00:00",
+     "text": {
+      "en": "IDF stations permanent force outside Palestinian home after repeated settler attacks",
+      "he": "צה'ל מציב כוח קבע מחוץ לבית פלסטיני לאחר תקיפות חוזרות של מתנחלים",
+      "ar": "الجيش الإسرائيلي ينشر قوة دائمة خارج منزل فلسطيني بعد هجمات متكررة من المستوطنين"
+     },
+     "sentiment": "negative",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/idf-stations-permanent-force-outside-palestinian-home-after-repeated-settler-attacks/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "geneva-initiative"
+     ],
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:13:09+00:00",
+     "text": {
+      "en": "West Bank church attacks before Christmas draw US envoy’s scathing rebuke as Israel vows arrests: ‘Terrorists’",
+      "he": "התקפות על כנסיות בגדה לפני חג המולד גררו ביקורת חריפה מהשליח האמריקאי; ישראל מבטיחה מעצרים: 'טרוריסטים'",
+      "ar": "هجمات على كنائس بالضفة قبل عيد الميلاد تجرّ إدانة لاذعة من المبعوث الأمريكي وإسرائيل تعد باعتقالات: 'إرهابيون'"
+     },
+     "sentiment": "negative",
+     "source": "Fox News",
+     "link": "https://news.google.com/rss/articles/CBMizgFBVV95cUxNMUZvbjdpNmNoazNLMXc5cDlFcVpCMmpsNzZxcW52bUY2akJBYWpFRVBmN3JNSVZmNkQzbDZwWFl2WXc0aXI4cDVvVFdlTjhXX1ppb1Z1RzBPRndUZ19CLUl2RWdNcjJHRlhfUE9taXdWYXFVclBJUnpMcjBBQ3ZndjdoLWxheWNyT1FoMklCN1lGMWh0dkFtWDlqZnhzZ3RkcHFFZ190enlqOE51V1RRUlpjMlhjak9OMWZyVVJRdE1XUmJfV2NRTHprRV9TUdIB0wFBVV95cUxORkh5Mlo1S242NDl2YmpHWWFCMzNkSVlXM1ZZd3VEQ0ZMdTFWWVVwb1VVbEcwSUpiX1lxTUVURmVuTmNNRHMycDFiOGJqeS1BQ25zb29Hbk40Uks1MGdWSGhrQ2ZJSURzRlVEX08weWRBWWw3Y214Skd1U284akZQWHFOdEdtUFA2ZE9pV2YwUURLVDBlT0FTYWZ6cEtISzhmNWdDQVY2aVdIYUNQZGpNd3dRVF8xZTFDMTNFREtELWh4SGFweHRBUksxajhDTExlTkpJ?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T15:04:48+00:00",
+     "text": {
+      "en": "UK: Photos and recordings reveal Israeli group Shivat Zion promoted illegal settlements",
+      "he": "בריטניה: תמונות והקלטות חושפות כי קבוצת 'שיבת ציון' הישראלית קידמה התנחלויות בלתי חוקיות",
+      "ar": "بريطانيا: صور وتسجيلات تكشف أن مجموعة 'شيفات تسيون' الإسرائيلية عززت المستوطنات غير القانونية"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/news/israeli-group-promoted-illegal-settlements-uk-photos-and-recordings-reveal",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T14:51:50+00:00",
+     "text": {
+      "en": "Israel’s Eisenkot Poised to Form New Government Without Netanyahu",
+      "he": "אייזנקוט צפוי להקים ממשלה חדשה ללא נתניהו",
+      "ar": "أيزنكوت يستعد لتشكيل حكومة جديدة دون نتنياهو"
+     },
+     "sentiment": "neutral",
+     "source": "NYT ME",
+     "link": "https://www.nytimes.com/2026/12/01/world/middleeast/eisenkot-coalition-forming-new-government.html",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T14:49:39+02:00",
+     "text": {
+      "en": "Israel pledges funds for one of three West Bank holy sites hit in settler attack",
+      "he": "ישראל מתחייבת להעניק מימון לאחד משלושה אתרים קדושים בגדה המערבית שנפגעו במתקפת מתנחלים",
+      "ar": "إسرائيل تعهد بتقديم تمويل لأحد ثلاثة مواقع مقدسة في الضفة الغربية استهدفها هجوم للمستوطنين"
+     },
+     "sentiment": "neutral",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/israel-pledges-funds-for-one-of-three-west-bank-churches-hit-in-settler-attack/000001a2-3182-df92-a1ff-71ef139c0000",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T14:18:37+00:00",
+     "text": {
+      "en": "IDF Posts Permanent Force at Jalud After Demolition Probe",
+      "he": "צה'ל פורס כוח קבע בג'לוד לאחר חקירת ההריסה",
+      "ar": "الجيش الإسرائيلي ينشر قوة دائمة في جالود بعد تحقيق الهدم"
+     },
+     "sentiment": "negative",
+     "source": "JFeed",
+     "link": "https://www.jfeed.com/news-israel/jalud-home-demolition-idf-permanent-force",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T14:18:35+02:00",
+     "text": {
+      "en": "Eisenkot, Bennett sign coalition deal in major step toward forming a government",
+      "he": "אייזנקוט ובנט חתמו על הסכם קואליציה, צעד משמעותי לקראת הקמת ממשלה",
+      "ar": "أيزنكوت وبنت يوقعان اتفاق ائتلاف، خطوة كبيرة نحو تشكيل حكومة"
+     },
+     "sentiment": "neutral",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/israel-news/israel-politics/2026-12-01/ty-article/.premium/eisenkot-bennett-parties-sign-agreement-in-major-step-toward-forming-govt/000001a2-3183-d839-a9bf-37abf8ec0000",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T14:17:24+00:00",
+     "text": {
+      "en": "Israel condemns extremist settler attacks targeting churches in West Bank",
+      "he": "ישראל מגנה מתקפות של מתיישבים קיצוניים על כנסיות בגדה המערבית",
+      "ar": "إسرائيل تدين هجمات مستوطنين متطرفين تستهدف كنائس في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Fox News",
+     "link": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE9TSUFXcElLd2tncWNlWnpOejhKZ2tWZm11Y0xTdVNyOWhoYmRFX2NaNnktR19rSWlxV1kza3RFd0JmeDlITjZSZlJPT3hGazBCZHlUbFJn?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T14:14:49+00:00",
+     "text": {
+      "en": "Israeli militants burn nativity scene in ‘acts of terrorism’ at West Bank churches",
+      "he": "פעילים ישראלים שרפו סצנת לידה ב'מעשי טרור' בכנסיות בגדה המערבית",
+      "ar": "متطرفون إسرائيليون يحرقون مشهد الميلاد في 'أعمال إرهابية' استهدفت كنائس الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/2026/dec/01/israeli-militants-set-fire-churches-west-bank-acts-terrorism",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T13:46:27+00:00",
+     "text": {
+      "en": "Israeli extremists set fire to West Bank churches as US envoy condemns 'disgusting acts'",
+      "he": "קיצונים ישראלים הציתו כנסיות בגדה המערבית; השליח האמריקאי גינה 'מעשים מגעילים'",
+      "ar": "متطرفون إسرائيليون يضرمون النار في كنائس بالضفة الغربية، والمبعوث الأمريكي يدين 'الأفعال المقززة'"
+     },
+     "sentiment": "negative",
+     "source": "BBC ME",
+     "link": "https://www.bbc.co.uk/news/articles/cmn907005893o?at_medium=RSS&amp;at_campaign=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T13:37:55+00:00",
+     "text": {
+      "en": "Israel Border Police arrest three Hamas terrorists in Binyamin",
+      "he": "משמר הגבול עצר שלושה מחבלים חמאס בבנימין",
+      "ar": "شرطة الحدود الإسرائيلية تعتقل ثلاثة من مسلحي حماس في بنيامين"
+     },
+     "sentiment": "neutral",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/israel-border-police-arrest-three-hamas-terrorists-in-binyamin",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T13:31:00+02:00",
+     "text": {
+      "en": "Israel allocates NIS 1 million to restore church damaged in arson attempt",
+      "he": "ישראל הקצתה מיליון שקל לשיקום כנסייה שנפגעה בפיגוע הצתה",
+      "ar": "إسرائيل تخصص مليون شيكل لإعادة إعمار كنيسة تضررت في محاولة حرق"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437562",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T13:01:23+00:00",
+     "text": {
+      "en": "Israel’s chief rabbis condemn ‘mindless rioters,’ say attacks on churches must be eradicated",
+      "he": "לבנון: טורק מהאומות המאוחדות קרא לאחריות על 'פשעי מלחמה' של ישראל",
+      "ar": "الحاخامات الرئيسيون في إسرائيل يدينون 'المخربين بلا عقل' ويدعون للقضاء على الهجمات على الكنائس"
+     },
+     "sentiment": "neutral",
+     "source": "The Times of Israel",
+     "link": "https://news.google.com/rss/articles/CBMizgFBVV95cUxObUd3dVRHYWFpRE5CUWQ1ZEFiX3RQSURlREo1T0VsTDNtaVlMcVdrOENoUEVmWXpTVTBUUEdUOTgyYV9KTUEyUXVEaGVHaFE5NUk4LVZaejdseGlfREN2amhvV0xEalFYeHRkQXFhUWZVN05ScjY5ZnVtRGdiX3lMS1ZrdkVFQVhLbnZpRGx5b0xpb2NkdDFoUjV2UDRmMVp0UjJ0STZXSUloN0NTZVhocEJRNEh1eDQzZGt2RFVQQmQ2bzlidkVRRHZVSEhaQQ?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T12:49:01+00:00",
+     "text": {
+      "en": "Israeli settlers set fire to churches, attack monastery in latest West Bank violence",
+      "he": "מתנחלים ישראליים הציתו כנסיות ותקפו מנזר באלימות האחרונה בגדה המערבית",
+      "ar": "مستوطنون إسرائيليون يضرمون النار في كنائس ويهاجمون ديراً في أحدث أعمال عنف بالضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "NBC News",
+     "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxOZ2hEWTNZQ0JPNDBoeEFxck5HQm42UFBWLWJHdDA5MTJqenhaN243aDQ0V1R2OW1oS0h2QnA5ZFhFdnFTUmVnazFZN2VhRTM5Z21xckphQWU1Vkllem1GcHpMVjUwVl9mTVhNZ1NiZzBXa0lxZzRHVGxNOE1WeGFGakloa3lvM243X1Znb3pUVFRGOFpKMDh4TnRxWklQRlhXMTFTZU9YSWphY1pOeS1zcXpn?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T12:32:42+02:00",
+     "text": {
+      "en": "World leaders charge Netanyahu government with reponsibility for settlers attacking West Bank churches",
+      "he": "מנהיגי העולם מטילים על ממשלת נתניהו אחריות לתקיפת כנסיות בגדה המערבית על ידי מתנחלים",
+      "ar": "قادة العالم يتهمون حكومة نتنياهو بالمسؤولية عن هجمات المستوطنين على كنائس الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/world-news/2026-12-01/ty-article/.premium/world-casts-blame-on-netanyahu-govt-for-settlers-attacking-west-bank-churches/000001a2-30df-d4e3-a3a6-f3ff14ad0000",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T12:07:01+00:00",
+     "text": {
+      "en": "UK charity that donated to illegal Israeli settlement shuts after Guardian report",
+      "he": "עמותה בריטית שתמכה בהתיישבות ישראלית לא חוקית נסגרה בעקבות דיווח של הגארדיאן",
+      "ar": "جمعية خيرية بريطانية تبرعت لمستوطنة إسرائيلية غير قانونية تغلق أبوابها بعد تقرير الغارديان"
+     },
+     "sentiment": "neutral",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/2026/dec/01/uk-charity-shuts-friends-of-yeshivat-shavei-hevron-illegal-israeli-settlement-school",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T12:01:53+02:00",
+     "text": {
+      "en": "Settler attack on West Bank churches draws rare fire from Netanyahu and allies",
+      "he": "מתקפת מתנחלים על כנסיות בגדה המערבית גוררת ביקורת חריגה מנתניהו ובני בריתו",
+      "ar": "هجوم المستوطنين على كنائس في الضفة الغربية يثير انتقادات نادرة من نتنياهو وحلفائه"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/settler-attack-on-west-bank-churches-draws-rare-fire-from-netanyahu-right-wing/000001a2-30d0-d839-a9bf-36f84fed0000",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T12:00:06+00:00",
+     "text": {
+      "en": "Israeli settlers torch churches and target Christian communities in West Bank",
+      "he": "מתנחלים ישראליים הציתו כנסיות ותקפו קהילות נוצריות בגדה המערבית",
+      "ar": "مستوطنون إسرائيليون يحرقون كنائس ويستهدفون مجتمعات مسيحية في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/news/israeli-settlers-torch-churches-and-target-christian-communities-west-bank",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "reprints": [
+      {
+       "source": "Middle East Eye",
+       "link": "https://www.middleeasteye.net/live-blog/live-blog-update/israeli-settlers-torch-churches-and-target-christian-communities-west"
+      }
+     ],
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T11:57:09+00:00",
+     "text": {
+      "en": "Israeli Extremists Attack 2 Palestinian Churches in West Bank",
+      "he": "קיצונים ישראליים תקפו שתי כנסיות פלסטיניות בגדה המערבית",
+      "ar": "متطرفون إسرائيليون يهاجمون كنيستين فلسطينيتين في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "NYT ME",
+     "link": "https://www.nytimes.com/2026/12/01/world/middleeast/west-bank-settlers-violence.html",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [
+      {
+       "source": "The New York Times",
+       "link": "https://news.google.com/rss/articles/CBMijAFBVV95cUxNSkZPMTFjS29kSy1PTzhQS1loV3pUbWVMaWcxR0NoU21FbzVsY2pTR09FM2ROb3lkTnN5N3loc1lLZXBZdm1BUUM3N2JfTi1lbGs0ZGpOcXBlYXhjYXR3TklkWmRUeGlmUEZtRnRJRW5qUTVTdmZWS0xSbzBONEwzZ19uQU9kVG9NU1B6TQ?oc=5"
+      }
+     ],
+     "cross_attestation_bonus": false,
+     "reprints": [
+      {
+       "source": "NYT ME",
+       "link": "https://www.nytimes.com/2026/12/01/world/middleeast/west-bank-settlers-violence.html"
+      }
+     ],
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T11:47:14-05:00",
+     "text": {
+      "en": "UN chief says he hopes for peace talks with new Israeli government",
+      "he": "מזכ\"ל האו\"ם מקווה למשא ומתן לשלום עם הממשלה הישראלית החדשה",
+      "ar": "الأمين العام للأمم المتحدة يأمل في محادثات سلام مع الحكومة الإسرائيلية الجديدة"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/un-chief-says-he-hopes-peace-talks-new-israeli-government",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T11:41:48+02:00",
+     "text": {
+      "en": "When outrage becomes routine: The Mark of Cain we must not accept",
+      "he": "כאשר הזעם הופך לשגרה: סימן קין שאסור לנו לקבל",
+      "ar": "عندما يصبح الغضب روتينياً: علامة قايين التي لا يجب أن نقبلها"
+     },
+     "sentiment": "negative",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437553",
+     "type": "opinion",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T11:36:02+00:00",
+     "text": {
+      "en": "Israeli extremists set fire to churches in West Bank, drawing outrage",
+      "he": "קיצונים ישראלים הציתו אש בכנסיות בגדה המערבית, מה שעורר זעם רב",
+      "ar": "متطرفون إسرائيليون يضرمون النار في كنائس بالضفة الغربية، مما أثار غضباً واسعاً"
+     },
+     "sentiment": "negative",
+     "source": "BBC",
+     "link": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9memlUVVJHRXdnLU1td09VV3ZPQjVIV25yVm01MmFiNF93c09JQ2lCbnRhNzhwRVI2alVtOWdpREhDanNuOHZaQ3RSdUFXVDZYemNIeFQ0bFR5VTQ?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T11:16:00+03:00",
+     "text": {
+      "en": "Israeli settler terrorists torch churches in occupied West Bank",
+      "he": "טרוריסטים מתנחלים הציתו כנסיות בגדה המערבית הכבושה",
+      "ar": "إرهابيون مستوطنون يحرقون كنائس في الضفة الغربية المحتلة"
+     },
+     "sentiment": "negative",
+     "source": "Daily Sabah (Turkey)",
+     "link": "https://www.dailysabah.com/world/mid-east/israeli-settler-terrorists-torch-churches-in-occupied-west-bank",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T11:06:06+00:00",
+     "text": {
+      "en": "Huckabee demands Israel prosecute 'terrorists' behind attacks on Christian sites in West Bank",
+      "he": "האקבי דורש מישראל להעמיד לדין 'טרוריסטים' שתקפו אתרים נוצריים בגדה המערבית",
+      "ar": "هاكابي يطالب إسرائيل بمحاكمة 'إرهابيين' وراء الهجمات على المواقع المسيحية في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/crime-in-israel/article-916708",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T10:54:00+00:00",
+     "text": {
+      "en": "Smotrich Blames Police and Prosecutors After Overnight Arson at Two Binyamin Churches",
+      "he": "סמוטריץ' מאשים את המשטרה והפרקליטים לאחר הצתה לילית בשתי כנסיות בבנימין",
+      "ar": "سموتريتش يلوم الشرطة والمدعين العامين بعد إشعال حريق ليلي في كنيستين في بنيامين"
+     },
+     "sentiment": "negative",
+     "source": "JFeed",
+     "link": "https://www.jfeed.com/news-israel/smotrich-police-church-arson-binyamin",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T10:47:42+00:00",
+     "text": {
+      "en": "'Despicable acts': Netanyahu slams attacks on churches",
+      "he": "'מעשים נתעבים': נתניהו גינה את המתקפות על כנסיות",
+      "ar": "'أفعال مشينة': نتنياهو يدين الهجمات على الكنائس"
+     },
+     "sentiment": "negative",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/despicable-acts-netanyahu-slams-attacks-on-churches",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T10:43:14+00:00",
+     "text": {
+      "en": "3 West Bank churches attacked by settlers overnight; Huckabee decries ‘Israeli terrorists’",
+      "he": "מתנחלים תקפו הלילה שלושה כנסיות בגדה המערבית; האקבי גינה 'טרוריסטים ישראלים'",
+      "ar": "مستوطنون يشنون هجوماً على ثلاث كنائس في الضفة الغربية خلال الليل؛ هاكابي يدين 'الإرهابيين الإسرائيليين'"
+     },
+     "sentiment": "negative",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/3-west-bank-churches-attacked-by-settlers-overnight-huckabee-decries-israeli-terrorists/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T10:30:52+00:00",
+     "text": {
+      "en": "IDF establishes West Bank outpost after failing to prevent attacks by Jewish settler extremists",
+      "he": "צה'ל הקים מאחז בגדה המערבית לאחר שלא הצליח למנוע תקיפות של קיצוניים מתנחלים יהודים",
+      "ar": "الجيش الإسرائيلي يقيم بؤرة استيطانية في الضفة الغربية بعد فشله في منع هجمات المستوطنين اليهود المتطرفين"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/defense-news/article-916700",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T10:10:01+00:00",
+     "text": {
+      "en": "Jewish settlers set fire to church in occupied West Bank’s last entirely Christian village",
+      "he": "מתנחלים יהודים מציתים כנסייה בכפר הנוצרי האחרון בגדה המערבית הכבושה",
+      "ar": "مستوطنون يهود يحرقون كنيسة في آخر قرية مسيحية بالكامل بالضفة الغربية المحتلة"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/jewish-settlers-set-fire-church-occupied-west-banks-last-entirely",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "geneva-initiative"
+     ],
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T09:43:10+00:00",
+     "text": {
+      "en": "Israeli settlers target churches in attacks on Palestinian villages",
+      "he": "מתנחלים ישראלים תוקפים כנסיות בכפרים פלסטיניים",
+      "ar": "مستوطنون إسرائيليون يستهدفون الكنائس في هجمات على قرى فلسطينية"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/news/2026/12/1/israeli-settlers-target-churches-in-attacks-on-palestinian-villages?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T09:10:06+00:00",
+     "text": {
+      "en": "US demands arrests of Jewish rioters after church attacks; IDF to protect Palestinians",
+      "he": "ארה'ב דורשת מעצר של מהומות יהודים לאחר תקיפות כנסיות; צה'ל יגן על פלסטינים",
+      "ar": "الولايات المتحدة تطالب باعتقال مثيري شغب يهود بعد هجمات على كنائس؛ والجيش الإسرائيلي سيحمي الفلسطينيين"
+     },
+     "sentiment": "negative",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/12/01/us-demands-arrests-of-jewish-rioters-after-church-attacks-idf-to-protect-palestinians/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T09:02:04+02:00",
+     "text": {
+      "en": "Churches targeted in Judea and Samaria, monastery vandalized near Jerusalem",
+      "he": "כנסיות הוצתו ביהודה ושומרון; מנזר ליד ירושלים נפגע",
+      "ar": "استهداف كنائس في الضفة الغربية وتخريب دير قرب القدس"
+     },
+     "sentiment": "negative",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437536",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T08:30:33-05:00",
+     "text": {
+      "en": "Israeli settler attacks on West Bank churches spark outcry",
+      "he": "התקפות של מתנחלים על כנסיות בגדה המערבית מעוררות זעם",
+      "ar": "هجمات المستوطنين الإسرائيليين على كنائس الضفة الغربية تثير غضباً واسعاً"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/israeli-settler-attacks-west-bank-churches-spark-outcry",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T08:09:37+00:00",
+     "text": {
+      "en": "Church and priest's car torched in suspected settler attacks in West Bank villages",
+      "he": "רכב כנסייה וכומר הוצתו בחשד לפיגוע מתנחלים בכפרים בגדה",
+      "ar": "حرق سيارة كنيسة وكاهن في هجمات يشتبه بوقوف مستوطنين خلفها في قرى الضفة"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/crime-in-israel/article-916689",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T07:56:18+02:00",
+     "text": {
+      "en": "IDF: Four outposts evacuated in Judea and Samaria",
+      "he": "צה\"ל: פונו ארבעה מאחזים ביהודה ושומרון",
+      "ar": "الجيش الإسرائيلي: إخلاء أربع بؤر استيطانية في الضفة الغربية"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437531",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T07:38:00+02:00",
+     "text": {
+      "en": "Israeli Settlers Attack Two Palestinian Towns, Set Fire to Church and Vehicles",
+      "he": "מתנחלים תקפו שני יישובים פלסטינים והציתו כנסיות ורכבים",
+      "ar": "مستوطنون إسرائيليون يهاجمون بلدتين فلسطينيتين ويحرقون كنائس ومركبات"
+     },
+     "sentiment": "negative",
+     "source": "PNN",
+     "link": "https://english.pnn.ps/news/48410",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T06:55:53+00:00",
+     "text": {
+      "en": "Churches targeted in suspected hate crimes near Ramallah, Jerusalem",
+      "he": "כנסיות הותקפו בחשד לפשעי שנאה ליד רמאללה וירושלים",
+      "ar": "استهداف كنائس في جرائم كراهية مشتبه بها قرب رام الله والقدس"
+     },
+     "sentiment": "negative",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/12/01/churches-targeted-in-suspected-hate-crimes-near-ramallah-jerusalem/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T06:52:42+02:00",
+     "text": {
+      "en": "Israeli settlers set two Palestinian churches on fire in West Bank",
+      "he": "מתנחלים ישראלים הציתו שתי כנסיות פלסטיניות בגדה המערבית",
+      "ar": "مستوطنون إسرائيليون يضرمون النار في كنيستين فلسطينيتين بالضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/west-bank/2026-12-01/ty-article/.premium/israeli-settlers-set-fire-to-church-in-west-bank-town-of-taybeh/000001a2-2feb-d445-a3ab-effb9c3a0000",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [
+      {
+       "source": "France24",
+       "link": "https://www.france24.com/en/middle-east/20261201-israeli-settlers-vandalise-set-fire-churches-occupied-west-bank"
+      },
+      {
+       "source": "Al Jazeera",
+       "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/israeli-settlers-set-fire-to-three-churches-in-west-bank?traffic_source=rss"
+      }
+     ],
+     "cross_attestation_bonus": true,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T06:52:09+00:00",
+     "text": {
+      "en": "IDF: Settler arson attacks on 2 churches, monastery in West Bank are a 'national problem for Israel'; no arrests",
+      "he": "צה\"ל: הצתות מתנחלים בכנסיות ובמנזר הן 'בעיה לאומית'; אין מעצרים",
+      "ar": "الجيش الإسرائيلي: حرائق المستوطنين في الكنائس والدير 'مشكلة قومية لإسرائيل' ولا اعتقالات"
+     },
+     "sentiment": "negative",
+     "source": "The Times of Israel",
+     "link": "https://news.google.com/rss/articles/CBMi6AFBVV95cUxNTmdWQUdZbE9PMS1zMjhFdGI4ek1mZDd2SHhiUC01dHdJb3hreHRMZE1kRnJMLXh4c1pFcWJyMmhybzZwT213dzliNnhCbm5SWVdVekM5ZGIwcERwLVBRVkNNOTZsOXFmSkVQSTRKQnhIX0hTNG5RQ1dFTmdqTE45cG91WExrdzNOazZMNno1V194T2FGMThMZWlFSVFXSzZ2aFZPaHFTV0U3QzByaEs4QS1tZkxmWTQ3a3ZJc1EySWpUSkJoNUUtdldROUlneFNEclVSRThhOTVYcEVaS0RpUWZ2TDhodWdr?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T06:49:18+00:00",
+     "text": {
+      "en": "אחרי אזהרת הרמטכ\"ל: ניסיונות הצתת כנסיות בשומרון",
+      "he": "אחרי אזהרת הרמטכ\"ל: ניסיונות הצתה של כנסיות בשומרון",
+      "ar": "بعد تحذير رئيس الأركان: محاولات لإحراق كنائس في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Maariv",
+     "link": "https://www.maariv.co.il/news/military/article-1394064",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T06:12:20+00:00",
+     "text": {
+      "en": "The retired Israeli generals protecting Palestinians from West Bank settler attacks",
+      "he": "גנרלים בדימוס מגנים על פלסטינים מפני תקיפות מתנחלים בגדה",
+      "ar": "جنرالات إسرائيليون متقاعدون يحمون الفلسطينيين من هجمات المستوطنين في الضفة"
+     },
+     "sentiment": "negative",
+     "source": "BBC ME",
+     "link": "https://www.bbc.co.uk/news/articles/cv5y1pzre737o?at_medium=RSS&amp;at_campaign=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T04:46:39-05:00",
+     "text": {
+      "en": "Italy denounces 'outright persecution' of Palestinians in West Bank",
+      "he": "איטליה מגנה את 'הרדיפה הגלויה' של פלסטינים בגדה המערבית",
+      "ar": "إيطاليا تدين 'الاضطهاد الصريح' للفلسطينيين في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/italy-denounces-outright-persecution-palestinians-west-bank",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T02:46:28-05:00",
+     "text": {
+      "en": "Israeli settlers attack Catholic churches, Orthodox monastery in West Bank",
+      "he": "מתנחלים תקפו כנסיות קתוליות ומנזר אורתודוקסי בגדה המערבית",
+      "ar": "مستوطنون إسرائيليون يهاجمون كنائس كاثوليكية وديراً أرثوذكسياً في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/israeli-settlers-attack-catholic-churches-orthodox-monastery-west-bank",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 6.0,
+     "tier": "context",
+     "attestations": [
+      {
+       "source": "Reuters",
+       "link": "https://news.google.com/rss/articles/CBMitwFBVV95cUxNM1E0d0dJNW56aVhfWFRKRkpLU0RmUTA2dFR4cm41TnRZZVJkcnk3TkF5cmNXcVlaNlRBRHVVUVY3c2dEWU9jNVJpNzM1RGgzel9hci1pUEZRMnBVbWVndHFzWEpaby1hRVY0ZklsRklGbGtWaENfS1J1dHY5eXY0X1hlWjgtbzhsei1iaTdDZE5qSEN5dC1xY2FMak0xNEphN3BzUmZTalAyakpYVGg0ZlhRVGxQVFE?oc=5"
+      },
+      {
+       "source": "Al Jazeera",
+       "link": "https://www.aljazeera.com/news/2026/12/1/israeli-settler-attacks-on-churches-in-the-occupied-west-bank-what-we-know?traffic_source=rss"
+      }
+     ],
+     "cross_attestation_bonus": true,
+     "reprints": [
+      {
+       "source": "Al Monitor",
+       "link": "https://www.al-monitor.com/originals/2026/12/israeli-settlers-attack-2-churches-monastery-west-bank-what-know"
+      },
+      {
+       "source": "Al Jazeera",
+       "link": "https://www.aljazeera.com/news/2026/12/1/israeli-settler-attacks-on-churches-in-the-occupied-west-bank-what-we-know?traffic_source=rss"
+      }
+     ],
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T02:46:28-05:00",
+     "text": {
+      "en": "Israeli settlers set fire to church in Palestinian Christian village",
+      "he": "מתנחלים ישראליים הציתו כנסייה בכפר נוצרי פלסטיני",
+      "ar": "مستوطنون إسرائيليون يحرقون كنيسة في قرية مسيحية فلسطينية"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/israeli-settlers-set-fire-church-palestinian-christian-village",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T02:24:00+00:00",
+     "text": {
+      "en": "Reports: Settlers set fire to church entrance in West Bank village of Taybeh",
+      "he": "דיווחים: מתנחלים הציתו את הכניסה לכנסייה בכפר טייבה בגדה המערבית",
+      "ar": "تقارير: مستوطنون يضرمون النار في مدخل كنيسة بقرية تيم غرب الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/liveblog-december-1-2026/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 4.0,
+     "tier": "context",
+     "attestations": [
+      {
+       "source": "Haaretz",
+       "link": "https://www.haaretz.com/israel-news/israel-security/2026-12-01/ty-article/.premium/israeli-settlers-set-fire-to-church-in-west-bank-town-of-taybeh/000001a2-2feb-d445-a3ab-effb9c3a0000"
+      }
+     ],
+     "cross_attestation_bonus": true,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-12-01T01:47:30+02:00",
+     "text": {
+      "en": "Palestinian lawyer arrested at military court after Ben-Gvir claimed she threatened him",
+      "he": "עורך דין פלסטיני נעצר בבית משפט צבאי לאחר שבן גביר טען כי איים עליו",
+      "ar": "اعتقال محامٍ فلسطيني أمام محكمة عسكرية بعد ادعاء بن غفير أنه هدده"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/israel-news/israel-crime/2026-12-01/ty-article/.premium/palestinian-lawyer-arrested-at-military-court-after-clash-with-ben-gvir/000001a2-2e4d-d533-a5fa-eedf35950000",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-30T22:27:41+02:00",
+     "text": {
+      "en": "Israeli court orders release of five suspects in West Bank settler incitement probe",
+      "he": "בית משפט בישראל הורה לשחרר חמישה חשודים בחקירת הסתה של מתנחלים בגדה המערבית",
+      "ar": "محكمة إسرائيلية تأمر بالإفراج عن خمسة مشتبه بهم في تحقيق تحريض المستوطنين بالضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/west-bank/2026-11-30/ty-article/.premium/court-orders-release-of-five-held-over-alleged-incitement-against-palestinians/000001a2-2de2-dfb2-afeb-7fef26db0000",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-30T21:57:37+00:00",
+     "text": {
+      "en": "What we know: Spanish journalist assaulted by Israeli settler in the West Bank",
+      "he": "מה ידוע: עיתונאי ספרדי הותקף על ידי מתנחל יהודי בגדה המערבית",
+      "ar": "ما نعرفه: صحفي إسباني تعرض لاعتداء من مستوطن إسرائيلي في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "France24",
+     "link": "https://www.france24.com/en/tv-shows/truth-or-fake/20261130-what-we-know-spanish-journalist-assaulted-by-israeli-settler-in-the-west-bank",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-30T19:20:33+00:00",
+     "text": {
+      "en": "בעקבות גל הטרור היהודי: מג\"ב יקבל את הפיקוד על המאבק באלימות",
+      "he": "בעקבות גל הטרור היהודי: מג'ב יקבל את הפיקוד על המאבק באלימות",
+      "ar": "على خلفية موجة الإرهاب اليهودي: حرس الحدود سيتولى قيادة مكافحة العنف"
+     },
+     "sentiment": "negative",
+     "source": "Maariv",
+     "link": "https://www.maariv.co.il/news/military/article-1393970",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-30T18:27:45+00:00",
+     "text": {
+      "en": "Israeli court extends detention of Palestinian facing 1st death penalty request under new law",
+      "he": "בית משפט ישראלי האריך מעצר של פלסטיני העומד בפני בקשת עונש מוות ראשונה לפי החוק החדש",
+      "ar": "محكمة إسرائيلية تمدد احتجاز فلسطيني يواجه أول طلب لعقوبة الإعدام بموجب القانون الجديد"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261130-israeli-court-extends-detention-of-palestinian-facing-1st-death-penalty-request-under-new-law/",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-30T17:24:58+00:00",
+     "text": {
+      "en": "\"מי אתה, אוסקוט\": סנגורית המחבל ברצח שקרון עוכבה לחקירה בחשד לאיומים על בן גביר | תיעוד",
+      "he": "\"מי אתה, אוסקוט\": עוכבה לחקירה סנגורית הרוצח ברצח שקרון בחשד לאיומים על בן גביר | תיעוד",
+      "ar": "\"من أنت يا غانتس\": تم توقيف محامية منفذ عملية اغتيال شاكرون للتحقيق بتهمة تهديد بن غفير | تسجيل مصور"
+     },
+     "sentiment": "negative",
+     "source": "Walla",
+     "link": "https://www.walla.co.il/news/israel/383963870",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-29T11:22:39+02:00",
+     "text": {
+      "en": "IDF ignored soldier's warning before settlers demolished Palestinian homes",
+      "he": "צה'ל התעלם מאזהרת חייל לפני שהמתנחלים הרסו בתים פלסטינים",
+      "ar": "الجيش الإسرائيلي تجاهل تحذير جندي قبل أن يهدم المستوطنون منازل فلسطينية"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/israel-news/israel-security/2026-11-29/ty-article/.premium/idf-ignored-soldiers-warning-before-settlers-demolished-palestinian-homes/000001a2-263c-dd41-a1fa-777ffb4d0000",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-29T04:15:00+00:00",
+     "text": {
+      "en": "UN chief calls for end to 'creeping spectre of annexation in West Bank'",
+      "he": "ראש האו\"ם קרא לסיים את 'סכנת הסיפוח המתגברת בגדה המערבית'",
+      "ar": "الأمين العام للأمم المتحدة يدعو إلى إنهاء 'شبح الضم المتصاعد في الضفة الغربية'"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPeWVLekc5SHJHYzJYRmF6M1VCU25SQmRENl83aFdpNFo2M3BCV1BrVVRiY1oyNmVzaG52QTUyNUlQZXJoSnQ4TTI4ZFplOVdMcjhGUzRMem03eDF5MzVscnF0NzZiQVlzWEQ5dXJQZGxkX0pJSFFWMmdEbnhMV2hEeHo1ajJUQTJLWUdINGJtdmRNLWM1YjVVRDhsM3l6ZmJsSl9vYm1GMFdvUVNjN3htemZBcw?oc=5",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-27T06:00:57+00:00",
+     "text": {
+      "en": "‘Systematic assault’: paramedics blocked and attacked by Israeli settlers and soldiers in West Bank",
+      "he": "'מתקפה שיטתית': חובשים נחסמו ונפגעו על ידי מתנחלים וחיילים ישראלים בגדה המערבית",
+      "ar": "'اعتداء منهجي': مسعفون يتعرضون للحصار والهجوم من قبل مستوطنين وجنود إسرائيليين في الضفة الغربية"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/2026/nov/27/paramedics-blocked-attacked-by-settlers-west-bank",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-26T10:19:00+02:00",
+     "text": {
+      "en": "UN: More than 1,500 Palestinians displaced in Jordan Valley since start of 2026",
+      "he": "האו'ם: יותר מ-1,500 פלסטינים הועתקו מעמק הירדן מאז תחילת 2026",
+      "ar": "الأمم المتحدة: نزوح أكثر من 1,500 فلسطيني في غور الأردن منذ بداية عام 2026"
+     },
+     "sentiment": "negative",
+     "source": "PNN",
+     "link": "https://english.pnn.ps/news/48403",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    },
+    {
+     "date": "2026-11-24T10:06:00+02:00",
+     "text": {
+      "en": "Al-Jab’a’s Olive Trees Await Their Owners as Farmers Struggle to Reach Their Land",
+      "he": "עצי הזיתים של אל-ג'אבעה ממתינים לבעליהם בעוד החקלאים מתקשים להגיע לאדמותיהם",
+      "ar": "أشجار الزيتون في الجبعة تنتظر أصحابها وسط معاناة المزارعين للوصول إلى أراضيهم"
+     },
+     "sentiment": "negative",
+     "source": "PNN",
+     "link": "https://english.pnn.ps/news/48402",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "israeli-annexation-of-the-west-bank"
+    }
+   ]
+  },
+  {
+   "id": "20-point-gaza-peace-plan",
+   "events": [
+    {
+     "date": "2026-12-01T18:55:00+00:00",
+     "text": {
+      "en": "Israel braces for heavy rain as floods threaten Gaza's tent camps",
+      "he": "ישראל נערכת לגשם כבד; שיטפונות מאיימים על אוהלי העקורים בעזה",
+      "ar": "إسرائيل تستعد لأمطار غزيرة؛ الفيضانات تهدد مخيمات الخيام في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://news.google.com/rss/articles/CBMi_AFBVV95cUxQQ3pBNE1YcTdvMEU5SndwNWZsRU9nbWNyQnZGX0NaUU5pRnhxMmRlZ09yT1dmSF9rV29HMTl4Ni1MWXl0MVQycUF1dTRVdVcwQndEaUV2ejRSRHBfdllhVUg4MDZoWWRiaE9oNFlROHpIVm1DaXZnQjV6cW5fWUw2Z21KQm1hVUg0SWd5cV9BSUNxdmFWNzNlYnltZWYzNzhrcGNOQ21BWW9wM0Q5OWpPV1NXblZWSzd1Z3dRV25VZWhtQU8teVVYWUtvYUUtdUc2QmZwTktmYmdtVDNZLXd6SXFxQ0VZeVNaQlZuODI1a0RtWVc3QWFkYThtbDI?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T18:51:26+02:00",
+     "text": {
+      "en": "60 km of tunnels, over 550 launch sites: IDF reveals Hamas stronghold in Khan Yunis",
+      "he": "צה\"ל חשף מבצר של חמאס בח'אן יונס: 60 קילומטרים של מנהרות ויותר מ-550 משגרי רקטות",
+      "ar": "الجيش الإسرائيلي يكشف معقلاً لحماس في خان يونس: 60 كيلومتراً من الأنفاق وأكثر من 550 موقع إطلاق"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437578",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T18:19:11+00:00",
+     "text": {
+      "en": "Why Trump is frustrated by the Gaza ‘ceasefire’",
+      "he": "מדוע טראמפ מתוסכל מה'הפסקת האש' בעזה",
+      "ar": "لماذا يشعر ترامب بالإحباط من 'وقف إطلاق النار' في غزة"
+     },
+     "sentiment": "negative",
+     "source": "The Spectator",
+     "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5sTC0tM25RQlktN0FsLV9mSFBudG9mdXdCcmEwdXJqM1ZGUmhmV3RTY3FyaklIekU0Z0Nhem52VDFseGgwZ1FtVVk4T0kxOUZHUjVtNHJHQUNYMWNTUDFrOEhBNkFINi00d0xaMVJGSlRSUk5GNS1vN2IwcTZFZw?oc=5",
+     "type": "analysis",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T18:07:44+00:00",
+     "text": {
+      "en": "Israeli attacks kill four in Gaza as UK urges entry of more aid",
+      "he": "ארבעה הרוגים בעזה בתקיפות ישראל; בריטניה קוראת להכניס סיוע נוסף",
+      "ar": "مقتل أربعة في غزة بغارات إسرائيلية؛ بريطانيا تدعو لإدخال مزيد من المساعدات"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/news/2026/12/1/israeli-attacks-kill-five-in-gaza-as-uk-urges-entry-of-more-aid?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T17:19:48+00:00",
+     "text": {
+      "en": "צילומי לוויין חושפים: שינויים משמעותיים בגידולים החקלאיים בעוטף עזה מה-7 באוקטובר",
+      "he": "צילומי לוויין חושפים שינויים משמעותיים בגידולים החקלאיים בעוטף עזה מאז 7 באוקטובר",
+      "ar": "صور الأقمار الصناعية تكشف عن تغييرات كبيرة في المحاصيل الزراعية في غلاف غزة منذ السابع من أكتوبر"
+     },
+     "sentiment": "positive",
+     "source": "Maariv",
+     "link": "https://www.maariv.co.il/news/israel/article-1394345",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T17:01:08+00:00",
+     "text": {
+      "en": "7 European countries pledge $17.4M to evacuate Gaza children for medical care",
+      "he": "שבע מדינות אירופה מתחייבות להעביר 17.4 מיליון דולר לפינוי ילדים מעזה לקבלת טיפול רפואי",
+      "ar": "سبع دول أوروبية تتعهد بتخصيص 17.4 مليون دولار لإجلاء أطفال غزة لتلقي الرعاية الطبية"
+     },
+     "sentiment": "positive",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261201-7-european-countries-pledge-17-4m-to-evacuate-gaza-children-for-medical-care/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T16:31:56+00:00",
+     "text": {
+      "en": "IDF: 60 Kilometers of Hamas Tunnels Destroyed in Khan Younis, Where Deif and Sinwar Were Killed",
+      "he": "צה'ל: 60 קילומטר של מנהרות חמאס נהרסו בח'אן יונס, שם חוסלו דייף וסינוואר",
+      "ar": "الجيش الإسرائيلي: تدمير 60 كيلومتراً من أنفاق حماس في خان يونس حيث قُتل الضيف والسنوار"
+     },
+     "sentiment": "negative",
+     "source": "JFeed",
+     "link": "https://www.jfeed.com/news-israel/idf-khan-younis-hamas-tunnels-deif-sinwar",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T16:01:01+00:00",
+     "text": {
+      "en": "60 ק\"מ של מנהרות - שכונת הטרור של רצועת עזה נחשפת במלואה",
+      "he": "60 ק\"מ של מנהרות – שכונת הטרור של רצועת עזה נחשפת במלואה",
+      "ar": "60 كم من الأنفاق - حي الإرهاب في قطاع غزة ينكشف بالكامل"
+     },
+     "sentiment": "neutral",
+     "source": "Maariv",
+     "link": "https://www.maariv.co.il/news/military/article-1394312",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T14:52:47+02:00",
+     "text": {
+      "en": "Israel completes 'Yellow Line' land barrier marking IDF-occupied territory in Gaza",
+      "he": "ישראל השלימה את מחסום היבשה 'הקו הצהוב' המציין שטח בשליפת צה'ל בעזה",
+      "ar": "إسرائيل تكمل حاجز الأرض 'الخط الأصفر' الذي يحدد المناطق المحتلة من قبل جيش الدفاع الإسرائيلي في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/gaza/2026-12-01/ty-article/.premium/israel-completes-yellow-line-barrier-marking-idf-occupied-territory-in-gaza/000001a2-3102-d4e3-a3a6-f32b96fc0000",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T14:39:05+00:00",
+     "text": {
+      "en": "ICC urged to prosecute Trump and Rubio for complicity in Israel’s crimes in Gaza",
+      "he": "קריאה לבית הדין הפלילי הבינלאומי להעמיד לדין את טראמפ ורוביו על שותפותם לפשעי ישראל בעזה",
+      "ar": "دعوة للمحكمة الجنائية الدولية لمحاكمة ترامب وروبيو بتهم التواطؤ في جرائم إسرائيل بغزة"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/us-news/2026/dec/01/icc-trump-rubio-investigation-israel-gaza",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T14:22:56+00:00",
+     "text": {
+      "en": "Miliband says Israel must ‘change their approach’ on Gaza aid",
+      "he": "מיליבנד: ישראל חייבת 'לשנות את הגישה' לסיוע לעזה",
+      "ar": "ميليباند: يجب على إسرائيل 'تغيير نهجها' بشأن المساعدات لغزة"
+     },
+     "sentiment": "negative",
+     "source": "The Independent",
+     "link": "https://www.independent.co.uk/bulletin/news/israel-gaza-aid-ed-miliband-b3094670.html",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T14:10:30+00:00",
+     "text": {
+      "en": "Al-Hayya calls for stronger international advocacy, says Israeli threats and assassinations will not deter Palestinian struggle",
+      "he": "אל-חיא קורא לגיבוי בינלאומי חזק יותר, ואומר שאיומים ורציחות ישראלים לא ירתיעו את המאבק הפלסטיני",
+      "ar": "الحيّا يدعو إلى دعم دولي أقوى، ويقول إن التهديدات والاغتيالات الإسرائيلية لن تردع النضال الفلسطيني"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261201-al-hayya-calls-for-stronger-international-advocacy-says-israeli-threats-and-assassinations-will-not-deter-palestinian-struggle/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T14:07:02+00:00",
+     "text": {
+      "en": "The gun or the olive branch: The power struggles remaking Hamas",
+      "he": "אקדח או ענף זית: מאבקי הכוח שמעצבים מחדש את חמאס",
+      "ar": "البندقية أو غصن الزيتون: صراعات القوة تعيد تشكيل حماس"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/publication/the-gun-or-the-olive-branch-the-power-struggles-remaking-hamas/",
+     "type": "analysis",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T13:59:22+00:00",
+     "text": {
+      "en": "Miliband tells incoming Israeli government to stop blocking aid into Gaza",
+      "he": "מיליבנד קורא לממשלת ישראל הנכנסת להפסיק חסימת סיוע לעזה",
+      "ar": "ميليباند يطلب من الحكومة الإسرائيلية القادمة وقف منع دخول المساعدات إلى غزة"
+     },
+     "sentiment": "negative",
+     "source": "The Independent",
+     "link": "https://www.independent.co.uk/news/uk/politics/gaza-israel-aid-ed-miliband-b3094642.html",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T13:50:18+00:00",
+     "text": {
+      "en": "Britain pledges additional $6.5 million to UNRWA",
+      "he": "בריטניה מתחייבת להעביר 6.5 מיליון דולר נוספים לאונר''א",
+      "ar": "بريطانيا تعهد بتقديم 6.5 مليون دولار إضافية للأونروا"
+     },
+     "sentiment": "positive",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/world/britain-pledges-additional-6-5-million-to-unrwa",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T13:42:27+00:00",
+     "text": {
+      "en": "What Palestinians in Gaza say about the ‘stabilisation’ force",
+      "he": "מה אומרים הפלסטינים בעזה על כוח ה'ייצוב'",
+      "ar": "ماذا يقول الفلسطينيون في غزة حول قوة 'الاستقرار'؟"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/what-palestinians-in-gaza-say-about-the-stabilisation-force?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T13:22:00+03:00",
+     "text": {
+      "en": "Board of Peace briefs Trump on Gaza plan progress: White House",
+      "he": "מועצת השלום מדווחת לטראמפ על התקדמות בתוכנית לעזה: הבית הלבן",
+      "ar": "مجلس السلام يقدم إحاطة لترامب حول تقدم خطة غزة: البيت الأبيض"
+     },
+     "sentiment": "neutral",
+     "source": "Daily Sabah (Turkey)",
+     "link": "https://www.dailysabah.com/world/mid-east/board-of-peace-briefs-trump-on-gaza-plan-progress-white-house",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T13:13:22+00:00",
+     "text": {
+      "en": "A tent in Gaza offers children with autism a space to learn and connect",
+      "he": "אוהל בעזה מציע לילדים עם אוטיזם מקום ללמוד ולהתחבר",
+      "ar": "خيمة في غزة توفر للأطفال المصابين بالتوحد مساحة للتعلم والتواصل"
+     },
+     "sentiment": "neutral",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/video/newsfeed/2026/12/1/a-tent-in-gaza-offers-children-with-autism-a-space-to-learn-and-connect?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T12:39:37+00:00",
+     "text": {
+      "en": "Italian court orders trial of six accused of funneling millions of euros to Hamas via charities",
+      "he": "בית משפט באיטליה הורה על העמדה לדין של שישה הנאשמים בהעברת מיליוני אירו לחמאס באמצעות עמותות",
+      "ar": "محكمة إيطالية تأمر بمحاكمة ستة متهمين بتحويل ملايين اليورو إلى حماس عبر جمعيات خيرية"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/international/article-916719",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T12:11:39+00:00",
+     "text": {
+      "en": "IDF completes Yellow Line barrier in south Gaza, strikes after troops come under fire",
+      "he": "IDF completes Yellow Line barrier in south Gaza, strikes after troops come under fire",
+      "ar": "IDF completes Yellow Line barrier in south Gaza, strikes after troops come under fire"
+     },
+     "sentiment": "neutral",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/idf-completes-yellow-line-barrier-in-south-gaza-strikes-after-troops-come-under-fire/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T11:47:14-05:00",
+     "text": {
+      "en": "Spain judge seeks ICC review of Maersk over Israel-bound military shipments",
+      "he": "שופט בספרד מבקש לבחון את מעורבות מרסק במשלוחי צבא לישראל בבית הדין הפלילי הבינלאומי",
+      "ar": "قاضٍ إسباني يطلب من المحكمة الجنائية الدولية مراجعة دور شركة ميرسك في شحنات عسكرية لإسرائيل"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/spain-judge-seeks-icc-review-maersk-over-israel-bound-military-shipments",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T11:42:01+00:00",
+     "text": {
+      "en": "IDF, Shin Bet kill Hamas naval cell commander who raided Nir Yitzhak on October 7",
+      "he": "צה'ל והשב'כ חיסלו את מפקד החוליה הימית של חמאס שחדר לניר יצחק ב-7 באוקטובר",
+      "ar": "الجيش الإسرائيلي والشاباك يقتلان قائد الخلية البحرية لحماس الذي اقتحم نير يتسحاق في 7 أكتوبر"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/defense-news/article-916704",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T11:39:09+00:00",
+     "text": {
+      "en": "Israel kills two Palestinians in Khan Younis",
+      "he": "ישראל הרגה שני פלסטינים בח'אן יונס",
+      "ar": "إسرائيل تقتل فلسطينيين اثنين في خان يونس"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/israel-kills-two-palestinians-khan-younis",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T11:04:04+00:00",
+     "text": {
+      "en": "Board of Peace envoy: Options for Gaza are recovery or another war",
+      "he": "שגריר מועצת השלום: האפשרויות בעזה הן שיקום או מלחמה נוספת",
+      "ar": "مبعوث مجلس السلام: خيارات غزة إما التعافي أو حرب أخرى"
+     },
+     "sentiment": "negative",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/board-of-peace-envoy-options-for-gaza-are-recovery-or-another-war",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T10:55:08+00:00",
+     "text": {
+      "en": "Palestine weekly: Israel kills Gaza officials; settlers run amok",
+      "he": "שבועון פלסטין: ישראל הורגת בכירים בעזה; מתנחלים משתוללים",
+      "ar": "أسبوعية فلسطين: إسرائيل تقتل مسؤولين في غزة؛ المستوطنون يعيثون فساداً"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/news/2026/12/1/palestine-weekly-israel-kills-gaza-officials-settlers-run-amok?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T10:46:01+00:00",
+     "text": {
+      "en": "Israeli air strike kills one near Gaza’s Nuseirat camp",
+      "he": "תקיפה אווירית ישראלית הרגה אדם אחד ליד מחנה נוסיראת בעזה",
+      "ar": "غارة جوية إسرائيلية تقتل شخصاً قرب مخيم النصيرات في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/israeli-air-strike-kills-one-near-gazas-nuseirat-camp",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T10:39:32+01:00",
+     "text": {
+      "en": "Israeli investigation into army's use of Palestinians as human shields sparks backlash",
+      "he": "חקירה ישראלית על שימוש בצלאלים כמגנים אנושיים מעוררת זעם",
+      "ar": "تحقيق إسرائيلي حول استخدام الجيش للفلسطينيين كدروع بشرية يثير ردود فعل غاضبة"
+     },
+     "sentiment": "negative",
+     "source": "Le Monde",
+     "link": "https://www.lemonde.fr/en/international/article/2026/12/01/israeli-investigation-into-army-s-use-of-palestinians-as-human-shields-sparks-backlash_6792601_4.html",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T10:26:59+00:00",
+     "text": {
+      "en": "Israel kills senior Hamas aerial commander involved in Oct. 7 massacre",
+      "he": "ישראל חיסלה מפקד אווירי בכיר בחמאס שהיה מעורב בטבח ב-7 באוקטובר",
+      "ar": "إسرائيل تقتل قائداً جوياً بارزاً في حماس متورطاً في مذبحة 7 أكتوبر"
+     },
+     "sentiment": "negative",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/israel-kills-senior-hamas-aerial-commander-involved-in-oct-7-massacre",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "reprints": [
+      {
+       "source": "JNS",
+       "link": "https://www.jns.org/news/israel-news/idf-slays-hamas-terrorist-who-took-part-in-oct-7-massacre"
+      }
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T10:14:00+02:00",
+     "text": {
+      "en": "Israel eliminates Hamas naval cell commander involved in October 7 Massacre",
+      "he": "ישראל חיסלה את מפקד תא החיל הימי של חמאס שהיה מעורב בטבח ב-7 באוקטובר",
+      "ar": "إسرائيل تقضي على قائد الخلية البحرية لحماس المتورط في مذبحة 7 أكتوبر"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437545",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T09:51:24+00:00",
+     "text": {
+      "en": "Israel moves to block Turkish bid to secure Interpol arrest warrants for officials",
+      "he": "ישראל פועלת למנוע מטורקיה להוציא צווי מעצר של אינטרפול נגד בכירים",
+      "ar": "إسرائيل تسعى لمنع تركيا من إصدار مذكرات توقيف عبر الإنتربول بحق مسؤولين"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261201-israel-moves-to-block-turkish-bid-to-secure-interpol-arrest-warrants-for-officials/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T09:46:18+02:00",
+     "text": {
+      "en": "IDF intelligence: Hamas unlikely to retaliate until new government is formed",
+      "he": "מודיעין צה'ל: סביר להניח שהחמאס לא יגיב עד להקמת הממשלה החדשה",
+      "ar": "الاستخبارات الإسرائيلية: من غير المرجح أن ترد حماس قبل تشكيل حكومة جديدة"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437542",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T09:10:00+00:00",
+     "text": {
+      "en": "'Genocide in Gaza': Cyberattack on Jewish websites in Germany hits 14 organizations",
+      "he": "'רצח עם בעזה': מתקפת סייבר על אתרים יהודיים בגרמניה פגעה ב-14 ארגונים",
+      "ar": "'إبادة جماعية في غزة': هجوم إلكتروني على مواقع يهودية في ألمانيا يصيب 14 منظمة"
+     },
+     "sentiment": "negative",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/12/01/cyberattack-jewish-websites-germany/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T09:09:53+00:00",
+     "text": {
+      "en": "IDF completes Yellow Line barrier in southern Gaza",
+      "he": "צה'ל השלים את מחסום הקו הצהוב בדרום עזה",
+      "ar": "الجيش الإسرائيلي يكمل حاجز الخط الأصفر جنوب غزة"
+     },
+     "sentiment": "neutral",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/idf-completes-yellow-line-barrier-in-southern-gaza",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 7.0,
+     "tier": "initiative",
+     "attestations": [
+      {
+       "source": "Arutz Sheva",
+       "link": "https://www.israelnationalnews.com/news/437539"
+      },
+      {
+       "source": "JPost",
+       "link": "https://www.jpost.com/israel-news/defense-news/article-916699"
+      },
+      {
+       "source": "JFeed",
+       "link": "https://www.jfeed.com/news-israel/yellow-line-barrier-southern-gaza-idf"
+      }
+     ],
+     "cross_attestation_bonus": true,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T09:00:18+00:00",
+     "text": {
+      "en": "Israel has destroyed or damaged 98% of schools in Gaza, says Israeli rights group",
+      "he": "ארגון זכויות אדם ישראלי: ישראל הרסה או פגעה ב-98% מבתי הספר בעזה",
+      "ar": "منظمة حقوقية إسرائيلية: إسرائيل دمرت أو ألحقت أضراراً بـ 98% من المدارس في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/global-development/2026/dec/01/israel-gaza-schools-children-btselem-human-rights-genocide",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T08:47:00-05:00",
+     "text": {
+      "en": "Israeli fire kills four in Gaza despite deal to send in foreign peacekeepers",
+      "he": "אש ישראלית הרגה ארבעה בעזה למרות הסכם לשליחת כוחות שמירת שלום זרים",
+      "ar": "إطلاق نار إسرائيلي يقتل أربعة في غزة رغم اتفاق لإرسال قوات حفظ سلام أجنبية"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/israeli-fire-kills-four-gaza-despite-deal-send-foreign-peacekeepers",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T08:18:54+02:00",
+     "text": {
+      "en": "New findings shed light on Hamas-UNRWA ties",
+      "he": "ממצאים חדשים חושפים את הקשרים בין חמאס לאונר\"א",
+      "ar": "معلومات جديدة تكشف عن علاقات بين حماس والأونروا"
+     },
+     "sentiment": "negative",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437533",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T08:10:27+00:00",
+     "text": {
+      "en": "Board of Peace hails Gaza ‘turning point,’ but Hamas still has little reason to disarm",
+      "he": "ועדת השלום: 'נקודת מפנה' בעזה, אך לחמאס עדיין אין סיבה לפורק נשק",
+      "ar": "مجلس السلام يصف غزة بأنها 'نقطة تحول'، لكن حماس لا تزال تفتقر إلى أسباب لنزع سلاحها"
+     },
+     "sentiment": "neutral",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/board-of-peace-hails-gaza-turning-point-but-hamas-still-has-little-reason-to-disarm/",
+     "type": "analysis",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T07:30:56+00:00",
+     "text": {
+      "en": "Netanyahu reaffirms Israel’s commitment to Board of Peace",
+      "he": "נתניהו מאשר מחדש את מחויבות ישראל למועצת השלום",
+      "ar": "نتنياهو يؤكد مجدداً التزام إسرائيل بمجلس السلام"
+     },
+     "sentiment": "positive",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/israel-news/netanyahu-reaffirms-israels-commitment-to-board-of-peace",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T06:54:29+00:00",
+     "text": {
+      "en": "Eisenkot discusses with Trump the Iranian threat and the disarmament of Hamas amid negotiations to form a government - Demócrata",
+      "he": "איזנקוט משוחח עם טראמפ על האיום האיראני ופירוז חמאס במהלך מגעים להקמת ממשלה - דמוקרטה",
+      "ar": "آيزنكوت يبحث مع ترامب التهديد الإيراني ونزع سلاح حماس وسط مفاوضات تشكيل الحكومة - ديمقراطية"
+     },
+     "sentiment": "neutral",
+     "source": "Demócrata",
+     "link": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxQVi1qb2thUThJRGJJSEZPa2o1cFdLMG56MTZiRnd6cFZZbTVqNTRqbmY0RlF4RmI4RVdCMFpfVk9JRFR0dm8wS2NKbE9lRkRVNFh2R0V4NExqY3pwQ0tpTV83QWcxZHp0dTdTM1Q5aGFNRldTNF9NTzV1WmZXMEJpVGFkaDczSVpYNnQ4N2lhWkYwNXI5M1ZwbEx2bnRYVWJ2bGVXZ1F5TGlWdVc3LWQtdTRkb1REd19DSndhZEgyVk5kOVhxc3A0bGFpU0FCY3UzRVptdUZfTzlvM0JpcjdOdU4xWEN0dncyY05FWnB1ZXnSAfYBQVVfeXFMTTdPMFRkcnBjWkVubF9KRUF4cVlSdU1LaFhIOGZia0xib3F2Y0hNcGlyOXRHT3Myd2xPUE9sOVQwZHE2dGs5SG9kX041MG5vbUJrVzVYalBmV0pUOWxtck5qUm1VRkRKYVpzWGpoZ0xVdHBwR3Ita1RRazlCWHFNalBDdE1zSGFYaHdYOVpfQ1laWE5hWTM2b3c1dk5jZHFOeUhjSjQyV0tFdHljSjYtdDVYMnk5THVhcG9ydkdyV1BBSWpnZ2Qzd3Z2UG5XYzBRQmNoSmVlUlhDaUgyRkdtTHdnY3lZbFVwX2MtMmFLR2l6UlktQ1Z3?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T06:30:53+00:00",
+     "text": {
+      "en": "Cosmetics a luxury for Palestinians in Gaza as shortages bite",
+      "he": "מוצרי קוסמטיקה הפכו למותרות בעזה בגלל המחסור",
+      "ar": "مستحضرات التجميل تصبح رفاهية للفلسطينيين في غزة بسبب النقص الحاد"
+     },
+     "sentiment": "negative",
+     "source": "Al Jazeera",
+     "link": "https://www.aljazeera.com/news/2026/12/1/cosmetics-a-luxury-for-palestinians-in-gaza-as-shortages-bite?traffic_source=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T06:30:06+00:00",
+     "text": {
+      "en": "How Would China Respond if Hamas Withdraws from the Gaza Ceasefire?",
+      "he": "כיצד תגיב סין אם חמאס יפרוש מהפסקת האש בעזה?",
+      "ar": "كيف سترد الصين إذا انسحبت حماس من وقف إطلاق النار في غزة؟"
+     },
+     "sentiment": "neutral",
+     "source": "Modern Diplomacy",
+     "link": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxOUDh4OEZoTUc1VmtGWko4R0ZwMFVWcjFoZy1WTHc4cWdCOFkzTEJjdmd2OWNFeWVVc3ZBWjI1ZC1aRmVUWHkyZ0JmTDk4ZDVnc2tSandHc1RTTXYwNGxqTmhPd2ZoV0tackdhODE3LV9GWjBzbHJEWVVfUzFMZDR3bmVVc2c5WnpPUWZwTmVHajNlbmtsTkVzaGN2S1RLQmZVTWMyVFhLc3o?oc=5",
+     "type": "analysis",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T06:20:00+00:00",
+     "text": {
+      "en": "\"Now is the time to move decisively\": Kushner briefs Trump on Gaza, demands disarmament | LIVE BLOG - i24NEWS",
+      "he": "\"עכשיו הזמן לפעול בנחישות\": קושנר עדכן את טראמפ על עזה ודרש פירוק נשק | בלוג חי - i24NEWS",
+      "ar": "\"حان الوقت للتحرك بحسم\": كوشنر يطلع ترامب على غزة ويطالب بنزع السلاح | مدونة مباشرة - i24NEWS"
+     },
+     "sentiment": "neutral",
+     "source": "i24NEWS",
+     "link": "https://news.google.com/rss/articles/CBMi2wFBVV95cUxQNnVfSVdsZWRoMGhxd3hCMTV0YjNCYmg2eFhSeENuVHJpUEIwaF9YTFJzMXdwNnhQc0NQRGxVQVdHS2JGeExWMjlOTW5XV0FoZ0dHX21SdFBmTWZ5SzgtSkRFWE9sUEdmVl81c1gyZjJubnFTTGdBOGhaTFhtaUtXVnNlYXNwSXdGZXBxMTZQS19uMEZiZlk5OHU3VHhMM1R5Ty1MeU1DYkdSMEQwcFB5WUxXcXl1Y2R2bGVnNlF2UTEwdkNTVGlCMm9mOGdNLUhUNnF1SnZVbHB4M0k?oc=5",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T05:54:26+00:00",
+     "text": {
+      "en": "Trump confident Israel will implement his Gaza plan, regardless of who’s in charge",
+      "he": "טראמפ בטוח שישראל תיישם את תוכניתו לעזה, ללא קשר למי בשלטון",
+      "ar": "ترامب واثق من أن إسرائيل ستنفذ خطته لغزة بغض النظر عمن يتولى السلطة"
+     },
+     "sentiment": "neutral",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/trump-confident-israel-will-implement-his-gaza-plan-regardless-of-whos-in-charge/",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T05:46:33-05:00",
+     "text": {
+      "en": "In Gaza's crowded wards, meningitis surge hits babies hardest",
+      "he": "במחלקות הצפופות בעזה, התפרצות הדלקת הקרומית פוגעת קשות בתינוקות",
+      "ar": "في أقسام غزة المزدحمة، تفشي التهاب السحايا يضرب الرضع بقوة"
+     },
+     "sentiment": "negative",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/12/gazas-crowded-wards-meningitis-surge-hits-babies-hardest",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T05:42:39+00:00",
+     "text": {
+      "en": "IDF says troops came under fire in Gaza yesterday: ‘Violation of the ceasefire’",
+      "he": "צה'ל: כוחות נורו לעברם בעזה אמש: 'הפרת הפסקת האש'",
+      "ar": "الجيش الإسرائيلي: قواتنا تعرضت لإطلاق نار في غزة أمس: 'انتهاك لوقف إطلاق النار'"
+     },
+     "sentiment": "negative",
+     "source": "The Times of Israel",
+     "link": "https://news.google.com/rss/articles/CBMivwFBVV95cUxQVHowVHY1Znc5OTlQczc1LUVVcEVidW51XzY0SW1SVHlmMC1pOEItc054TmZsQ191M0thLVBLWG5PZExGMklmcnpLSWhZM1hxN3gwaWk0V1BoTG54RzFnRWpEYTMyTFV5Mk9NQldySEVkYjZMeG5nR0lSa3QwQ3NoTXZOdVRjNGtYUmZaeTdJdjdVc3dQT2xOaWxPcjYwSi1aMHlQWXlxQ18zd0kxYnB2UHNubzV0cE5DbmJCUjB3QQ?oc=5",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T05:26:44+00:00",
+     "text": {
+      "en": "US envoy Kushner calls on Hamas to disarm",
+      "he": "השליח האמריקני קושנר קורא לחמאס להתפרק מנשק",
+      "ar": "المبعوث الأمريكي كوشنر يدعو حماس إلى نزع سلاحها"
+     },
+     "sentiment": "neutral",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/us-envoy-kushner-calls-hamas-disarm",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T05:15:28+00:00",
+     "text": {
+      "en": "Kushner after Board of Peace briefs Trump: Time to move to implementation",
+      "he": "קושנר לאחר עדכון טראמפ על מועצת השלום: הגיע הזמן למעבר ליישום",
+      "ar": "كوشنر بعد إحاطة ترامب من مجلس السلام: حان وقت الانتقال إلى التنفيذ"
+     },
+     "sentiment": "positive",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/12/01/kushner-after-board-of-peace-briefs-trump-time-to-move-to-implementation/",
+     "type": "reporting",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T05:12:31+00:00",
+     "text": {
+      "en": "Gaza's reign of terror: Hamas's public executions",
+      "he": "שלטון האימה בעזה: הוצאות להורג פומביות של חמאס",
+      "ar": "حكم الإرهاب في غزة: إعدامات علنية تنفذها حماس"
+     },
+     "sentiment": "negative",
+     "source": "JNS",
+     "link": "https://www.jns.org/feature/gazas-reign-of-terror-hamass-public-executions",
+     "type": "analysis",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T04:35:32+00:00",
+     "text": {
+      "en": "Gaza parents take desperate steps to save diabetic children",
+      "he": "הורים בעזה נוקטים בצעדים ייאוש כדי להציל ילדים חולי סוכרת",
+      "ar": "أهالي غزة يلجأون لخطوات يائسة لإنقاذ أطفالهم المصابين بالسكري"
+     },
+     "sentiment": "negative",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/gaza-parents-take-desperate-steps-save-diabetic-children",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T03:17:12+02:00",
+     "text": {
+      "en": "Trump holds Gaza peace plan meeting, reaffirms commitment to Hamas disarmament",
+      "he": "טראמפ מקיים פגישה על תוכנית השלום בעזה ומחזק את המחוייבות לפירוז חמאס",
+      "ar": "ترامب يعقد اجتماعاً حول خطة السلام في غزة ويؤكد التزامه بنزع سلاح حماس"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437520",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T02:41:06+00:00",
+     "text": {
+      "en": "Board of Peace rep praises latest Gaza developments, Israeli envoy says UN Lebanon mission must end",
+      "he": "נציג 'מועצת השלום' משבח את ההתפתחויות האחרונות בעזה; שליח ישראל אומר שיש לסיים את משימת האו'ם בלבנון",
+      "ar": "ممثل 'مجلس السلام' يثني على آخر التطورات في غزة؛ المبعوث الإسرائيلي يقول إنه يجب إنهاء مهمة الأمم المتحدة في لبنان"
+     },
+     "sentiment": "positive",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/world/board-of-peace-rep-praises-latest-gaza-developments-israeli-envoy-says-un-lebanon-mission-must-end",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T02:27:50+02:00",
+     "text": {
+      "en": "Chris Van Hollen represents the Democratic Party's future on Israel. That may not be enough to defeat Schumer",
+      "he": "כריס ואן הולן מייצג את עתיד המפלגה הדמוקרטית בנושא ישראל. זה אולי לא מספיק כדי להביס את שומר",
+      "ar": "كريس فان هولن يمثل مستقبل الحزب الديمقراطي بشأن إسرائيل. قد لا يكون ذلك كافياً لهزيمة شومر"
+     },
+     "sentiment": "negative",
+     "source": "Haaretz",
+     "link": "https://www.haaretz.com/us-news/2026-12-01/ty-article/.premium/van-hollen-is-the-democrats-future-on-israel-that-may-not-beat-schumer/000001a2-2edd-d763-a5aa-6efd8f8f0000",
+     "type": "analysis",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T02:24:00+00:00",
+     "text": {
+      "en": "Knesset advances bill repealing legislation that weakens the attorney general",
+      "he": "הכנסת מקדמת הצעת חוק לבטל חקיקה שמחלישה את היועץ המשפטי לממשלה",
+      "ar": "الكنيست يتقدم بمشروع قانون لإلغاء تشريع يضعف المدعي العام"
+     },
+     "sentiment": "neutral",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/liveblog-december-1-2026/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-12-01T01:26:49+00:00",
+     "text": {
+      "en": "Trump briefed on Gaza plan, remains committed to Hamas disarmament, White House says",
+      "he": "טראמפ קיבל תדריך על התוכנית לעזה ונשאר מחויב לפירוק חמאס מנשק, לפי הבית הלבן",
+      "ar": "ترامب تلقى إحاطة حول خطة غزة ويظل ملتزماً بنزع سلاح حماس، حسب البيت الأبيض"
+     },
+     "sentiment": "neutral",
+     "source": "JPost",
+     "link": "https://www.jpost.com/middle-east/article-916674",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "reprints": [
+      {
+       "source": "JPost",
+       "link": "https://www.jpost.com/middle-east/article-916674"
+      }
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T23:46:29-05:00",
+     "text": {
+      "en": "Germany to fund treatment of sick and injured Gaza children, source says",
+      "he": "מקורות: גרמניה תממן טיפול רפואי לילדים חולים ופצועים מעזה",
+      "ar": "مصادر: ألمانيا ستمول علاج الأطفال المرضى والمصابين من غزة"
+     },
+     "sentiment": "positive",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/11/germany-fund-treatment-sick-and-injured-gaza-children-source-says",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T23:29:20+00:00",
+     "text": {
+      "en": "Top Board of Peace envoy: Israel must stop Gaza airstrikes, Hamas must stop using hospitals",
+      "he": "שגריר מועצת השלום הבכיר: ישראל חייבת להפסיק את תקיפותיה בעזה וחמאס חייבת להפסיק לנצל בתי חולים",
+      "ar": "مبعوث بارز لمجلس السلام: يجب على إسرائيل وقف الغارات الجوية على غزة وعلى حماس التوقف عن استخدام المستشفيات"
+     },
+     "sentiment": "negative",
+     "source": "Times of Israel",
+     "link": "https://www.timesofisrael.com/top-board-of-peace-envoy-israel-must-stop-gaza-airstrikes-hamas-must-stop-using-hospitals/",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T23:28:16+00:00",
+     "text": {
+      "en": "Held Back on Gaza Deal, Trump Convenes Board of Peace",
+      "he": "בשל התקדמות איטית בהסכם עזה, טראמפ מכנס את 'מועצת השלום'",
+      "ar": "بسبب بطء التقدم في اتفاق غزة، ترامب يعقد اجتماعاً لـ 'مجلس السلام'"
+     },
+     "sentiment": "negative",
+     "source": "NYT ME",
+     "link": "https://www.nytimes.com/2026/11/30/world/middleeast/gaza-board-of-peace-trump.html",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T23:14:27+00:00",
+     "text": {
+      "en": "UK commits new support for Palestinian refugees as winter floods hit Gaza",
+      "he": "בריטניה מתחייבת לסיוע חדש לפליטים פלסטינים בעוד שיטפונות החורף מכווים את עזה",
+      "ar": "بريطانيا تتعهد بدعم جديد للاجئين الفلسطينيين مع اجتياح فيضانات الشتاء لقطاع غزة"
+     },
+     "sentiment": "positive",
+     "source": "Middle East Eye",
+     "link": "https://www.middleeasteye.net/live-blog/live-blog-update/uk-commits-new-support-palestinian-refugees-winter-floods-hit-gaza",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T22:49:15+02:00",
+     "text": {
+      "en": "Question about Hamas sparks uproar in Knesset",
+      "he": "שאלה על חמאס עוררה מהומה בכנסת",
+      "ar": "سؤال عن حماس يثير جدلاً واسعاً في الكنيست"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437513",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T22:40:53+02:00",
+     "text": {
+      "en": "UNRWA pins hopes on an Eisenkot government",
+      "he": "אונר\"א תולה תקוות בממשלת איזנקוט",
+      "ar": "الأونروا تعلق آمالها على حكومة آيزنكوت"
+     },
+     "sentiment": "neutral",
+     "source": "Arutz Sheva",
+     "link": "https://www.israelnationalnews.com/news/437512",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T21:40:19+00:00",
+     "text": {
+      "en": "Gaza peace envoy urges Israel to restrict strikes to immediate threats",
+      "he": "שגריר השלום לעזה קורא לישראל להגביל את התקיפות לאיומים מיידיים בלבד",
+      "ar": "مبعوث السلام لغزة يحث إسرائيل على حصر الضربات بالتهديدات الفورية"
+     },
+     "sentiment": "negative",
+     "source": "ME Monitor",
+     "link": "https://www.middleeastmonitor.com/20261130-gaza-peace-envoy-urges-israel-to-restrict-strikes-to-immediate-threats/",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T21:24:02+00:00",
+     "text": {
+      "en": "Board of Peace briefs Trump, UN on Gaza ceasefire latest",
+      "he": "מועצת השלום עדכנה את טראמפ והאו'ם על התפתחויות בהפסקת האש בעזה",
+      "ar": "مجلس السلام يطلع ترامب والأمم المتحدة على آخر تطورات وقف إطلاق النار في غزة"
+     },
+     "sentiment": "neutral",
+     "source": "WKRC",
+     "link": "https://news.google.com/rss/articles/CBMiqgJBVV95cUxQX0g1WDVqc09XWWlOUXIwVVVDelJtY1NpM1NLZEhrUl9Za0J2UGxFVl8yMGtGbi1uc3dCLXJvclpXUm5qZU9fbEN0d2lZVUVsT0l5UG9wczhsZVdzN0VXQ0ViNlVwazBVMHVnQ1dDaER6Y3BfU3BHZzBKRWh3Sk9NdkFpcXdyUkxVZVM3NHViOS1XeDRSems4MHl5X2VPa2pvT3BMUnNYQzBhZGg0TXY2S1NjMHI2T0kwN0NVaUZleU9OSU45dnI3T1drY0xwVjlGalcwRXkwTTV6UF9xNXV6VVV4VTlfbVVBQVBQSzlrTnZfTHVrUURQOVZjVi1OOWZyd0pBNU1keWtPY1gtZjFOQ3VOdGxZaWh6TjBXRVpTS1pWUmxheHAtYTJ3?oc=5",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [
+      {
+       "source": "NPR",
+       "link": "https://news.google.com/rss/articles/CBMivgFBVV95cUxQM1V1TTY1OC1RSm5GTzMzdF9KNm9yb1VxR3NSN0ZlTXpPd1VEZjNEclF6ODZqc1M2NW5QbkVYOXowRkVaVTV1MGhmZndENGxBeTRBdi1vNUZhd0F1dEhTc1o0MXU0SjJrVnNQWTJzT0IzM1JKOWZJcldpWFZ4WUFLRjlpUjA0UzJOZUtPbnVsNDBKYWJaaXJtWTQ3M2ZJdElBSFFaZnFaUm01aEhTNlYwZDFEZl83WlB3aHFEOHhR?oc=5"
+      },
+      {
+       "source": "WCHS",
+       "link": "https://news.google.com/rss/articles/CBMiqAJBVV95cUxQdC1LUFpMZHEyekh4UDB0QW1qQ3UtNzh4R00wMDRpOU5XVmFhNnRVSC00LU9LOTN1bG5ndjBxd3RpalQwX3NwRTFkWml2czhBY2xFVmdTbG5qTkE2RjhOckZxQU4wMGt5MTY5MDlXRFhwZW1jbFFfRU5SUEdwQ3NVTld2TmpzZDVtN1htR21aSW9Pa0pHSXNGMUZOUGxiUGRPT0dHb2VkV0NlS05nb1hXbVl4cXJXVW03NWZpekpQd25HeGNOM04yY2tTZUJpeVNmQ2plOTBfSjFLSFg3M3hjMGFXclhQZmJlNV9XZ2NQYTFkNHcwUTBnZl9USmZsZ3RRRmFpVktCZXZMYWt3QXNQZmVGdEJLWXgzOXAyUG4tNDdrVjZtRFVsNg?oc=5"
+      },
+      {
+       "source": "KVAL",
+       "link": "https://news.google.com/rss/articles/CBMipgJBVV95cUxNZnhqVHgxR0U4R01KZExNdWpSQWhzX01PODZNSm1wN2FlTkxScE42S3JTZldzRVFNUTFaYzVrOU5wV1pGN21JSWRnRTZta0FlOE90WTRzTzE2bGVLVXAtM1hoQkdYSFNFbWM5TmhHcnhoSWtOdzg5VUg2bHhPNW1DeHJzTFNwcjZDYlVDM2tMc3V2aGh2WV9yODRqeXVyd3VVaDVEQnJiMWJ6SEY3SjNnZ2tZMWpXOW9WdTJ1OG1zTnY5WGFsV0tQRmlrbC1odU5Qc2JSREtYdVBRbWxsdXRSazlDOU03SmNqbjM0bGpGTWxRR3ZsZUpQUDFLWFQ0VkxTTWJtWVBMUEpVQ3FIOF85UGdRLXY0RXBfSFFWYnNVUERTbzdVbEE?oc=5"
+      }
+     ],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T20:59:57+00:00",
+     "text": {
+      "en": "Board of Peace officials brief Trump as Israel approves deployment of foreign peacekeepers to Gaza",
+      "he": "פקידי מועצת השלום עדכנו את טראמפ; ישראל אישרה פריסת כוחות שמירת שלום זרים בעזה",
+      "ar": "مسؤولو مجلس السلام يطلعون ترامب على موافقة إسرائيل على نشر قوات حفظ سلام أجنبية في غزة"
+     },
+     "sentiment": "positive",
+     "source": "France24",
+     "link": "https://www.france24.com/en/middle-east/20261130-board-of-peace-officials-brief-trump-as-israel-approves-international-stabilisation-force-in-gaza",
+     "type": "reporting",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T20:08:00+00:00",
+     "text": {
+      "en": "Akunis decries Hamas flags at NYC Palestinian rally",
+      "he": "אקוניס מגנה על דגלי חמאס בעצרת פלסטינית בניו יורק",
+      "ar": "أكونيس يدين رفع أعلام حماس في تجمع فلسطيني بنيويورك"
+     },
+     "sentiment": "negative",
+     "source": "JNS",
+     "link": "https://www.jns.org/news/u-s-news/akunis-decries-hamas-flags-at-nyc-palestinian-rally",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T19:26:03+00:00",
+     "text": {
+      "en": "Troops from Uganda, Morocco would be part of stabilization effort in Gaza, and other Mideast news",
+      "he": "חיילים מאוגנדה ומרוקו ישתתפו במאמצי הייצוב בעזה, וחדשות נוספות מהמזרח התיכון",
+      "ar": "جنود من أوغندا والمغرب سيشاركون في جهود الاستقرار بغزة، وأخبار أخرى من الشرق الأوسط"
+     },
+     "sentiment": "neutral",
+     "source": "Boston Herald",
+     "link": "https://news.google.com/rss/articles/CBMif0FVX3lxTE1CdHlrZldCSzZwdExDMzgzM0JfNFBoWHllVmFHSW45eVpabHVoOV92b1A4aktZMHdxVGp5QkhzTFlrUHlyM0drQlo0eDJvQ2ViSFpBT3QzUFFMc2NhWElzYXhfa0Noa19wTU01M19sOWJfQTROZUpMTnluczFRQjg?oc=5",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T18:58:00+00:00",
+     "text": {
+      "en": "Foreign peacekeepers expected to enter Gaza as soon as January, sources say",
+      "he": "מקורות: כוחות שמירת שלום זרים צפויים להיכנס לעזה כבר בינואר",
+      "ar": "مصادر: قوات حفظ سلام أجنبية متوقعة للدخول إلى غزة في يناير/كانون الثاني"
+     },
+     "sentiment": "neutral",
+     "source": "The Detroit News",
+     "link": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxPTUVSVDQzeEl2bHVyLXNFN0ZUc1hOZHJid2NwOC1waEZsd2VpWFo4MWVFa2JPZHpzWUF4U2NrS1N3YnJlNEhnLXhDQTBCWG1lWWxXUGYxbWhQXzVTdUh3ZzhOVnJkRkVnWmdHUFhCR1JseXdmZTNSVTRDaHIxSW5uS19KMzQyRTJYUkcwbEpSRW8yWmtOOUxqVEtqOGY0TzQwNFlZNEh2WURlZ1YtTHJQdElQUWdZZ1pIcHZGQUxxendsLWJaQVowckkxVnlBVjgyajVfT0VvWQ?oc=5",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T18:56:33+00:00",
+     "text": {
+      "en": "BoP's mission in Gaza seems destined to fail Israel approves ISF entry to Gaza - analysis",
+      "he": "משימת מועצת השלום בעזה נראית ככישלון ודאי; ישראל אישרה כניסת כוחות ביטחון לעזה - ניתוח",
+      "ar": "مهمة مجلس السلام في غزة تبدو محكوم عليها بالفشل؛ إسرائيل توافق على دخول قوات الأمن الدولية إلى غزة - تحليل"
+     },
+     "sentiment": "negative",
+     "source": "JPost",
+     "link": "https://www.jpost.com/israel-news/article-916638",
+     "type": "analysis",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T18:41:40+00:00",
+     "text": {
+      "en": "New Israeli government is opportunity for reset, Unrwa chief tells BBC",
+      "he": "ראש אונר\"א ל-BBC: הממשלה הישראלית החדשה היא הזדמנות לאיפוס",
+      "ar": "رئيس الأونروا لبي بي سي: الحكومة الإسرائيلية الجديدة فرصة لإعادة الضبط"
+     },
+     "sentiment": "neutral",
+     "source": "BBC ME",
+     "link": "https://www.bbc.co.uk/news/articles/cm2l5pxvw0xlo?at_medium=RSS&amp;at_campaign=rss",
+     "type": "analysis",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T18:13:08+00:00",
+     "text": {
+      "en": "\"שיקרא לחמאס להתפרק\": דנון תקף את הנציג הפלסטיני באו\"ם - ועקץ את ביתו",
+      "he": "'יקרא לחמאס להתפרק': דנון תקף את הנציג הפלסטיני באו'ם - ועקץ את ביתו",
+      "ar": "'سيدعو حماس لنزع سلاحها': دانون يهاجم الممثل الفلسطيني في الأمم المتحدة ويسخر من منزله"
+     },
+     "sentiment": "negative",
+     "source": "Walla",
+     "link": "https://www.walla.co.il/news/israel/383963878",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T16:28:28+00:00",
+     "text": {
+      "en": "Board of Peace officials brief Trump and U.N. on Gaza developments",
+      "he": "פקידי 'מועצת השלום' מעדכנים את טראמפ והאו'ם על התפתחויות בעזה",
+      "ar": "مسؤولو 'مجلس السلام' يطلعون ترامب والأمم المتحدة على تطورات غزة"
+     },
+     "sentiment": "neutral",
+     "source": "LA Times",
+     "link": "https://www.latimes.com/world-nation/story/2026-11-30/board-of-peace-officials-to-brief-trump-u-n-on-gaza-developments",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 7.0,
+     "tier": "initiative",
+     "attestations": [
+      {
+       "source": "South China Morning Post",
+       "link": "https://news.google.com/rss/articles/CBMi4AFBVV95cUxPZzRZQkd0RmMzMXJCR0Q1bVFFS0RVdWNTNHBqTHFIT0xTOE16dndUZkZpMG5WZWFhVlVUcmFBX3VkSVB0TURhdFR4bzAtSjlVQ0ZBcUl4S01qa0FPbWp0VjNOVmhjR2RLcGs3R2paaTFucDdhazVqemk4cURvR1RrV2RaUW04bEZES1IxVFNWNWFZc3VDb2VidGN0M3JwSlFNWXJRR19nbktxMFNLOG9FSi0ydHU5STVoNXlRUTFyanBTQzlfZy1zcXlFOC1ESi1jTnpQLWFud3pDOW5SalI1OA?oc=5"
+      },
+      {
+       "source": "JNS",
+       "link": "https://www.jns.org/news/israel-news/board-of-peace-briefs-trump-on-latest-gaza-developments-kushner-says"
+      }
+     ],
+     "cross_attestation_bonus": true,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T16:27:39+00:00",
+     "text": {
+      "en": "Gaza peace plan: Can international forces disarm Hamas?",
+      "he": "תוכנית השלום בעזה: האם כוחות בינלאומיים יוכלו לפזר את חמאס?",
+      "ar": "خطة السلام في غزة: هل تستطيع القوات الدولية نزع سلاح حماس؟"
+     },
+     "sentiment": "neutral",
+     "source": "The Jerusalem Post",
+     "link": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE5DOThWdThTaGI2SThvZkNKMG11Wk45a1lYZFRZUnctUjlLVlhza05PV0stbXRLZWdPVGhfeWFMeXFhNk55RkE4M2hGaUtpaTdmdnRvWXdwZW9IaEJ2?oc=5",
+     "type": "analysis",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T15:54:12+00:00",
+     "text": {
+      "en": "מלאדנוב מפציר בישראל: הפסיקו תקיפות בעזה שאינן תגובה לאיום מיידי",
+      "he": "מלאדנוב קורא לישראל: הפסיקו תקיפות בעזה שאינן תגובה לאיום מיידי",
+      "ar": "ملادينوف يحث إسرائيل: أوقفوا الهجمات في غزة التي لا تستجيب لتهديد فوري"
+     },
+     "sentiment": "negative",
+     "source": "Walla",
+     "link": "https://www.walla.co.il/news/israel/383963858",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T15:03:42-05:00",
+     "text": {
+      "en": "Board of Peace briefs Trump as Israel yields on international troops in Gaza",
+      "he": "מועצת השלום עדכנה את טראמפ; ישראל נעתרה לשליחת כוחות בינלאומיים לעזה",
+      "ar": "مجلس السلام يطلع ترامب على موافقة إسرائيل على نشر قوات دولية في غزة"
+     },
+     "sentiment": "positive",
+     "source": "Al Monitor",
+     "link": "https://www.al-monitor.com/originals/2026/11/board-peace-briefs-trump-israel-yields-international-troops-gaza",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T09:57:01+00:00",
+     "text": {
+      "en": "Hamas urges real ceasefire in Gaza and repeats commitment to disarm, and other Mideast news",
+      "he": "חמאס קוראת להפסקת אש אמיתית בעזה וחוזרת על מחויבותה לפירוק נשק, וחדשות נוספות מהמזרח התיכון",
+      "ar": "حماس تدعو لوقف إطلاق نار حقيقي في غزة وتجدد التزامها بنزع السلاح، وأخبار أخرى من الشرق الأوسط"
+     },
+     "sentiment": "neutral",
+     "source": "The Independent",
+     "link": "https://www.independent.co.uk/news/world/europe/gaza-israel-hamas-tehran-saudi-arabia-b3093783.html",
+     "type": "reporting",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T06:52:17+00:00",
+     "text": {
+      "en": "Israel greenlights Gaza stabilization force",
+      "he": "ישראל אישרה את הקמת כוח ייצוב בעזה",
+      "ar": "إسرائيل توافق على تشكيل قوة استقرار في غزة"
+     },
+     "sentiment": "positive",
+     "source": "Israel Hayom",
+     "link": "https://www.israelhayom.com/2026/11/30/israel-greenlights-multinational-force-for-gaza/",
+     "type": "reporting",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-30T05:49:34+00:00",
+     "text": {
+      "en": "Israel approves pilot entry of foreign forces into Gaza to disarm Hamas",
+      "he": "ישראל אישרה כניסת כוחות זרים לעזה לפירוק חמאס",
+      "ar": "إسرائيل تسمح بدخول قوات أجنبية إلى غزة لنزع سلاح حماس"
+     },
+     "sentiment": "positive",
+     "source": "Al Jazeera",
+     "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPNGNOLWx2LUlQR2NrdUI3Nl9xRjAyUUJJSy1vUVAxZmszd2hXQktOYmFHRnpsc01wX2liQkRPcFFSUEplSXk0c2RFVTJBZnR5UkRiSXJFQTJOeGF3LUllWkpRaVdFem1WdDdydE9NWmp5R0RraDNWei02ek1Zc2ZXbXVkNHNiaWhuSzdrQ1NhekQyN2owWi1FN19kdWtUQ0d5ZVE4Q3EtYWJUR1IyZjdDbEhDYWbSAboBQVVfeXFMUDN6WVZCcHBGeldxMUtJalN3N09iMlFZcUlfQ0RsVDhWa3NiVUktdWQ2WGlJUGtYTU5PbHNfWUEyOTBiSGR0c01XdnI4UlFXR242djJiRWxHOEdwTjBVdEJSbUd1V1JCU2t4SmwyckVBb3pVWGtXSHhUWkJWNUN6dkhuaWl1M2UwRXhyQ3BpM0xGeFV3QkRKT1dEUXVZQ28taG1KcG80YlVRZURhcEZDdi1XdVhaNjlKdXhn?oc=5",
+     "type": "reporting",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-29T23:50:17+01:00",
+     "text": {
+      "en": "Israel approves 'initial pilot' deployment of Gaza stabilization force",
+      "he": "ישראל מאשרת פריסת 'פיילוט ראשוני' של כוח ייצוב בעזה",
+      "ar": "إسرائيل توافق على نشر 'طيار أولي' لقوة استقرار في غزة"
+     },
+     "sentiment": "positive",
+     "source": "Le Monde",
+     "link": "https://www.lemonde.fr/en/international/article/2026/11/29/israel-approves-initial-pilot-deployment-of-gaza-stabilization-force_6791545_4.html",
+     "type": "reporting",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-29T22:45:00+00:00",
+     "text": {
+      "en": "Israel says it will accept international force in Gaza",
+      "he": "ישראל אומרת שהיא תקבל כוח בינלאומי בעזה",
+      "ar": "إسرائيل تقول إنها ستقبل بقوات دولية في غزة"
+     },
+     "sentiment": "positive",
+     "source": "Politico",
+     "link": "https://news.google.com/rss/articles/CBMimgFBVV95cUxOSE1lWjBpMF8wYlgyU29TcG5DUEhtRzdnQ2kyZi05NDNySDBpZER2VTRoamlZeFhLWk9tc3F0MFgxbVVfbC16a2xuaWNTeDEzc3d4dzZBTW1xQlhVYlNWaTVzb3BOU3gxU2ZFQVZhdXpfODEzOGF2dF9GVndacnQ2MjZDMmJjbGFyb0pNenZ2SWlUeTFOaFVIMU5B?oc=5",
+     "type": "reporting",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-29T21:15:54+00:00",
+     "text": {
+      "en": "Israel authorises pilot deployment of Gaza stabilisation force to ‘disarm Hamas’",
+      "he": "ישראל מאשרת פיילוט לפריסת כוח ייצוב בעזה כדי 'לפרק את חמאס מנשקו'",
+      "ar": "إسرائيل تسمح بتجربة نشر قوة استقرار في غزة لـ'نزع سلاح حماس'"
+     },
+     "sentiment": "positive",
+     "source": "France24",
+     "link": "https://www.france24.com/en/middle-east/20261129-israel-pilot-deployment-gaza-stabilisation-force-disarming-hamas-ceasefire-civilians",
+     "type": "reporting",
+     "signal_score": 9,
+     "signal_level": "major",
+     "effective_signal": 9.0,
+     "tier": "initiative",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-29T18:10:00+02:00",
+     "text": {
+      "en": "UNRWA: 84% of Gaza's population lack access to safe, affordable water",
+      "he": "אונר'א: 84% מתושבי עזה חסרים גישה למים בטוחים ובת-השגה",
+      "ar": "الأونروا: 84% من سكان غزة يفتقرون للوصول إلى مياه آمنة وبأسعار معقولة"
+     },
+     "sentiment": "negative",
+     "source": "PNN",
+     "link": "https://english.pnn.ps/news/48408",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-29T12:00:00+00:00",
+     "text": {
+      "en": "UN relief chief ‘outraged’ by killing of two MSF workers in Gaza clinic strike",
+      "he": "ראש הסיוע של האו\"ם 'מזועז' מהריגת שני עובדי רופאים ללא גבולות בתקיפת מרפאה בעזה",
+      "ar": "رئيس مكتب تنسيق الشؤون الإنسانية في الأمم المتحدة 'مستاء' من مقتل اثنين من موظفي أطباء بلا حدود في غارة على عيادة بغزة"
+     },
+     "sentiment": "negative",
+     "source": "UN News",
+     "link": "https://news.un.org/feed/view/en/story/2026/11/1168896",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-28T16:33:30+00:00",
+     "text": {
+      "en": "Doctors Without Borders condemns Israeli strike that killed 2 Gaza staffers",
+      "he": "רופאים ללא גבולות מגנה על תקיפה ישראלית שהרגה שני עובדים בעזה",
+      "ar": "أطباء بلا حدود تدين غارة إسرائيلية قتلت موظفين اثنين في غزة"
+     },
+     "sentiment": "negative",
+     "source": "LA Times",
+     "link": "https://www.latimes.com/world-nation/story/2026-11-28/doctors-without-borders-condemns-israeli-strike-that-killed-2-gaza-staffers",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [
+      {
+       "source": "NYT ME",
+       "link": "https://www.nytimes.com/2026/11/28/world/middleeast/israeli-strike-kills-two-workers-at-gaza-clinic.html"
+      }
+     ],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-28T12:22:00+02:00",
+     "text": {
+      "en": "‘Al-Makshouf’: West Bank Stone Industry Stumbles Under Blockades as Experts Eye Gaza Rubble for Reconstruction",
+      "he": "'אל-מכשוף': תעשיית האבן בגדה המערבית מתקשה בשל הסגר; מומחים בוחנים את הריסות עזה לצורך שיקום",
+      "ar": "'المكشوف': صناعة الحجر في الضفة الغربية تتعثر بسبب الحصار، وخبراء يدرسون ركام غزة لإعادة الإعمار"
+     },
+     "sentiment": "neutral",
+     "source": "PNN",
+     "link": "https://english.pnn.ps/news/48405",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-28T12:14:49+00:00",
+     "text": {
+      "en": "Two Médecins Sans Frontières staff killed by Israeli strike in Gaza, charity says",
+      "he": "שני עובדים של רופאים ללא גבולות נהרגו בתקיפה ישראלית בעזה, כך לפי הארגון",
+      "ar": "مقتل اثنين من موظفي أطباء بلا حدود في غارة إسرائيلية على غزة، حسب المنظمة"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/2026/nov/28/medecins-sans-frontieres-staff-killed-gaza-israeli-strike",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-27T12:32:32+00:00",
+     "text": {
+      "en": "Haitham al-Huwajari",
+      "he": "הית'ם אל-חוואג'רי",
+      "ar": "هيثم الحواجري"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/haitham-al-huwajari/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-27T12:32:19+00:00",
+     "text": {
+      "en": "Mohannad Rajab",
+      "he": "מוהנד רג'ב",
+      "ar": "مهند رجب"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/mohannad-rajab/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-27T12:31:58+00:00",
+     "text": {
+      "en": "Ali al-Amoudi",
+      "he": "עלי אל-עמודי",
+      "ar": "علي العمودي"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/ali-al-amoudi/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-27T12:31:04+00:00",
+     "text": {
+      "en": "Nafiz Sobaih",
+      "he": "נאפיז סובאיח",
+      "ar": "نافيز صبايح"
+     },
+     "sentiment": "neutral",
+     "source": "ECFR (European Council on Foreign Relations)",
+     "link": "https://ecfr.eu/special/mapping_palestinian_politics/nafiz-sobaih/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-26T20:33:07+00:00",
+     "text": {
+      "en": "Israeli strikes kill 16 schoolchildren so far this month, Gaza ministry says",
+      "he": "תקיפות ישראל הרגו 16 תלמידים עד כה החודש, לפי משרד בעזה",
+      "ar": "الغارات الإسرائيلية تقتل 16 طالباً حتى الآن هذا الشهر، بحسب وزارة في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Guardian",
+     "link": "https://www.theguardian.com/world/2026/nov/26/gaza-ministry-schoolchildren-killed-this-month-israel-strikes",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-26T13:35:12+00:00",
+     "text": {
+      "en": "The Turkish axis – Monthly review: Syria, Lebanon, Hamas, and the region (October 1 to November 25, 2026)",
+      "he": "הציר הטורקי – סקירה חודשית: סוריה, לבנון, חמאס והאזור (1 באוקטובר עד 25 בנובמבר 2026)",
+      "ar": "المحور التركي – مراجعة شهرية: سوريا، لبنان، حماس والمنطقة (1 أكتوبر إلى 25 نوفمبر 2026)"
+     },
+     "sentiment": "neutral",
+     "source": "Alma",
+     "link": "https://israel-alma.org/the-turkish-axis-monthly-review-syria-lebanon-hamas-and-the-region-october-1-to-november-25-2026/",
+     "type": "analysis",
+     "signal_score": 5,
+     "signal_level": "notable",
+     "effective_signal": 5.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-26T10:14:08+00:00",
+     "text": {
+      "en": "Hamas political official and wife among eight Palestinians killed in Israeli strikes on Gaza",
+      "he": "בכיר חמאס ואשתו בין שמונה פלסטינים שנהרגו בתקיפות ישראליות בעזה",
+      "ar": "مسؤول في حماس وزوجته من بين ثمانية فلسطينيين قُتلوا في غارات إسرائيلية على غزة"
+     },
+     "sentiment": "negative",
+     "source": "BBC ME",
+     "link": "https://www.bbc.co.uk/news/articles/cqvg2n4mzl1jo?at_medium=RSS&amp;at_campaign=rss",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "solutionId": "20-point-gaza-peace-plan"
+    },
+    {
+     "date": "2026-11-25T00:01:00+00:00",
+     "text": {
+      "en": "Israel/OPT: Women and girls bear the crushing toll of Israel’s ongoing genocide in Gaza",
+      "he": "ישראל/השטחים הכבושים: נשים וילדות משלמות מחיר כבד ברצח העם המתמשך בעזה",
+      "ar": "إسرائيل/الأراضي الفلسطينية المحتلة: النساء والفتيات يدفعن الثمن الباهظ للإبادة الجماعية المستمرة في غزة"
+     },
+     "sentiment": "negative",
+     "source": "Amnesty",
+     "link": "https://www.amnesty.org/en/latest/news/2026/11/women-and-girls-bear-the-crushing-toll-of-israels-ongoing-genocide-in-gaza/",
+     "type": "reporting",
+     "signal_score": 2,
+     "signal_level": "minor",
+     "effective_signal": 2.0,
+     "tier": "context",
+     "attestations": [],
+     "cross_attestation_bonus": false,
+     "also_in": [
+      "iran-us-peace-process"
+     ],
+     "solutionId": "20-point-gaza-peace-plan"
+    }
+   ]
+  }
+ ]
+}

@@ -180,6 +180,7 @@ them.
 | `site.json → tuning` key | default | range | turning it up does |
 |---|---|---|---|
 | `archive_max_passes` | `4` | 1…10 | the merge keeps looking for pairs, one pass at a time |
+| `archive_chain_floor` | `0.6` | 0…1 | a row must resemble every member of a group, not just its combined wording, before it joins — 0 allows folding through a bridging headline |
 | `archive_sim_threshold` | `0.55` | 0.05…1.0 | rows merge into one development more easily — and a false merge deletes an event |
 | `archive_window_hours` | `192` | 1…1440 | rows further apart in time can still be recognised as one development |
 | `articles_per_feed` | `8` | 1…50 | more rows arrive from each feed |

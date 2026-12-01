@@ -93,6 +93,133 @@ def check_memory_pairs():
     return fails
 
 
+FLOOD_FIXTURE = os.path.join(ROOT, "tests", "fixtures", "archive-2026-12-01-flood.json")
+
+# One development, eleven publishers, one morning. Each headline is phrased differently, because
+# that is what a news day looks like when it arrives through eleven feeds: the archive rule has to
+# collapse this, and on 2026-12-01 it did not — one wave of settler arson attacks on West Bank
+# churches and the reactions to it filled 42 of the 77 rows the annexation tracker published.
+FLOOD_HEADLINES = [
+    ("Israeli settlers set fire to two churches in the West Bank", "Example Times"),
+    ("Israeli settlers set fire to two churches in the occupied West Bank", "Example Wire"),
+    ("Settlers set fire to two churches in a West Bank village", "Example Broadcast"),
+    ("Two churches set on fire in suspected settler attack in the West Bank", "Example Herald"),
+    ("Israeli settlers torch two churches in the occupied West Bank", "Example Post"),
+    ("Two churches torched in the West Bank in a suspected settler arson attack", "Example News"),
+    ("Settlers torch two churches in the occupied West Bank, IDF says", "Example Daily"),
+    ("Police say settlers set fire to two churches in a West Bank attack", "Example Report"),
+    ("Two churches damaged in a settler arson attack in the West Bank", "Example Journal"),
+    ("Settler attack: two churches set ablaze in a West Bank village", "Example Radio"),
+    ("West Bank: settlers set fire to two churches overnight, police say", "Example Agency"),
+]
+
+
+def flood_rows():
+    rows = []
+    for i, (title, outlet) in enumerate(FLOOD_HEADLINES):
+        rows.append({"date": f"2026-12-01T{6 + i:02d}:00:00Z", "text": {"en": title},
+                     "snippet": "", "source": outlet,
+                     "source_domain": outlet.lower().replace(" ", "") + ".example",
+                     "tier": "context", "signal_level": "notable", "sentiment": "neutral",
+                     "link": f"http://example.example/{i}", "feed": outlet})
+    return rows
+
+
+def check_flood():
+    """The archive merge has to keep up with a news day, and say what it costs."""
+    fails = 0
+
+    def run(passes=None, floor=None, threshold=None):
+        old_p, old_f = P.ARCHIVE_DEDUP_MAX_PASSES, P.ARCHIVE_CHAIN_FLOOR
+        if passes is not None:
+            P.ARCHIVE_DEDUP_MAX_PASSES = passes
+        if floor is not None:
+            P.ARCHIVE_CHAIN_FLOOR = floor
+        try:
+            return P._dedupe_events(flood_rows(), threshold=threshold)
+        finally:
+            P.ARCHIVE_DEDUP_MAX_PASSES, P.ARCHIVE_CHAIN_FLOOR = old_p, old_f
+
+    kept, merged = run()
+    ok = merged >= 7
+    print(f"  [{'OK  ' if ok else 'FAIL'}] eleven publishers of one development collapse to "
+          f"{len(kept)} rows (folded {merged})")
+    fails += 0 if ok else 1
+
+    one_pass = run(passes=1)[0]
+    ok = len(one_pass) > len(kept)
+    print(f"  [{'OK  ' if ok else 'FAIL'}] one sweep leaves {len(one_pass)} rows where "
+          f"{P.ARCHIVE_DEDUP_MAX_PASSES} leave {len(kept)} — the re-weighted sweep is doing work, "
+          "not repeating it")
+    fails += 0 if ok else 1
+
+    strict = run(floor=1.0)[0]
+    ok = len(strict) > len(kept)
+    print(f"  [{'OK  ' if ok else 'FAIL'}] the chain guard changes the outcome "
+          f"(floor 1.0 keeps {len(strict)} rows against {len(kept)}) — it is wired; measured on the "
+          "live archive it is not what stops a lowered threshold")
+    fails += 0 if ok else 1
+
+    attested = max(len(e.get("attestations") or []) for e in kept)
+    ok = attested >= 3
+    print(f"  [{'OK  ' if ok else 'FAIL'}] the surviving row carries {attested} attested publishers "
+          "— folding does not throw the coverage away")
+    fails += 0 if ok else 1
+    return fails
+
+
+def check_flood_archive():
+    """What the shipped rule does to a real flood, and where a lowered threshold would break.
+
+    Print rather than assert for the 0.45 measurement: it is the reason the default threshold is
+    0.55, recorded where the next person who wants to lower the number will read it.
+    """
+    if not os.path.exists(FLOOD_FIXTURE):
+        print("  SKIP  the flood archive fixture is missing")
+        return 0
+    data = json.load(io.open(FLOOD_FIXTURE, encoding="utf-8"))
+    sols = {s["id"]: s["events"] for s in data["solutions"]}
+    annex = sols.get("israeli-annexation-of-the-west-bank") or []
+    gaza = sols.get("20-point-gaza-peace-plan") or []
+    fails = 0
+
+    def headline(e):
+        return P._ev_plain_text(e) or ""
+
+    def swallowed_at(events, threshold):
+        """The headlines that stopped being their own row at this threshold."""
+        src = json.loads(json.dumps(events))
+        kept = P._dedupe_events(src, threshold=threshold)[0]
+        survivors = {id(e) for e in kept}
+        return [headline(e) for e in src if id(e) not in survivors], len(src) - len(kept)
+
+    a_gone, a_merged = swallowed_at(annex, P.ARCHIVE_SIM_THRESHOLD)
+    print(f"  note  the 2026-12-01 flood, as published: {len(annex)} rows on the annexation tracker, "
+          f"{len(annex) - a_merged} after the merge at the shipped threshold "
+          f"{P.ARCHIVE_SIM_THRESHOLD} — the rule as configured does not collapse a story covered by "
+          f"thirty outlets in thirty ways ({a_merged} folded)")
+    l_gone, l_merged = swallowed_at(annex, 0.45)
+    print(f"  note  the same archive at 0.45 folds {l_merged} — under a tenth of that story")
+    lg_gone, lg_merged = swallowed_at(gaza, 0.45)
+
+    # A briefing and a security-cabinet decision, printed the same day. Lowering the threshold to
+    # catch the flood loses both: measured at 0.45, each stops being its own row.
+    x = "Board of Peace briefs Trump"
+    y = "Israel approves pilot entry of foreign forces"
+    low_x = any(x.lower() in t.lower() for t in lg_gone)
+    low_y = any(y.lower() in t.lower() for t in lg_gone)
+    print(f"  note  the gaza plan archive at 0.45 folds {lg_merged}, and «{x}…» and «{y}…» both "
+          f"stop being their own rows ({low_x}, {low_y}) — a briefing and a cabinet decision, "
+          "absorbed into other coverage. That is the measured reason the threshold is not lower.")
+    def_gone, def_merged = swallowed_at(gaza, P.ARCHIVE_SIM_THRESHOLD)
+    ok = not any(x.lower() in t.lower() for t in def_gone) \
+        and not any(y.lower() in t.lower() for t in def_gone)
+    print(f"  [{'OK  ' if ok else 'FAIL'}] at the shipped threshold they stay their own rows "
+          f"({def_merged} folded in this archive)")
+    fails += 0 if ok else 1
+    return fails
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", default=DEFAULT_FIXTURE)
@@ -157,6 +284,11 @@ def main():
         print(f"  [{'OK  ' if ok else 'FAIL'}] must stay separate: {x[:44]} / {y[:44]}")
         fails += 0 if ok else 1
     fails += check_memory_pairs()
+
+    print("\nthe flood case: one development, eleven publishers, one morning")
+    fails += check_flood()
+    print("\nthe same rule against a real news day (tests/fixtures/archive-2026-12-01-flood.json)")
+    fails += check_flood_archive()
     print(f"\n{'all checks passed' if not fails else str(fails) + ' CHECK(S) FAILED'}"
           f"  (rule: title tokens vs title+snippet tokens, whichever matches better)")
     return 1 if fails else 0
