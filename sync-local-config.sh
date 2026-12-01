@@ -21,7 +21,7 @@ fi
 
 cd "$(dirname "$0")"
 
-REQUIRED=(prompts.json categories.json vocabulary.json rss-feeds.json source-profiles.json stakeholders.json)
+REQUIRED=(site.json prompts.json categories.json vocabulary.json rss-feeds.json source-profiles.json stakeholders.json)
 OPTIONAL=(taxonomy.json rss-feeds.retired.json)
 files=()
 for f in "${REQUIRED[@]}"; do

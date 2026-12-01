@@ -27,10 +27,12 @@ app/.wrangler/
 .env
 
 # Local configuration — this deployment's editorial policy and infrastructure, deliberately not
-# in git: which subjects are tracked, which sources are read, how those sources lean, whom to
-# contact, and the wording of the prompts. Each has a *.example.* counterpart in git, and .env
+# in git: the name the site shows readers and where it is served from, which subjects are tracked,
+# which sources are read, how those sources lean, whom to contact, and the wording of the prompts.
+# Each has a *.example.* counterpart in git, and .env
 # covers the machine-specific URLs and ids. See CONFIG.md for what each file is for.
 categories.json
+site.json
 vocabulary.json
 taxonomy.json
 stakeholders.json

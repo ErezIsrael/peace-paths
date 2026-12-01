@@ -95,8 +95,17 @@ try:
 except ImportError:
     pass
 
+# A Windows console defaults to cp1252 and dies on a Hebrew or Arabic title. The pipeline prints
+# article headlines, site names and feed labels from three scripts, so the output stream is set to
+# UTF-8 once, here, rather than at each print.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    except (AttributeError, ValueError):
+        pass
+
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.4.0-translation-prompt-config"
+SCRIPT_VERSION = "3.5.0-payload-meta"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -234,6 +243,107 @@ def load_rss_feeds():
         sys.exit(1)
     with open(RSS_FEEDS_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
+
+# ─── Site identity ───────────────────────────────────────────────────
+
+SITE_FILE = os.path.join(_PROJECT_ROOT, "site.json")
+
+# What the site is called in front of readers, what it promises under that name, where it is served
+# from, and which languages it publishes in. All of it used to be written into the engine's source:
+# the per-tracker page carried this site's name in fifteen places and the sitemap carried its domain,
+# which is exactly how a second site became impossible. These are one deployment's answers, so they
+# live in site.json and travel in the payload, where the pages read them at request time.
+SITE_DEFAULT = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
+                "languages": [], "default_language": ""}
+_SITE = None
+
+
+def _slug_of(text):
+    return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:40]
+
+
+def load_site():
+    """Read site.json, or say out loud that this checkout has no identity configured."""
+    global _SITE
+    if _SITE is not None:
+        return _SITE
+    if not os.path.exists(SITE_FILE):
+        print(f"  ⚠ {SITE_FILE} not found — the site publishes with no name of its own. "
+              "Copy site.example.json to site.json and edit it.")
+        _SITE = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
+                 "languages": ["en"], "default_language": ""}
+        return _SITE
+    with open(SITE_FILE, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+
+    site = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
+            "languages": [], "default_language": ""}
+    for key in ("slug", "base_url", "default_language"):
+        if isinstance(raw.get(key), str):
+            site[key] = raw[key].strip()
+    # A name may be one string or one per language; both mean the same thing to a reader.
+    for key in ("name", "tagline"):
+        val = raw.get(key)
+        if isinstance(val, str) and val.strip():
+            site[key] = {"en": val.strip()}
+        elif isinstance(val, dict):
+            site[key] = {str(k).strip().lower(): v.strip() for k, v in val.items()
+                         if isinstance(v, str) and v.strip()}
+    langs = raw.get("languages")
+    if isinstance(langs, list) and langs:
+        site["languages"] = [str(x).strip().lower() for x in langs if str(x).strip()]
+    else:
+        # A site.json that says nothing about languages gets the three this pipeline has always
+        # produced — a silent English-only site would otherwise drop Hebrew and Arabic text that
+        # the translator is still writing.
+        print("  ⚠ site.json has no 'languages' — assuming en, he, ar (the pipeline still "
+              "translates into he and ar)")
+        site["languages"] = ["en", "he", "ar"]
+
+    if site["default_language"] and site["default_language"] not in site["languages"]:
+        print(f"  ⚠ site.json default_language {site['default_language']!r} is not in "
+              f"languages {site['languages']} — using {site['languages'][0]!r}")
+        site["default_language"] = ""
+    if site["base_url"] and not site["base_url"].startswith(("http://", "https://")):
+        print(f"  ⚠ site.json base_url {site['base_url']!r} is not an absolute URL — ignored. "
+              "The pages will use the address they are served from.")
+        site["base_url"] = ""
+    if site["slug"] and not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", site["slug"]):
+        print(f"  ⚠ site.json slug {site['slug']!r} must be lowercase letters, digits and "
+              "hyphens — deriving one from the name instead")
+        site["slug"] = ""
+    if not site["slug"]:
+        site["slug"] = _slug_of(site["name"].get("en", ""))
+    if not site["slug"]:
+        print("  ⚠ site.json gives no slug and no English name to derive one from — the frontend "
+              "will use its own storage key")
+
+    _SITE = site
+    print(f"  🏷 Site: {site['slug'] or '(no slug)'} · languages "
+          f"{', '.join(site['languages'])} · "
+          f"{site['base_url'] or 'no base_url (pages use their own address)'}")
+    return _SITE
+
+
+def _site_meta():
+    """The identity block a page reads instead of its own source.
+
+    Published in the payload rather than imported, because the Pages Functions are separate
+    deployments that cannot read site.json — and a sitemap that guesses its own domain is worse
+    than one that asks the payload what domain the site answers on.
+    """
+    site = load_site()
+    langs = site["languages"] or ["en"]
+    name = site["name"] or {"en": "Papertrail"}
+    return {
+        "slug": site["slug"],
+        "name": name,
+        "tagline": site["tagline"],
+        "baseUrl": site["base_url"].rstrip("/"),
+        "languages": langs,
+        "defaultLanguage": site["default_language"] or langs[0],
+    }
+
 
 # ─── Categories, Prompts, Source Profiles, Stakeholders ─────────────
 
@@ -4098,6 +4208,7 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
     # Overall momentum
     m_dir, m_label, momentum_summary = _momentum(counts, active=len(active_solutions))
     return {
+        "meta": _site_meta(),
         "solutions": solutions,
         "activeSolutions": active_solutions,
         "overallMomentum": {
@@ -4606,6 +4717,7 @@ def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeh
         "direction": m_dir, "label": m_label,
         "summary": momentum_summary,
     }
+    existing["meta"] = _site_meta()      # identity travels with the data, never in the renderer
     existing["lastUpdated"] = datetime.now(timezone.utc).isoformat()
     existing["source"] = "ai-analyzer-prod"
     existing["aiVersion"] = SCRIPT_VERSION

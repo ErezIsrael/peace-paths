@@ -1,0 +1,12 @@
+{
+  "slug": "example",
+  "name": {
+    "en": "Example Tracker"
+  },
+  "tagline": {
+    "en": "Who is doing what about the example subject, and what changed this week"
+  },
+  "base_url": "https://papertrail-example.pages.dev",
+  "languages": ["en"],
+  "default_language": "en"
+}
