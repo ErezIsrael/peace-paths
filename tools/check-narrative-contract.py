@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +49,11 @@ def main():
         if not ok:
             print(f"        got  {got}\n        want {want}")
             fails.append(name)
+
+    def yes(label, ok, detail=""):
+        print(f"  {'ok  ' if ok else 'FAIL'} {label}{(' — ' + detail) if detail and not ok else ''}")
+        if not ok:
+            fails.append(label)
 
     def has(name, problems, needle):
         hit = any(needle in p for p in problems)
@@ -195,8 +201,48 @@ def main():
             check(f"{label} / {key}.{field} accepts exactly its placeholders",
                   fields, sorted(placeholders))
         if "translation" in prompts:
-            check(f"{label} / translation has both glossaries",
-                  sorted(prompts["translation"]), ["ar_glossary", "he_glossary"])
+            tr = prompts["translation"] or {}
+            have_keys = all(isinstance(tr.get(k), str) for k in ("he_glossary", "ar_glossary"))
+            yes(f"{label} / translation has both term-list keys", have_keys, f"keys: {sorted(tr)}")
+            if label != "built-in defaults":
+                # the built-in glossaries are deliberately empty — the engine owns no vocabulary.
+                # A real site config that leaves them empty gets no terms, and should say so.
+                yes(f"{label} / translation term lists are not empty",
+                    all(tr.get(k, "").strip() for k in ("he_glossary", "ar_glossary")),
+                    "a site with no term list will translate with the model's own vocabulary")
+            for key in ("system", "rules", "user"):
+                if key in tr:
+                    yes(f"{label} / translation.{key} is real text",
+                        isinstance(tr[key], str) and len(tr[key].strip()) > 40,
+                        f"{type(tr[key]).__name__}, {len(str(tr[key]))} chars")
+            if "user" in tr and isinstance(tr["user"], str):
+                yes(f"{label} / translation.user sends the texts", "{input_json}" in tr["user"],
+                    "a template without {input_json} would translate nothing at all")
+                for ph in ("{he_glossary}", "{ar_glossary}"):
+                    yes(f"{label} / translation.user keeps {ph}", ph in tr["user"],
+                        "the site's term list would never reach the translator")
+
+    print("the translation ask the mechanism assembles")
+    P.PROMPTS = P.load_prompts()
+
+    ix = '["A test line about a withdrawal.", "Another line."]'
+    ask = P._translation_prompt(ix, "HEBREW TERM LIST", "ARABIC TERM LIST")
+    yes("the ask carries the texts themselves", ix in ask)
+    yes("the ask carries both term lists", "HEBREW TERM LIST" in ask and "ARABIC TERM LIST" in ask)
+    yes("the ask states the output shape in the codes the parser accepts",
+        '"he": [' in ask and '"ar": [' in ask)
+    yes("the ask asks for exactly one rules section", ask.count("Rules:") == 1,
+        f"{ask.count('Rules:')} occurrences")
+    site_rules = P._translation_rules()
+    yes("this site's rules reached the ask", site_rules in ask and len(site_rules) > 0)
+    bare = load_pipeline()
+    bare.PROMPTS = dict(bare._DEFAULT_PROMPTS)
+    ask_bare = bare._translation_prompt(ix, "", "")
+    scriptish = re.compile(r"[\u0590-\u05ff]{2,}|[\u0600-\u06ff]{2,}")
+    yes("the built-in fallback rules hold no site vocabulary", not scriptish.search(ask_bare),
+        scriptish.findall(ask_bare)[:4])
+    yes("the fallback ask is shorter than a configured one", len(ask_bare) < len(ask),
+        f"{len(ask_bare)} vs {len(ask)} chars")
 
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     return 1 if fails else 0

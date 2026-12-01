@@ -34,6 +34,8 @@
   },
   "translation": {
     "he_glossary": "Hebrew terms (your writers' vocabulary, not transliteration):\nExample Policy → מדיניות הדוגמה (NOT פוליסת אקסמפל)\nFramework agreement → הסכם מסגרת",
-    "ar_glossary": "Arabic terms:\nFramework agreement → اتفاقية إطار\nNormalization → تطبيع (NOT توطين)"
+    "ar_glossary": "Arabic terms:\nFramework agreement → اتفاقية إطار\nNormalization → تطبيع (NOT توطين)",
+    "system": "You are a professional translator turning news copy from English into the target languages. Output ONLY JSON objects.",
+    "rules": "- Output ONLY the JSON object, nothing else\n- Do not translate word for word. Rewrite each line the way a native journalist writing in the\n  target language would write it: natural word order, common words, short active clauses.\n- Preserve the exact meaning - never guess, never add.\n- Use each language's usual local forms for the names of people, places and organizations, and\n  keep the abbreviations that language uses as-is.\n- Inside string values, NEVER use unescaped double quotes; use the target language's own\n  punctuation. Never mix an unrelated script into the text.\n- BANNED literal calques in Hebrew (use common words instead): <the loanwords your readers stumble\n  over>. Banned in Arabic: <the same, in Arabic>.\n- Where the term list below applies, use it exactly.\n\nThe ban line is the one thing a clone should not leave as a placeholder: measured over 25 published\nlines, a prompt with no ban list returned 4 loanword calques and the same prompt with the list\nreturned 0. Nothing else about the wording changed the outcome. If you prefer, put the ban list\ninside the term lists instead — that measured identical too."
   }
 }

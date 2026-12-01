@@ -231,15 +231,9 @@ def main():
             for k, val in zip(node.keys, node.values):
                 if isinstance(k, ast.Constant) and k.value == "translation":
                     exempt.update(s.lineno for s in ast.walk(val) if hasattr(s, "lineno"))
-    # The third debt: the translation rules still live in the batch translator's own prompt.
-    rules_lines = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name == "_batch_translate_dual":
-            for sub in ast.walk(node):
-                if (isinstance(sub, ast.Constant) and isinstance(sub.value, str)
-                        and "translate" in sub.value.lower()):
-                    rules_lines.add(sub.lineno)
-    exempt |= rules_lines
+    # The translation rules used to be the third debt: they lived in the batch translator's own
+    # prompt and named this site's forbidden calques. They are config now (prompts.json ->
+    # translation.rules), so no exemption is granted for them and the ratchet covers them.
     wordish = re.compile(r"[\u0590-\u05ff]{2,}|[\u0600-\u06ff]{2,}")
     offenders = []
     for node in ast.walk(tree):
@@ -250,8 +244,12 @@ def main():
                 offenders.append((node.lineno, max(hits, key=len).encode("unicode_escape").decode()))
     check("no Hebrew/Arabic words in engine strings, apart from the month table and translation rules",
           not offenders, f"{len(offenders)}: {offenders[:3]}")
-    print(f"  note  {1 + len(rules_lines)} translation-rule literal(s) are exempted above: the "
-          "configured prompt plus the batch translator's own. Both move to prompts.json next.")
+    check("the engine's own translation fallback is exempt from nothing",
+          not any(isinstance(n, ast.FunctionDef) and n.name == "_batch_translate_dual"
+                  and any(isinstance(s2, ast.Constant) and isinstance(s2.value, str)
+                          and re.search(r"[֐-׿]{2,}|[؀-ۿ]{2,}", s2.value)
+                          for s2 in ast.walk(n))
+                  for n in ast.walk(tree)))
 
     print("determinism")
     # two categories matched with the same confidence: the winner must be the category listed first

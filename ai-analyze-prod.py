@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.3.0-ui-vocabulary"
+SCRIPT_VERSION = "3.4.0-translation-prompt-config"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -3394,6 +3394,89 @@ _TRANSLATION_STATS = {"batches": 0, "pairs": 0, "batchShort": 0,
                       "lineRejected": 0, "singleFallbacks": 0}
 
 
+# ── the translation ask ───────────────────────────────────────────
+# Which languages, and which words, belong to the site. How to write a sentence belongs to the
+# mechanism. The built-in rules below say nothing about which loanword is wrong in which language or
+# how an institution is named there — a deployment that cares (and its reader should) puts that in
+# prompts.json -> translation.rules. Measured with tools/ab-translate.py over 25 published lines:
+# with no ban list in the prompt, 4 of 25 came back as loanword calques (the words for rhetoric,
+# friction, polarization); with the site's ban list either in its rules or in its term list, 0 of
+# 25, and glossary compliance was identical (15 of 20 trigger terms used) in every assembly. So the
+# ban list is load-bearing, and where it sits is the site's choice.
+TRANSLATE_LANGS = ("he", "ar")      # until the site's own language list drives this (PLAN.md M0)
+_LANG_NAMES = {"en": "English", "he": "Hebrew", "ar": "Arabic"}
+
+_TRANSLATE_RULES_GENERIC = """- Output ONLY the JSON object, nothing else
+- Do not translate word for word. Rewrite each line the way a native journalist writing in the
+  target language would write it: natural word order, common words, short active clauses.
+  Restructure the sentence as needed; only the meaning must stay exact.
+- Preserve the exact meaning - never guess, never add. If the English is awkward, make the
+  translation clear, not awkward.
+- Use each language's usual local forms for the names of people, places and organizations. Keep
+  abbreviations that are used as-is in that language.
+- Inside string values, NEVER use unescaped double quotes; use the target language's own
+  punctuation. Never mix an unrelated script into the text.
+- Where the term list below applies, use it exactly."""
+
+_TRANSLATE_SYSTEM_GENERIC = ("You are a professional translator turning news copy from English into "
+                             "{targets}. Output ONLY JSON objects.")
+
+_TRANSLATE_USER_DEFAULT = ("Translate each English news line to BOTH {targets}.\n\n"
+                           "Input (JSON array): {input_json}\n\n{shape}\n\nRules:\n{rules}\n"
+                           "{he_glossary}\n{ar_glossary}")
+
+
+def _translate_cfg():
+    return (PROMPTS or {}).get("translation") or {}
+
+
+def _translation_targets():
+    return " and ".join(_LANG_NAMES.get(l, l) for l in TRANSLATE_LANGS)
+
+
+def _translation_shape():
+    """The output contract, in the language codes the parser accepts: one array per target."""
+    arrays = ", ".join('"%s": ["...", "..."]' % l for l in TRANSLATE_LANGS)
+    return ("Output ONLY a JSON object with exactly two keys, each a JSON array of translations "
+            "in the SAME order as the input:\n{%s}" % arrays)
+
+
+def _translation_system():
+    return _translate_cfg().get("system") or _TRANSLATE_SYSTEM_GENERIC.format(
+        targets=_translation_targets())
+
+
+def _translation_rules():
+    return (_translate_cfg().get("rules") or _TRANSLATE_RULES_GENERIC).strip()
+
+
+def _translation_prompt(input_json, he_glossary, ar_glossary):
+    """Assemble the batch translation ask.
+
+    A site may replace the whole ask with `translation.user`. Placeholders there are filled by plain
+    substitution rather than str.format, because the ask contains literal JSON braces. And a template
+    that lost `{input_json}` would translate nothing at all, so it is checked, not trusted.
+    """
+    fields = {"input_json": input_json, "targets": _translation_targets(),
+              "shape": _translation_shape(), "rules": _translation_rules(),
+              "he_glossary": he_glossary, "ar_glossary": ar_glossary}
+    tpl = _translate_cfg().get("user")
+    if tpl and "{input_json}" not in tpl:
+        print("  ⚠ prompts.json translation.user has no {input_json} — the texts would never reach "
+              "the translator. Falling back to the built-in ask.")
+        tpl = None
+    elif tpl:
+        for absent in ("{he_glossary}", "{ar_glossary}"):
+            if absent not in tpl:
+                print(f"  ⚠ prompts.json translation.user has no {absent} — this site's term list "
+                      "will not be seen by the translator")
+    if not tpl:
+        tpl = _TRANSLATE_USER_DEFAULT
+    for key, val in fields.items():
+        tpl = tpl.replace("{" + key + "}", val)
+    return tpl
+
+
 def _batch_translate_dual(texts):
     """Translate a list of English texts to both Hebrew and Arabic in batch.
     Returns dict {text: {en, he, ar}}.
@@ -3442,32 +3525,13 @@ def _batch_translate_dual(texts):
         input_json = json.dumps(chunk, ensure_ascii=False)
         _TRANSLATION_STATS["batches"] += 1
 
-        prompt = f"""Translate each English news line to BOTH Hebrew and Arabic.
-
-Input (JSON array): {input_json}
-
-Output ONLY a JSON object with exactly two keys, each a JSON array of translations in the SAME order as the input:
-{{"he": ["...", "..."], "ar": ["...", "..."]}}
-
-Rules:
-- Output ONLY the JSON object, nothing else
-- DO NOT translate word-for-word. Rewrite each line the way a native Hebrew / Arabic journalist would write it: natural word order, simple common words, short active sentences. Restructure the sentence as needed; only the meaning must stay exact.
-- Preserve the exact meaning - never guess or add. If the English is awkward, make the translation clear, not awkward.
-- Use each language's usual local forms for names and organizations (e.g. IAEA -> in Hebrew סוכנות האנרגיה האטומית הבינלאומית, in Arabic الوكالة الدولية للطاقة الذرية). Common abbreviations like G20, MoU, UN, NCAG stay as-is.
-- BANNED literal calques in Hebrew (use common words instead): התנעול, פונקציונרים, רטוריקה, חיכוך, פולריזציה, ארכיטקטורה, סנקציה (use סנקציות). Banned in Arabic: احتكاك, استقطاب, بنية, خنق (use ضغط).
-- Inside string values, NEVER use unescaped double quotes. In Hebrew use a single quote for abbreviations (write צה'ל, never the double-quoted form). Never mix other scripts (Chinese, Cyrillic) into the text.
-{he_glossary}
-{ar_glossary}"""
-        result = _llm_chat([
-            {"role": "system", "content": "You are a professional translator from English to Hebrew and Arabic specializing in Middle East political and diplomatic terminology. Output ONLY JSON objects."},
-            {"role": "user", "content": prompt}
-        ], max_tokens=3000, timeout=120)
+        prompt = _translation_prompt(input_json, he_glossary, ar_glossary)
+        msgs = [{"role": "system", "content": _translation_system()},
+                {"role": "user", "content": prompt}]
+        result = _llm_chat(msgs, max_tokens=3000, timeout=120)
         if not isinstance(result, dict):
             time.sleep(10)
-            result = _llm_chat([
-                {"role": "system", "content": "You are a professional translator from English to Hebrew and Arabic specializing in Middle East political and diplomatic terminology. Output ONLY JSON objects."},
-                {"role": "user", "content": prompt}
-            ], max_tokens=3000, timeout=120)
+            result = _llm_chat(msgs, max_tokens=3000, timeout=120)
 
         he_lines = [""] * len(chunk)
         ar_lines = [""] * len(chunk)
