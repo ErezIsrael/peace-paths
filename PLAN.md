@@ -143,3 +143,28 @@ than local and Cloudflare; more than 5 sites.
   Hebrew and Arabic, and the mobile layout is unchanged. Audit 28 has both the before/after strings and
   the verification run that was testing a stale server instead of the new code — a warning for every
   later milestone that does the same kind of move.
+
+## Measurements that changed the plan
+
+Not intentions — numbers that made a planned item wrong, recorded so nobody redoes it.
+
+- **A scope gate that needs no extra AI call cannot be built** (2026-12-02, audit 33). Three rules
+  tried on the live 460-row archive: 227 of 400 published rows contain no word from their own
+  tracker's keyword list; a 14-word-overlap rule moves 218 of them, and spot-reading the moves shows
+  most are legitimate sub-topics ("church burnings" under *annexation*, "Hezbollah rearmament" under
+  *Lebanon*). The rows that really are drift — one-day-old border skirmishes — carry the tracker's own
+  words and pass every rule. "Does this advance the process" is an LLM question with recency context,
+  so scope stays in the classifier and stays **measured** (`tools/eval-content.py`), not gated after
+  the fact. The evaluator itself had to be fixed first: it was scoring ~15% higher than a second pass
+  agreed with, because unanswered rows counted as on-topic.
+- **The archive flood was a labelling gap, not a resolution gap** (2026-12-02, audit 33). 42 of 77
+  annexation rows about one story are forty-one outlets' *reactions*. Text similarity cannot separate
+  report from reaction — "churches set on fire" vs "bishop condemns the arson" score 0.62, while the
+  pair that must stay distinct scores 0.42. An actor gate was built, measured and shipped **off by
+  default** (three tunables), because the archive stores who *reported*, not who *acted*, and folding a
+  statement about an event into the event is the defect the milestone rule already refuses ("in a
+  region of flux" / "the region remains in a state of flux"). What shipped instead is labelling:
+  a no-steps sentence, day headers that count a crowd, and a span line (v0.9.2–v0.9.4).
+- **Milestone depth is shallower than it looks.** The report list is the pipeline's window (8 days),
+  the milestone timeline a few weeks, the weekly review eleven — and nothing on the page said so.
+  Depth is now stated where the reader meets it, and `eventsFiles`/`recentEventsTotal` carry the rest.
