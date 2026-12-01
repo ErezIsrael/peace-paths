@@ -3296,6 +3296,9 @@ def _load_translation_cache():
             # decides a word is wrong, the cache must not serve the old answer forever: entries
             # carrying a forbidden term are dropped and retranslated, so vocabulary.json governs
             # accumulated state and not only fresh output.
+            # Deliberately driven by calque_repairs — terms that have a known better word — and not
+            # by the prose bans in translation.rules. A ban with no replacement would evict,
+            # retranslate into the same word, and evict again on every run forever.
             forbidden = [src for pairs in load_vocabulary()["calque_repairs"].values()
                          for src, _to in pairs]
             if forbidden:
@@ -3630,6 +3633,19 @@ def _validate_and_fix_data(data):
     def _has_arabic(text):
         return any('\u0600' <= c <= '\u06FF' for c in str(text))
 
+    def _repair_terms(obj):
+        """Term enforcement for a {en, he, ar} dict. The model reaches for a loanword calque where
+        the site has its own word; the glossary asks for the site's word and vocabulary.json names
+        both, so the replacement is the enforcement half of the same decision. Kept apart from
+        _fix_trilingual because some fields need the words fixed without the English fallback."""
+        if not isinstance(obj, dict):
+            return obj
+        for lang in ("he", "ar"):
+            if obj.get(lang):
+                for src, dst in load_vocabulary()["calque_repairs"].get(lang, []):
+                    obj[lang] = obj[lang].replace(src, dst)
+        return obj
+
     def _fix_trilingual(obj):
         """Fix a {en, he, ar} dict: strip JSON arrays.
         Keep English in he/ar as fallback — frontend guard (hasScriptText) handles leakage.
@@ -3640,13 +3656,7 @@ def _validate_and_fix_data(data):
         for key in ['en', 'he', 'ar']:
             if key in obj and isinstance(obj[key], str):
                 obj[key] = _fix_json_array(obj[key])
-        # Term enforcement. The model reaches for a loanword calque instead of the site's own word;
-        # the glossary asks it not to, and this is the enforcement half. Both live in vocabulary.json
-        # because which word is correct in which language is the site's call, not the engine's.
-        for lang in ("he", "ar"):
-            if obj.get(lang):
-                for src, dst in load_vocabulary()["calque_repairs"].get(lang, []):
-                    obj[lang] = obj[lang].replace(src, dst)
+        _repair_terms(obj)
         # If he is empty but en exists, copy en as fallback (frontend guard will handle)
         if not obj.get('he', '').strip() and obj.get('en', '').strip():
             obj['he'] = obj['en']
@@ -3663,6 +3673,13 @@ def _validate_and_fix_data(data):
             sol['name'] = {'en': name, 'he': '', 'ar': ''}
         elif isinstance(name, dict):
             sol['name'] = _fix_trilingual(name)
+
+        # A phase label is a reader-facing word that survives runs (a kept phase is not regenerated),
+        # so a calque that entered once stays on the page. Terms are enforced here without the
+        # English-as-fallback copy: an English label on a Hebrew page is worse than no label.
+        for ph in sol.get('phases') or []:
+            if isinstance(ph, dict) and isinstance(ph.get('label'), dict):
+                ph['label'] = _repair_terms(ph['label'])
 
         # Fix events
         for ev in sol.get('events', []):
