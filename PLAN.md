@@ -113,6 +113,14 @@ than local and Cloudflare; more than 5 sites.
 
 ## Known risks, stated plainly
 
+- **The archive stores who *reported* an event, never who *did* it.** Measured on the published
+  archive (audit 33): a lower folding tier recovers 31 of 427 rows, and about a third of what it
+  recovers is wrong — a statement about an event folded into the event, one state's condemnation
+  folded into another's. No word-based rule can separate those, because both rows name the same
+  objects. The gate that would is an actor gate, and it has nothing to read: a published row carries
+  `source`, not a subject. So the tier ships off, and if a site wants it the prerequisite is
+  upstream — the classifier emits actors, `events/<id>.json` stores them, and only then does folding
+  get smarter. Any milestone that touches resolution inherits this.
 - **M1 no longer carries live-site risk.** With no visibility flip and no re-imported history, the
   risk moved whole into M2: the cutover to `sites/<slug>`, a generated `deploy` branch and per-project
   `path_includes` on a Pages project that is serving readers while it changes.
