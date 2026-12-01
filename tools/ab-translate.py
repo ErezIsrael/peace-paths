@@ -281,16 +281,34 @@ def main():
         "Analysts say the stabilization force's mandate will decide whether the ceasefire holds "
         "through the winter.",
     ]
+    # The corpus is composed, not just taken: it must contain lines that trigger the site's fixed
+    # terms (otherwise glossary compliance measures 0/0), and lines that tempt the banned calques
+    # (otherwise the ban question is not asked at all).
     corpus, seen = [], set()
-    for t in real + tempting:
-        if t not in seen:
+
+    def take(items, want):
+        got = 0
+        for t in items:
+            if t in seen or got >= want:
+                continue
             seen.add(t)
             corpus.append(t)
-        if len(corpus) >= args.lines:
-            break
-    real_n = sum(1 for t in corpus if t in set(real))
-    print(f"corpus: {len(corpus)} lines ({real_n} from the live payload, "
-          f"{len(corpus) - real_n} built to tempt the banned calques)")
+            got += 1
+
+    triggers = {src for _lang, src, _want in pairs}
+    with_terms = [t for t in real if any(s.lower() in t.lower() for s in triggers)]
+    plain = [t for t in real if t not in set(with_terms)]
+    n_tempt = min(len(tempting), max(1, args.lines // 5 + 1))
+    n_terms = max(1, (args.lines - n_tempt) * 2 // 5)
+    take(tempting, n_tempt)
+    take(with_terms, n_terms)
+    take(plain, args.lines - len(corpus))
+    tempt_set = set(tempting)
+    hit_terms = sum(1 for t in corpus if t not in tempt_set
+                    and any(s.lower() in t.lower() for s in triggers))
+    print(f"corpus: {len(corpus)} lines — {n_tempt} built to tempt the banned calques, "
+          f"{hit_terms} carrying a term the site's glossary fixes, "
+          f"{len(corpus) - n_tempt - hit_terms} ordinary reporting")
     chunks = [corpus[i:i + args.chunk] for i in range(0, len(corpus), args.chunk)]
 
     # the note D appends to the site's own term lists — everything site-specific stays in config
