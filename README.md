@@ -50,6 +50,13 @@ RSS feeds (list is local config) → Keyword Filter → LLM (any OpenAI-compatib
 
 ---
 
+## The contract a change is reviewed against
+
+`engine/docs/invariants.md` holds the properties every site this engine runs has to keep — what the
+archive is, what attestation means, what config decides, what a check owes you. The measurements and
+experiments that led to each rule are in `AUDIT-2026-11.md`; the rules are here because a measurement
+goes stale and a rule does not.
+
 ## Getting Started
 
 ### Prerequisites

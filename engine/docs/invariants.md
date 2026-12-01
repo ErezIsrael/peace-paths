@@ -1,0 +1,101 @@
+# Invariants
+
+Properties that hold for **every** site this engine runs, regardless of subject, language or
+thresholds. They are the contract a reviewer checks a change against; the numbers, experiments and
+before/after tables that *led* to them live in `AUDIT-2026-11.md`, and they are deliberately not
+duplicated here — a measurement goes stale, a rule does not.
+
+Each rule names what enforces it. If a rule has no enforcement, that is written down rather than
+implied.
+
+## Data
+
+- **`events[]` in the payload is the archive. `summary`, `keyEvents` and `weeklyHighlight` are
+  derived from it.** Nothing may remove rows from `events[]` to produce a shorter derived view: a
+  field that is computed by deleting memory is a data-loss bug. *(Review rule — no checker.)*
+- **One development lives in exactly one tracker's `events`.** `also_in` on a row is a pointer that
+  another facet can read it through; it is not a second membership. Therefore `keyMetric`,
+  `initiativeCount`, `contextCount`, `signalCounts` and `sourceMix` all count one set of rows once.
+  Enforced: `tools/check-frames.py`.
+- **A tracker declares whether it has a stage ladder.** `frame: process` (the default) has phases and
+  a current rung; `frame: facet` publishes `phases: []`, `phaseIndex: null`, is never asked what stage
+  it reached, and cannot report a stage change. A facet that declares phases is warned that they are
+  ignored. Enforced: `tools/check-frames.py`.
+- **Frame, ladder and rung are restated from config on every path that carries a tracker forward**
+  (fast merge, daily quiet carry-over), never inherited from the previous payload. Enforced:
+  `tools/check-frames.py`.
+
+## Judgement
+
+- **A `context` verdict can never be `major`.** Importance is three levels — `major`, `notable`,
+  `minor` — never a 1–10 grade, in the prompt or in the UI. `signal_score` survives only as a derived
+  internal ranking weight. Enforced: `tools/check-signal-levels.py`.
+- **`initiative` means the initiative itself moved; `context` means the world around it moved.** War
+  escalation is content, and it is labelled. Enforced by the classifier contract in `prompts.*.json`;
+  measured, not enforced, by `tools/eval-content.py`.
+- **The source of a judgement is visible.** A row records whether a model or the keyword prior decided
+  it, and health reports the counts. A keyword-only classification is always `context`.
+- **One LLM call answers one kind of question.** Selection and prose are separate asks; phases are a
+  third; translation is a fourth. `json_mode` is chosen per stage on measured output quality, not for
+  consistency.
+- **Validate, repair once with the exact complaints, then degrade loudly.** A rejected answer either
+  comes back corrected or shows up as a counter in `health.json` — never silently substituted.
+
+## Attestation
+
+- **Attestation is one entry per publisher.** The same publisher reporting twice is a `reprint`, not
+  confirmation. The publisher is the outlet that wrote the article, never the aggregator that
+  delivered the feed. Enforced: `tools/check-archive-dedupe.py`, `tools/eval-content.py` (reporting).
+- **Folding a repeat must not throw coverage away**: the surviving row keeps the attested publishers
+  and the reprints. Enforced: `tools/check-archive-dedupe.py`.
+
+## Publishing
+
+- **Publish order is snapshot → archives → `data.json` → `health.json`, and health is written last.**
+  Health describes what is live, so writing it first makes it a prediction.
+- **A page must admit when it is stale.** The function serves the last good publish when the current
+  one is malformed, marks it in a header, and the frontend says so. Missing `/health.json` is unknown,
+  not healthy. Enforced: `tools/test-functions.mjs`.
+- **Runtime state is never source.** `app/data.json`, `.state/seen.json`,
+  `.state/translation-cache.json`, `.locks/` and KV are not committed, and a deploy tree must not
+  contain them. Enforced: `tools/check-pt.py` (build refuses a tree containing `data.json`).
+- **A Pages Function sets its own headers.** `app/_headers` does not apply to a Function response, so
+  every HTML-returning function writes its own CSP and security headers. Enforced:
+  `tools/test-functions.mjs`.
+- **Structured data may only promise anchors the same render emits**, and `item`/`url` values are
+  absolute. Enforced: `tools/test-functions.mjs`.
+
+## Configuration
+
+- **Identity and languages are config, and they travel with the payload.** `site.json` decides who the
+  site is (`meta` in the payload: slug, name, tagline, baseUrl, languages, defaultLanguage); nothing
+  in `functions/`, `app/` or the sitemap hardcodes them. Enforced: `tools/test-functions.mjs`,
+  `tools/check-languages.py`.
+- **The language list is authoritative for what the pipeline produces**: which text fields exist,
+  which languages are translated into, the translator's answer shape, the term lists, which scripts
+  count as contamination, and whether the translation stage runs at all. A one-language site makes
+  zero translation calls. Enforced: `tools/check-languages.py`.
+- **The engine writes internally in one working language** (`WORK_LANG`, English today) even for a
+  site that publishes none; readers are offered only declared languages.
+- **Language-code literals exist in four named tables and nowhere else** (`WORK_LANG`, `_LANG_NAMES`,
+  `_SCRIPT_RANGES`, `_UI_FALLBACK`). Enforced: the ratchet in `tools/check-vocabulary.py`.
+- **A number a reader can observe is configuration, not a constant in code.** The knobs in
+  `site.json → tuning` are validated, reported when wrong, and left at their default. Enforced:
+  `tools/check-tuning.py`.
+- **No tunable may be captured as a function default argument**, which freezes at import. Enforced by
+  name in `tools/check-tuning.py`.
+- **A mechanism may not invent editorial policy.** Generic prompts state the output contract; the
+  subject, the sources, the vocabulary bans and the thresholds are the site's. Enforced by review,
+  measured by `tools/check-vocabulary.py` (deployment-only parts skip on a clone).
+
+## Checks
+
+- **A check states what it read**: deployment config, example mocks, or a fixture
+  (`tools/ptconfig.py`, printed by the battery).
+- **A check that cannot be made here says so and skips with a reason** — it never passes vacuously and
+  never fails a clone for lacking this deployment's subject.
+- **A missing tool is a skip that names the binary**, never a pass and never a crash.
+- **A check that names a function that no longer exists is vacuous**; renaming a function must rename
+  the assertions about it in the same commit.
+- **A check that races the page or pins a number the pipeline is designed to change is a bug in the
+  check.** Wait for the render; assert relationships, not counts.
