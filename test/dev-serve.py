@@ -29,7 +29,7 @@ if sys.platform == "win32":
 
 PORT = 8766
 PROJECT_ROOT = Path(__file__).parent.parent
-DATA_SOURCE = PROJECT_ROOT / "app" / "data.json"
+DATA_SOURCE = Path(os.environ.get("PP_DATA_FILE") or (PROJECT_ROOT / "app" / "data.json"))
 SERVE_DIR = Path(os.environ.get("PP_SERVE_DIR") or (PROJECT_ROOT / "app"))
 CATEGORIES_FILE = PROJECT_ROOT / "categories.json"
 PROMPTS_FILE = PROJECT_ROOT / "prompts.json"
