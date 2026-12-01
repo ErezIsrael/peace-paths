@@ -327,6 +327,87 @@ def main():
        st["crossListedEvents"] == sum(len(e.get("also_in") or []) > 0
                                       for s in data["solutions"] for e in s["events"]), st)
 
+    print("\nwhat the build path writes has to reach a tracker that already existed")
+    # The published payload is the previous payload's solution object with this run's events appended
+    # to it. A field the build path invents therefore never reaches a tracker that already has a
+    # published history — the first 3.7.0 publish on this site reported `crossListed` for all seven
+    # trackers and `frame` for none of them. The site's configuration, not the older payload, has to
+    # say what kind of tracker each one is, on every run, dormant ones included.
+    archived_row = {"date": "2026-11-14T09:00:00+00:00",
+                    "text": {"en": "Sanction law and new legislation reached the maritime port",
+                             "he": "חוק הסנקצבות והחוק החדש הגיעו לנמל"},
+                    "source": "Example Times", "link": "https://example.test/2", "tier": "initiative",
+                    "sentiment": "neutral", "type": "reporting", "signal_level": "notable",
+                    "signal_score": 6, "effective_signal": 12, "attestations": []}
+    previous = {
+        "solutions": [
+            {"id": "rules", "name": FACET["name"], "icon": "🧩", "direction": "stable",
+             # the engine's generic ladder, handed to a facet before frames existed
+             "phases": [{"en": "Emerged"}, {"en": "Developing"}], "phaseIndex": 1,
+             "events": [dict(archived_row)], "initiativeCount": 1, "contextCount": 0,
+             "keyMetric": {"label": "Developments", "value": "1"}},
+            {"id": "talks", "name": PROCESS["name"], "icon": "🕊️", "direction": "stable",
+             "phases": [{"en": "Talks"}, {"en": "Agreement"}], "phaseIndex": 7,   # a rung that left its ladder
+             "events": [ev("The delegation met twice.", snippet="the delegation, the mediator")],
+             "initiativeCount": 1, "contextCount": 0,
+             "keyMetric": {"label": "Developments", "value": "1"}},
+        ],
+        "overallMomentum": {"direction": "stable", "label": "Mixed Signals"},
+    }
+    fresh = {"solutions": [
+        {"id": "rules", "frame": "facet", "phases": [], "phaseIndex": None, "events": [],
+         "initiativeCount": 0, "contextCount": 0},
+    ]}
+    with contextlib.redirect_stdout(io.StringIO()):
+        merged = P._merge_with_existing(fresh, previous, cat_map=cat_map)
+    msols = {x["id"]: x for x in merged["solutions"]}
+    eq("an existing tracker is told its frame from the site's configuration, not from the older payload",
+       msols["rules"]["frame"], "facet")
+    eq("and loses the ladder a facet never had", (msols["rules"]["phases"], msols["rules"]["phaseIndex"]),
+       ([], None))
+    eq("a process keeps its own ladder, and its rung is brought back inside it",
+       (msols["talks"]["frame"], msols["talks"]["phaseIndex"]), ("process", 1))
+    ok("a tracker with nothing new this run is still classified",
+       all(x.get("frame") for x in merged["solutions"]),
+       [x.get("frame") for x in merged["solutions"]])
+
+    # A quiet tracker carried into a new payload (the daily path) is carried as an object, not built,
+    # so it needs the same restatement — otherwise a facet that had a week of nothing keeps a ladder a
+    # facet does not have, for as long as it stays quiet.
+    old_shape = {"id": "rules", "name": FACET["name"], "icon": "🧩", "direction": "stable",
+                 "phases": [{"en": "Emerged"}, {"en": "Developing"}], "phaseIndex": 1,
+                 "events": [dict(archived_row)], "initiativeCount": 1, "contextCount": 0}
+    quiet = {"solutions": [old_shape]}
+    empty = {"solutions": [{"id": "talks", "frame": "process", "phases": [{"en": "Talks"}],
+                            "phaseIndex": 0, "events": [], "initiativeCount": 0, "contextCount": 0}]}
+    P._carry_quiet_solutions(empty, quiet, cat_map)
+    carried = [x for x in empty["solutions"] if x["id"] == "rules"]
+    eq("a quiet tracker carried into a new payload is classified too",
+       [(x["frame"], x["phases"], x["phaseIndex"]) for x in carried], [("facet", [], None)])
+    ok("and the payload keeps the quiet tracker rather than deleting its history",
+       any(x["id"] == "talks" for x in empty["solutions"]), [x["id"] for x in empty["solutions"]])
+    print("\ncross-listing is decided over the archive, at the publish boundary")
+    body = {"solutions": [
+        {"id": "rules", "frame": "facet", "phases": [], "phaseIndex": None, "events": [dict(archived_row)],
+         "initiativeCount": 1, "contextCount": 0, "keyMetric": {"label": "Developments", "value": "1"}},
+        {"id": "maritime", "frame": "facet", "phases": [], "phaseIndex": None, "events": [],
+         "initiativeCount": 0, "contextCount": 0, "keyMetric": {"label": "Developments", "value": "0"}},
+    ], "overallMomentum": {"direction": "stable", "label": "Mixed Signals"}}
+    three = {"rules": cat_map["rules"], "maritime": {"id": "maritime", "name": "Ports", "frame": "facet",
+                                                     "keywords": ["maritime", "port"], "core": False}}
+    with contextlib.redirect_stdout(io.StringIO()):
+        plain, plain_archives = P._publish_view(json.loads(json.dumps(body)))
+        listed, archives2 = P._publish_view(json.loads(json.dumps(body)), three)
+    eq("a published row with no `title` — only `text`, as every carried-over row is written — is read",
+       [e.get("also_in") for e in plain_archives["rules"]["events"]], [None])
+    eq("and with the site's categories in hand, the same row is cross-listed",
+       [e.get("also_in") for e in archives2["rules"]["events"]], [["maritime"]])
+    eq("the count of shared rows follows the rows, not this run's window",
+       [x["crossListed"] for x in listed["solutions"] if x["id"] == "rules"], [1])
+    eq("and the other side names the facet and the number",
+       [x["sharedWith"] for x in listed["solutions"] if x["id"] == "rules"],
+       [[{"id": "maritime", "count": 1}]])
+
     print("\nthe tracked mock config shows a clone both frames")
     mock = json.load(io.open(os.path.join(ROOT, "categories.example.json"), encoding="utf-8"))
     eq("a process and a facet are both in categories.example.json",

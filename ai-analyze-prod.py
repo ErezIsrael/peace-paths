@@ -586,7 +586,11 @@ def _cross_list(events, sol_id, cat_map, kw_map):
     order = list(cat_map)
     hits = 0
     for ev in events:
-        text = f"{ev.get('title') or ''} {ev.get('snippet') or ''}".lower()
+        # `_ev_plain_text`, not `title`: a published row carries `text` in the site's languages and
+        # has no `title` at all, so reading `title` alone judged every row carried over from an
+        # earlier run on its snippet only. Measured on this site's archive: 11 of 123 rows qualify
+        # with the text and snippet together, 2 of 123 when the text is ignored.
+        text = f"{_ev_plain_text(ev)} {ev.get('snippet') or ''}".lower()
         found = {}                      # cat_id -> (distinct terms matched, longest term in words)
         for kw, cid in kw_map.items():
             if not kw or cid == sol_id or cid not in cat_map or kw not in text:
@@ -618,6 +622,28 @@ def _shared_with(events, sol_id):
                 counts[cid] = counts.get(cid, 0) + 1
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     return [{"id": cid, "count": c} for cid, c in ranked[:CROSS_LIST_SHARE_TOP]]
+
+
+def _apply_frame(sol, cat):
+    """Say again, out of the site's configuration, what kind of tracker this is and which ladder it
+    stands on.
+
+    The published payload carries solution objects over from run to run — a fast run appends events to
+    the previous object, a daily run copies a quiet tracker's object forward — so a fact written only
+    in the build path never reaches a tracker that already has a history. The first 3.7.0 publish on
+    this site reported `crossListed` for all seven trackers and `frame` for none of them for exactly
+    this reason. Both carry-over paths call this, and a facet's borrowed ladder is taken back.
+    """
+    if not cat:
+        return
+    sol["frame"] = _frame_of(cat)
+    if sol["frame"] == "facet":
+        sol["phases"] = []
+        sol["phaseIndex"] = None
+        return
+    sol["phases"] = cat.get("phases") or _ui_words("default_phases")
+    if isinstance(sol.get("phaseIndex"), int):
+        sol["phaseIndex"] = min(max(sol["phaseIndex"], 0), len(sol["phases"]) - 1)
 
 
 def _frame_stats(data):
@@ -4527,7 +4553,7 @@ def _signal_counts(events):
     return out
 
 
-def _publish_view(data):
+def _publish_view(data, cat_map=None):
     """Split what gets published: data.json keeps only what the first screen needs,
     each solution's full event history becomes a separate KV key.
 
@@ -4537,6 +4563,14 @@ def _publish_view(data):
     solution's full slim event list, uploaded as events/<id>.json and served by
     functions/events/[id].json.js on demand.
     """
+    # Before the slim copy: `_slim_for_publish` drops `snippet` from every row, and the snippet is
+    # half of what a facet is recognised by. Cross-listing the rows first means the archive the
+    # reader opens, and the counts below, are decided on the same text the classifier is handed.
+    if cat_map:
+        kw_map = _build_keyword_map(cat_map)
+        for sol in data.get("solutions", []):
+            _cross_list(sol.get("events") or [], sol["id"], cat_map, kw_map)
+
     payload = _slim_for_publish(data)
     archives = {}
     recent = []
@@ -4629,7 +4663,7 @@ def _kv_put(key, body, max_retries=3):
     return False
 
 
-def upload_to_cloudflare(data, health=None):
+def upload_to_cloudflare(data, health=None, cat_map=None):
     """Publish the split payload — event archives first, then data.json, whose
     `eventsFiles` flag only says True when every archive really landed. The
     payload is built from `data` in memory, never read back off disk, so a stale
@@ -4639,7 +4673,7 @@ def upload_to_cloudflare(data, health=None):
         print("\n⚠ CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set")
         return False
 
-    payload, archives = _publish_view(data)
+    payload, archives = _publish_view(data, cat_map)
 
     # Snapshot first: a run that publishes something broken (bad JSON, an emptied
     # solution list, a partial publish) then has a last-good copy for
@@ -4891,8 +4925,28 @@ def _dedupe_events(events, source_profiles=None, threshold=ARCHIVE_SIM_THRESHOLD
     return kept, merged
 
 
+def _carry_quiet_solutions(data, existing, cat_map=None):
+    """Solutions with nothing new this week ride forward into the new payload (daily only), so their
+    long-term memory — milestones, weekly history, longTerm — survives the weekly overwrite. They stay
+    out of activeSolutions, so a reader does not see a tracker with no news, but the history is not
+    deleted with the week. Their frame is restated from config on the way, like everything else that
+    is carried rather than built.
+    """
+    new_ids = {s["id"] for s in data["solutions"]}
+    carried = []
+    for old_sol in existing.get("solutions", []):
+        if old_sol["id"] in new_ids:
+            continue
+        row = dict(old_sol)
+        row["events"] = []
+        _apply_frame(row, (cat_map or {}).get(old_sol["id"]))
+        data["solutions"].append(row)
+        carried.append(old_sol["id"])
+    return carried
+
+
 def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeholders=None,
-                         source_profiles=None):
+                         source_profiles=None, cat_map=None):
     """Merge new events into existing solutions, preserving narrative.longTerm."""
     
     # Merge events. This used to dedupe on the exact English headline, which meant the
@@ -4922,7 +4976,9 @@ def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeh
     for sol in existing["solutions"]:
         sol["events"].sort(key=lambda e: e.get("date", ""), reverse=True)
         
-        if ai_phases and sol["id"] in ai_phases:
+        _apply_frame(sol, (cat_map or {}).get(sol["id"]))
+
+        if ai_phases and sol["id"] in ai_phases and sol.get("frame") != "facet":
             sol["phaseIndex"] = min(ai_phases[sol["id"]], len(sol["phases"]) - 1)
         
         sol["direction"] = compute_direction(sol["events"])
@@ -5260,12 +5316,7 @@ def main():
     # long-term memory (milestones, weekly history, longTerm) survives the
     # weekly overwrite. They stay out of activeSolutions (hidden from the UI).
     if mode == "daily" and existing_data:
-        new_ids = {s["id"] for s in data["solutions"]}
-        for old_sol in existing_data.get("solutions", []):
-            if old_sol["id"] not in new_ids:
-                carried = dict(old_sol)
-                carried["events"] = []
-                data["solutions"].append(carried)
+        _carry_quiet_solutions(data, existing_data, cat_map)
     
     # 8. Shift Detection (daily only)
     if mode == "daily" and existing_data:
@@ -5285,7 +5336,8 @@ def main():
     if mode == "fast" and existing_data:
         print(f"→ Merging {len(classified_pairs)} events into existing data")
         data = _merge_with_existing(data, existing_data, ai_phases=ai_phases, narratives=narratives,
-                                    stakeholders=stakeholders, source_profiles=source_profiles)
+                                    stakeholders=stakeholders, source_profiles=source_profiles,
+                                    cat_map=cat_map)
 
     _write_heartbeat(os.getpid(), mode, "translating")
     # 9.5 Translate untranslated text fields
@@ -5426,7 +5478,7 @@ def main():
 
     if not args.skip_upload:
         print(f"\n🚀 Uploading data.json to Cloudflare KV...")
-        upload_to_cloudflare(data, health)
+        upload_to_cloudflare(data, health, cat_map)
     else:
         print(f"\nℹ Upload skipped.")
     
