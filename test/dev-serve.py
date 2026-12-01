@@ -7,6 +7,8 @@ you see locally is byte-for-byte what GitHub deploys. It used to serve a private
 `test/app/`, which drifted until a verification run proved nothing about what was deployed.
 Override the frontend with PP_SERVE_DIR, or the payload with PP_DATA_FILE, to point at fixtures.
 Set PP_SERVED_FROM=snapshot to exercise the frontend's "last good publish" rescue banner.
+The deployment's AI server is config, not code: set PT_AI_SERVER=user@host (in the environment or
+in the project .env) and the panel's server controls work; leave it unset and they say so.
 """
 
 import datetime
@@ -43,11 +45,32 @@ _cached_data = None
 SCRIPT = PROJECT_ROOT / "ai-analyze-prod.py"  # Root pipeline
 
 # ── AI server (remote production updates) ─────────────
-AI_SERVER = "erez@192.168.2.121"
+# Where this deployment runs the pipeline. It used to be a literal address here, which put one
+# operator's network into a public repository and left a clone pointed at a machine that does not
+# exist. The value comes from the environment, or from the project's own .env.
+def _read_dotenv():
+    env = PROJECT_ROOT / ".env"
+    if not env.exists():
+        return
+    for line in env.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_read_dotenv()
+AI_SERVER = os.environ.get("PT_AI_SERVER") or ""
 
 
 def _ssh(command, timeout=30):
     """Run a shell command on the AI server over SSH. Returns (rc, combined_output)."""
+    if not AI_SERVER:
+        return 1, ("no AI server configured — set PT_AI_SERVER=user@host in the environment or in "
+                   ".env; the panel's run/log controls need it")
     cmd = ["ssh", "-o", "ConnectTimeout=8", "-o", "BatchMode=yes", AI_SERVER, command]
     try:
         p = subprocess.run(
@@ -339,7 +362,7 @@ class TestHandler(http.server.SimpleHTTPRequestHandler):
                           "last_run_str": "\u2014", "next_run_str": "\u2014"}})
             return
 
-        # ── AI server endpoints (proxy to 192.168.2.121 over SSH) ──
+        # ── AI server endpoints (proxy to the deployment's AI server over SSH) ──
         if self.path == "/api/server/status":
             cmd = (
                 "systemctl --user list-timers --all | grep peace-paths || true; "
