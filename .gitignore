@@ -43,9 +43,8 @@ test/*
 dev-environment/
 archive/
 
-# Legacy scripts (replaced by ai-analyze-prod.py / test/dev-serve.py)
+# Legacy scripts (replaced by ai-analyze-prod.py and test/dev-serve.py)
 ai-analyze.py
-dev-serve.py
 
 # Deployment/scheduler config — machine-specific
 schedule.xml
