@@ -129,6 +129,8 @@ peace-paths/
 | KV namespace | `peace-data`; the id is local config — `CLOUDFLARE_KV_NAMESPACE_ID` in `.env`, and `wrangler.toml` (gitignored) |
 | Default language | `he` (RTL) — set in `site.json`, published as `meta.defaultLanguage` |
 | Site identity | `site.json` (gitignored, example `site.example.json`): `slug`, `name`, `tagline`, `base_url`, `languages`, `default_language`, optional `language_names` — published as `data.json → meta` and read by `app/app.js`, `functions/s/[id].js` and `functions/sitemap.xml.js`. **No name, address or language list is hardcoded in the engine or the functions** |
+| Tracker frame | A `categories.json` row may carry `"frame": "facet"` — a slice of the subject with no stage ladder. Absent means `process`. A facet publishes `phases: []` / `phaseIndex: null`, is never asked what stage it reached, and cannot report a stage change. The narrative ask gets one sentence, `{STAGE_LINE}`, that states either the rung or that there is none. `python tools/check-frames.py` pins it |
+| Cross-listing | An event may carry `also_in` — up to two other published subjects it is **read** from — and a solution carries `sharedWith`. Membership stays single: the row belongs to one tracker, so `keyMetric`/`initiativeCount`/`signalCounts`/`sourceMix` count rows once. Decided by the keyword prior at measured thresholds, recomputed over the whole archive at the publish boundary, rendered as a chip in the archive and on `/s/<id>` |
 | Languages | `site.json → languages` drives everything language-shaped: the fields a text carries, the translator's ask and answer shape, the term lists it reads (`prompts.json → translation.<lang>_glossary`), and which scripts count as contamination. The engine writes in English (`WORK_LANG`) and keeps that field internally, even on a site that publishes no English. `python tools/check-languages.py` pins it; `tools/check-vocabulary.py` fails on a language-code literal anywhere in the engine except four named tables |
 | Env vars | `LLAMA_CPP_URL`, `AI_MODEL`, `LLAMA_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_KV_NAMESPACE_ID` |
 | Published payload | KV holds the **publish view** of `app/data.json` (AI 2.2.0 `_publish_view()`): compact JSON, fields the UI never reads dropped, `recentEvents` (40 newest, tagged with `solutionId`) for the activity feed, and only 2 recent events per solution inline. ~115 KB raw / ~36 KB brotli. The local file stays the long-term memory (~450 KB) and is deliberately larger. |
@@ -656,6 +658,14 @@ decides.
    `solutions[].id`). Check `/data.json` is served (`X-Peace-Paths-Data: kv`), that `_routes.json`
    still includes `/s/*`, then run `node tools/test-functions.mjs` and
    `node tools/render-pages.mjs` to see the page locally.
+11. **A tracker showing a stage it does not have, or a row appearing under two trackers?**
+    `health.json → frames` says how the site is cut (`{"process": n, "facet": m,
+    "crossListedEvents": k, "crossListing": p}`). A facet must publish `phases: []` and
+    `phaseIndex: null`; if it shows a ladder, its `frame` is not being restated from
+    `categories.json` — both carry-over paths (`_merge_with_existing`, `_carry_quiet_solutions`)
+    call `_apply_frame` for exactly this reason. A row listed under two trackers would be a
+    membership bug, not a display one: `also_in` names other facets and never moves the row.
+    `python tools/check-frames.py` covers both.
 
 ---
 

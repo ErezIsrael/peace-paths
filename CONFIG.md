@@ -9,7 +9,7 @@ or Cloudflare account is in git.
 |---|---|---|
 | `.env` | `.env.example` | AI server URL and model, Cloudflare token/account, KV namespace id |
 | `site.json` | `site.example.json` | who the site is for its readers: `slug`, `name` and `tagline` (one string, or one per language), `base_url` (the address it answers on), `languages` and `default_language`. The pipeline publishes this into the payload as `meta`, and the pages read it from there |
-| `categories.json` | `categories.example.json` | which subjects the site tracks, their stages, and their `keywords` — the keyword *prior* handed to the classifier comes only from here, never from the code |
+| `categories.json` | `categories.example.json` | which subjects the site tracks, what kind of thing each one is (`frame`: a `process` with a stage ladder, or a `facet` with none), their stages, and their `keywords` — the keyword *prior* handed to the classifier comes only from here, never from the code |
 | `vocabulary.json` | `vocabulary.example.json` | the words and sentences the engine cannot know: `exclude_terms` (what this site never wants — sports, celebrity, product spam), `subject_terms` (what rescues an otherwise-excluded item), `outlet_names` (publishers that appear as headline suffixes without being feeds we read), `calque_repairs` (a loanword the model writes instead of the site's term, and what to replace it with), and `ui` — the phase ladder, the direction words, and the sentence templates that state a change of phase or direction, in each language the site speaks |
 | `rss-feeds.json` | `rss-feeds.example.json` | which feeds are read. Rows are `[feed name, url, tag]`, optionally `[name, url, tag, publisher]` — the 4th element names the real publisher when the feed is a section of a larger outlet or an aggregator link |
 | `rss-feeds.retired.json` | — | feeds that were measured to return nothing; a log, not input |
@@ -90,6 +90,46 @@ an unnamed code reaches the model as itself.
 `python tools/check-languages.py` pins all of the above by pointing the engine at throwaway
 `site.json` files and watching what it does — including that an English-only site makes **zero** LLM
 calls in the translation stages, which is the measurable half of PLAN.md milestone M0 0-4.
+
+### What a tracker is: a process with stages, or a facet without
+
+A `categories.json` row may say `"frame": "facet"`. Absent means `process` — the shape every tracker
+had before frames existed — and the difference is not cosmetic:
+
+| `process` (the default) | `facet` |
+|---|---|
+| publishes a ladder (`phases`, from the category, else the engine's generic one) and a rung inside it | publishes `phases: []` and `phaseIndex: null` |
+| is asked which stage the week reached | is not asked; an answer naming it is refused and counted in `phases.rejected` |
+| can report a stage change | cannot |
+| is told its rung in the narrative ask (`{STAGE_LINE}`) | is told it has no rungs, so the model cannot describe stages that do not exist |
+
+A facet that declares `phases` is told, at load, that its stages are ignored; a `frame` that is
+neither word is reported and treated as `process`.
+
+### One development, two facets: `also_in` and `sharedWith`
+
+An event may carry `also_in`: up to two *other* published subjects it can be read from. Each solution
+carries `sharedWith` — the same fact from the other side, `[{id, count}…]`, three at most, ordered by
+amount shared and then by id so the page does not reshuffle between runs.
+
+Membership stays single. The row lives in one tracker's `events` and gets one `solutionId`, so
+`keyMetric`, `initiativeCount`, `signalCounts` and `sourceMix` keep meaning "these rows, counted
+once". `also_in` is a pointer, and it is rendered as one: a chip beside a row in the archive naming
+the other facet, and one line above the archive saying how many of its rows another facet reads too.
+
+Which subjects qualify is decided by the same keyword prior the classifier is handed, not by the
+model, and the threshold is measured rather than guessed (on this site's archive):
+
+- a second subject needs **two of its own distinct terms** in the row's text, **or one term of three
+  words or more** — 11 of 123 sampled rows qualified, and every sample read correctly;
+- allowing a **single short term** put 63 of 123 rows in a second subject, most of them wrong.
+
+So `CROSS_LIST_MIN_TERMS = 2`, `CROSS_LIST_PHRASE_WORDS = 3` and `CROSS_LIST_MAX = 2` are constants
+for now; `pt calibrate` is the plan for making them configuration.
+
+`python tools/check-frames.py` (62 checks) pins all of it against the engine — including that
+cross-listing changes no number a reader sees, and that a tracker which already had a published
+history still gets its `frame` from `categories.json` rather than from the payload of an older run.
 
 ## The translation ask, and the two lists behind it
 
