@@ -153,6 +153,7 @@ os.makedirs(_STATE_DIR, exist_ok=True)
 
 SEEN_STORE_FILE = os.path.join(_STATE_DIR, "seen.json")
 SEEN_MAX_AGE_DAYS = 30          # an article key is forgotten after a month
+STALE_AFTER_HOURS = 26          # a daily runs every 24 h; past this something is broken
 _seen = {}                      # article key -> {"ts": iso, "outcome": ...}
 
 
@@ -258,6 +259,98 @@ SITE_DEFAULT = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
 _SITE = None
 
 
+# ─── Knobs a site may turn ──────────────────────────────────────────────────────────
+# Each of these numbers decides something a reader sees: how far back a run looks, when two
+# reports count as one development, when a re-proposed turning point is the same turning point,
+# how many rows travel inline, when the site admits it is out of date. They were constants in the
+# source, which made them invisible to whoever operates a site and impossible to fit to a
+# different subject — a subject with 300 reports a week and one with 20 are not served by the same
+# similarity cut. Choosing them from data is `pt calibrate` (deferred); until then they are at
+# least configuration, and the defaults are the values measured on this deployment.
+#
+# site.json "tuning" key -> the constant it sets, the default, the range that means anything,
+# and what turning it up does. `tools/check-tuning.py` fails if this table and the constants
+# disagree, and proves that at least two of the knobs change behaviour rather than just being read.
+TUNABLES = {
+    "fast_window_hours":         {"const": "FAST_AGE_HOURS", "default": 6, "range": (1, 72), "kind": int,
+                                  "up": "a fast run reads further back"},
+    "daily_window_days":         {"const": "MAX_AGE_DAYS", "default": 7, "range": (1, 30), "kind": int,
+                                  "up": "a daily run reads further back"},
+    "articles_per_feed":         {"const": "MAX_ARTICLES_PER_FEED", "default": 8, "range": (1, 50), "kind": int,
+                                  "up": "more rows arrive from each feed"},
+    "seen_days":                 {"const": "SEEN_MAX_AGE_DAYS", "default": 30, "range": (1, 180), "kind": int,
+                                  "up": "an article key is remembered longer before it may be fetched again"},
+    "archive_sim_threshold":     {"const": "ARCHIVE_SIM_THRESHOLD", "default": 0.55, "range": (0.05, 1.0),
+                                  "kind": float, "up": "rows merge into one development more easily — and a false merge deletes an event"},
+    "archive_window_hours":      {"const": "ARCHIVE_DEDUP_WINDOW_HOURS", "default": 24 * 8, "range": (1, 24 * 60),
+                                  "kind": int, "up": "rows further apart in time can still be recognised as one development"},
+    "archive_max_passes":        {"const": "ARCHIVE_DEDUP_MAX_PASSES", "default": 4, "range": (1, 10), "kind": int,
+                                  "up": "the merge keeps looking for pairs, one pass at a time"},
+    "milestone_window_hours":    {"const": "MILESTONE_WINDOW_HOURS", "default": 36, "range": (1, 24 * 14), "kind": int,
+                                  "up": "a turning point re-proposed later is still recognised as the same one"},
+    "milestone_sim_threshold":   {"const": "MILESTONE_SIM_THRESHOLD", "default": 0.20, "range": (0.01, 1.0),
+                                  "kind": float, "up": "milestones merge on less shared wording"},
+    "milestone_shared_entities": {"const": "MILESTONE_SHARED_ENTITIES", "default": 3, "range": (1, 12), "kind": int,
+                                  "up": "fewer shared actors are needed to call two turning points the same event"},
+    "cross_list_min_terms":      {"const": "CROSS_LIST_MIN_TERMS", "default": 2, "range": (1, 8), "kind": int,
+                                  "up": "an event is read from another facet on fewer matching terms — measured, 1 would cross-list half a corpus"},
+    "cross_list_phrase_words":   {"const": "CROSS_LIST_PHRASE_WORDS", "default": 3, "range": (2, 8), "kind": int,
+                                  "up": "a shorter phrase from another facet is enough to cross-list"},
+    "cross_list_max":            {"const": "CROSS_LIST_MAX", "default": 2, "range": (1, 6), "kind": int,
+                                  "up": "one event may name more facets it can be read from"},
+    "shared_facets_listed":      {"const": "CROSS_LIST_SHARE_TOP", "default": 3, "range": (1, 10), "kind": int,
+                                  "up": "a tracker's page names more of the facets it shares rows with"},
+    "recent_events_inline":      {"const": "RECENT_EVENTS_INLINE", "default": 40, "range": (1, 200), "kind": int,
+                                  "up": "more of the activity feed travels inside data.json instead of being fetched per tracker"},
+    "translation_cache_max":     {"const": "TRANSLATION_CACHE_MAX", "default": 8000, "range": (100, 100000), "kind": int,
+                                  "up": "more past translation decisions are kept between runs"},
+    "stale_after_hours":         {"const": "STALE_AFTER_HOURS", "default": 26, "range": (2, 24 * 7), "kind": int,
+                                  "up": "the site waits longer before telling a reader it is out of date"},
+}
+
+
+def _apply_tuning(raw):
+    """Move a site's numbers into the engine's constants, and say out loud which ones moved.
+
+    A name that is not a knob, a value of the wrong kind, and a value outside the range where it
+    means anything are each reported and left at the default: a typo in a config file must not
+    silently change what counts as one development, and a knob nobody can see is how a number stops
+    being a decision.
+    """
+    tuning = raw.get("tuning")
+    if tuning is None:
+        return {}
+    if not isinstance(tuning, dict):
+        print("  ⚠ site.json 'tuning' is not an object — every knob stays at its default")
+        return {}
+    moved = {}
+    for key, value in tuning.items():
+        knob = TUNABLES.get(str(key).strip().lower())
+        if not knob:
+            print(f"  ⚠ site.json tuning has no knob named {key!r} — ignored. "
+                  f"Knobs: {', '.join(sorted(TUNABLES))}")
+            continue
+        const, default, kind = knob["const"], knob["default"], knob["kind"]
+        if isinstance(value, bool) or not isinstance(value, kind):
+            print(f"  ⚠ tuning {key} = {value!r} is not a {kind.__name__} — keeping {default}")
+            continue
+        lo, hi = knob["range"]
+        if not lo <= value <= hi:
+            print(f"  ⚠ tuning {key} = {value} is outside {lo}..{hi} — keeping {default}")
+            continue
+        if const not in globals():
+            print(f"  ⚠ tuning knob {key} names {const}, which the engine does not define — ignored")
+            continue
+        old = globals()[const]
+        globals()[const] = value
+        moved[key] = (old, value)
+        print(f"  ⚙ {key}: {old} → {value} ({knob['up']})")
+    if moved:
+        print(f"  ⚙ {len(moved)} knob(s) taken from site.json tuning; "
+              f"{len(TUNABLES) - len(moved)} left at their defaults")
+    return moved
+
+
 def _slug_of(text):
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:40]
 
@@ -323,6 +416,8 @@ def load_site():
     if not site["slug"]:
         print("  ⚠ site.json gives no slug and no English name to derive one from — the frontend "
               "will use its own storage key")
+
+    _apply_tuning(raw)
 
     _SITE = site
     into = [l for l in site["languages"] if l != WORK_LANG]
@@ -4869,8 +4964,7 @@ def _group_doc(idxs, docs):
             "norm": docs[idxs[0]]["norm"]}
 
 
-def _dedupe_events(events, source_profiles=None, threshold=ARCHIVE_SIM_THRESHOLD,
-                   window_hours=ARCHIVE_DEDUP_WINDOW_HOURS):
+def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=None):
     """Resolve one development once per archive, oldest coverage as the survivor.
 
     Two properties this has to have, both learned from the live archive:
@@ -4889,6 +4983,13 @@ def _dedupe_events(events, source_profiles=None, threshold=ARCHIVE_SIM_THRESHOLD
     """
     if len(events) < 2:
         return events, 0
+    # Read the site's numbers at call time. A default argument is evaluated once, at import, so
+    # `site.json tuning` would move the constant and this function would keep working to the old
+    # one — the trap `tools/check-tuning.py` now looks for by name.
+    if threshold is None:
+        threshold = ARCHIVE_SIM_THRESHOLD
+    if window_hours is None:
+        window_hours = ARCHIVE_DEDUP_WINDOW_HOURS
     docs = [_ev_doc(e) for e in events]
     groups = [[i] for i in sorted(range(len(events)),
                                  key=lambda i: events[i].get("date") or "")]
@@ -5446,7 +5547,7 @@ def main():
         "phases": dict(_PHASE_STATS),
         "translation": dict(_TRANSLATION_STATS),
         "frames": _frame_stats(data),
-        "staleAfterHours": 26,   # a daily runs every 24 h; past this something is broken
+        "staleAfterHours": STALE_AFTER_HOURS,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
     }
     if _FEED_ERRORS:

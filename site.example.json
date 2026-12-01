@@ -7,6 +7,27 @@
     "en": "Who is doing what about the example subject, and what changed this week"
   },
   "base_url": "https://papertrail-example.pages.dev",
-  "languages": ["en"],
-  "default_language": "en"
+  "languages": [
+    "en"
+  ],
+  "default_language": "en",
+  "tuning": {
+    "archive_max_passes": 4,
+    "archive_sim_threshold": 0.55,
+    "archive_window_hours": 192,
+    "articles_per_feed": 8,
+    "cross_list_max": 2,
+    "cross_list_min_terms": 2,
+    "cross_list_phrase_words": 3,
+    "daily_window_days": 7,
+    "fast_window_hours": 6,
+    "milestone_shared_entities": 3,
+    "milestone_sim_threshold": 0.2,
+    "milestone_window_hours": 36,
+    "recent_events_inline": 40,
+    "seen_days": 30,
+    "shared_facets_listed": 3,
+    "stale_after_hours": 26,
+    "translation_cache_max": 8000
+  }
 }

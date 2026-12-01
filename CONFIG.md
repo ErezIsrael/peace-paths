@@ -131,6 +131,53 @@ for now; `pt calibrate` is the plan for making them configuration.
 cross-listing changes no number a reader sees, and that a tracker which already had a published
 history still gets its `frame` from `categories.json` rather than from the payload of an older run.
 
+### The numbers a site can turn (`tuning`)
+
+Every measurement decision the engine makes is a number, and a site about a subject with 300 reports
+a week is not served by the same similarity cut as one about a subject with 20. An optional
+`"tuning"` object in `site.json` sets them; leave it out (or leave a key out) and the default below
+is used. Every default is the value measured on this deployment, and `site.example.json` lists all of
+them.
+
+| `site.json → tuning` key | default | range | turning it up does |
+|---|---|---|---|
+| `archive_max_passes` | `4` | 1…10 | the merge keeps looking for pairs, one pass at a time |
+| `archive_sim_threshold` | `0.55` | 0.05…1.0 | rows merge into one development more easily — and a false merge deletes an event |
+| `archive_window_hours` | `192` | 1…1440 | rows further apart in time can still be recognised as one development |
+| `articles_per_feed` | `8` | 1…50 | more rows arrive from each feed |
+| `cross_list_max` | `2` | 1…6 | one event may name more facets it can be read from |
+| `cross_list_min_terms` | `2` | 1…8 | an event is read from another facet on fewer matching terms — measured, 1 would cross-list half a corpus |
+| `cross_list_phrase_words` | `3` | 2…8 | a shorter phrase from another facet is enough to cross-list |
+| `daily_window_days` | `7` | 1…30 | a daily run reads further back |
+| `fast_window_hours` | `6` | 1…72 | a fast run reads further back |
+| `milestone_shared_entities` | `3` | 1…12 | fewer shared actors are needed to call two turning points the same event |
+| `milestone_sim_threshold` | `0.2` | 0.01…1.0 | milestones merge on less shared wording |
+| `milestone_window_hours` | `36` | 1…336 | a turning point re-proposed later is still recognised as the same one |
+| `recent_events_inline` | `40` | 1…200 | more of the activity feed travels inside data.json instead of being fetched per tracker |
+| `seen_days` | `30` | 1…180 | an article key is remembered longer before it may be fetched again |
+| `shared_facets_listed` | `3` | 1…10 | a tracker's page names more of the facets it shares rows with |
+| `stale_after_hours` | `26` | 2…168 | the site waits longer before telling a reader it is out of date |
+| `translation_cache_max` | `8000` | 100…100000 | more past translation decisions are kept between runs |
+
+Three rules, pinned by `python tools/check-tuning.py`:
+
+- **A knob is wired, not read into a variable.** The checker runs the engine's own functions and
+  proves that raising `archive_window_hours` folds a pair the default keeps two rows apart, that
+  lowering `recent_events_inline` ships fewer rows, and that `cross_list_min_terms: 1` cross-lists an
+  event that the default refuses to. (It also looks for the trap that made two of these knobs inert
+  while they were being written: a default *argument* — `def f(threshold=ARCHIVE_SIM_THRESHOLD)` —
+  is bound at import, so a site could set the constant and the function would keep working to the
+  old one.)
+- **A typo is reported, not obeyed.** An unknown key, a value of the wrong kind, a boolean in place
+  of a number, and a value outside the range where it means anything are each printed and left at the
+  default. Silence there would mean a config file quietly changing what counts as one development.
+- **The table, the constants and the example cannot drift.** The checker asserts that every
+  documented default equals the value the engine actually starts with, and that
+  `site.example.json` shows every knob at that default.
+
+Choosing these numbers from a corpus rather than from one deployment's measurements is
+`pt calibrate` (deferred). Until then they are at least visible and settable.
+
 ## The translation ask, and the two lists behind it
 
 `prompts.json → translation` holds the whole ask, assembled by the mechanism out of four parts:
