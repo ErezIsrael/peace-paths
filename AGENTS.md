@@ -622,7 +622,8 @@ decides.
 2. **AI failing?** Verify `LLAMA_CPP_URL` in `.env` → reachable llama.cpp server.
 3. **Wrong translations?** The Hebrew/Arabic term lists are `prompts.json → translation.he_glossary`
    and `.ar_glossary` (local config); `_batch_translate_dual` reads them. The health report's
-   `aiHealth.translation` says how many batches fell back to one-line translation.
+   `translation` object (top level — the report is flat, not nested under `aiHealth`) says how many
+   batches fell back to one-line translation.
 4. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
 5. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
 6. **Frontend broken?** Commit + push to GitHub → auto-deploys.
@@ -630,3 +631,19 @@ decides.
    `solutions[].id`). Check `/data.json` is served (`X-Peace-Paths-Data: kv`), that `_routes.json`
    still includes `/s/*`, then run `node tools/test-functions.mjs` and
    `node tools/render-pages.mjs` to see the page locally.
+
+---
+
+## Productization — the plan and the decisions behind it
+
+- **`PLAN.md`** is the roadmap to a beta of the generalized product: one engine (`papertrail`, public)
+  serving several sites, each in its own private repo, one shared AI endpoint, one shared fetch corpus.
+- Five decisions were locked on 2026-12-01 and are **not to be re-litigated in passing**: the product
+  name; public engine repo + private site repos; deploys stay git-integrated; Peace Paths moves to
+  `sites/peace` at milestone M2; engine updates on the server are pinned tags applied by `pt update`
+  (replacing the `ExecStartPre=git pull --ff-only` in the systemd units).
+- **`AUDIT-2026-11.md`** is the log, not the plan: it records what was measured, what broke, and why a
+  rule exists. It belongs to this deployment, and moves to the site repo at M1 — along with
+  `tests/fixtures/`, which is 790 KB of real reporting and must never reach the public engine repo.
+- Until M1 lands, this repository is both the engine and this site: keep site artifacts out of any
+  future public import.
