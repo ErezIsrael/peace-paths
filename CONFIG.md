@@ -50,6 +50,44 @@ Three rules the code enforces rather than assumes:
   page titled with the name the payload carries, alternates only for the languages the payload
   declares, and a sitemap and a page that cannot disagree about where the site lives.
 
+## What a clone gets, and what it can prove
+
+A fresh clone has none of the files above — only their `.example` twins. That is enough to run every
+offline check:
+
+```bash
+git clone <this repository> && cd <this repository>
+python tools/run-checks.py
+
+  config: example mocks only — this checkout has no local config at all
+  PASS  check-languages                    PASS: 0 problem(s)
+  …
+  9 passed, 0 failed, 4 skipped (pass --live for the model and live-site checks)
+```
+
+The rule that keeps that honest, in `tools/ptconfig.py`: a checker reads the deployment's file when
+the checkout has one and the shipped example when it does not, and the runner prints which. A check
+that would be measuring nothing says so — the 266-article keyword-prior counts and the pinned
+Hebrew/Arabic sentences are `skip`ped on mocks, because those numbers describe this deployment's
+keywords and words, and over the example they would describe the example.
+
+Two consequences worth knowing before you read a green row:
+
+- **The mocks are tested artifacts, not comments.** `prompts.example.json` and
+  `vocabulary.example.json` must agree — every term the example repairs is a term the example forbids,
+  and a replacement must not contain the word it replaces. (The example Arabic pair did exactly that,
+  which made one checker unsatisfiable for months.) Bans in an example are written one word at a
+  time, because that is the shape the coherence check can read; a phrase ban is split apart and stops
+  matching its repair pair.
+- **A missing tool is a skip that names the binary, never a pass.** `test-functions` needs `node`; the
+  model server has none, so its battery ends `8 passed, 0 failed, 5 skipped` plus
+  `⚠ 1 of those skips is a missing tool, not a choice: test-functions`.
+
+The local admin panel (`test/dev-serve.py`) needs one more piece of config, because it sshes to the
+machine that runs the pipeline: `PT_AI_SERVER=user@host`, in the environment or in `.env`. It is not
+a default in the code — a tracked address is one operator's network in everyone's clone — and with it
+unset the panel says so instead of failing to connect to a stranger's IP.
+
 ## The identity the payload carries
 
 | field | who reads it |
