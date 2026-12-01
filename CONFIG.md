@@ -34,9 +34,35 @@ Two rules the code enforces rather than assumes:
   that too.
   `python tools/check-vocabulary.py` pins all of it: the shape of the lists, the absence of any
   term list inside the pipeline, the exact wording a reader gets ("שינוי שלב: נוהל משא ומתן אל נחתם"),
-  a ratchet that fails if a Hebrew or Arabic word reappears in the code outside the month table and
-  the translation rules, pass-1 outcomes over 266 real fetched articles, and the fact that a
+  a ratchet that fails if a Hebrew or Arabic word reappears in the code outside the month table —
+  the translation rules used to be exempt too, and are not any more —
+  pass-1 outcomes over 266 real fetched articles, and the fact that a
   keyword tie is settled by category order rather than by dictionary order.
+
+## The translation ask, and the two lists behind it
+
+`prompts.json → translation` holds the whole ask, assembled by the mechanism out of four parts:
+`system` (who the model is told to be), `rules` (how a translated sentence must read, including the
+literal calques this site forbids), `he_glossary` / `ar_glossary` (the terms the site insists on,
+term by term), and an optional `user` that replaces the assembled ask outright. The engine ships a
+fallback that keeps the style rules and **no** term list, because the engine has no vocabulary.
+
+That distinction is measured, not assumed. `python tools/ab-translate.py` runs a reassembly of this
+prompt over 25 published lines — lines chosen because they tempt the forbidden forms, and real
+reporting — and reports per variant: parse rate, per-line completeness in both scripts, how many
+forbidden forms came back, how often the term list was obeyed, and how long each chunk took. It
+re-sends a second identical variant as a control, which is how we know the ask is deterministic on
+this endpoint. Measured on 2026-12-01: the configured ask and its control returned 0 forbidden
+calques and identical output; the engine fallback returned 4 (`רטוריקה`, `חיכוך`, `استقطاب`,
+`احتكاك`); and a variant that moved the ban list into the term lists instead of the rules returned
+0 — so *whether* the site lists its bans matters, *where* it lists them does not.
+
+`vocabulary.json → calque_repairs` is the enforcement half of the same decision: it rewrites the
+forbidden term in published text, and on load it drops cache entries that still carry it, so an old
+answer cannot survive a new decision. Only terms with a known better word are in that list — a prose
+ban in `rules` with no replacement deliberately does not evict, because it would evict, be
+retranslated into the same word, and churn forever. `check-vocabulary.py` reports which forbidden
+terms have a repair pair and which rely on the model alone.
 
 ## The two running copies
 

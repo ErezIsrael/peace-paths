@@ -620,10 +620,17 @@ decides.
    errors) and the `X-Peace-Paths-Data` header on `/data.json` (`kv` | `snapshot` | `none`). Upload
    `data.json` to KV if the payload itself is missing — the pipeline snapshots the old one automatically.
 2. **AI failing?** Verify `LLAMA_CPP_URL` in `.env` → reachable llama.cpp server.
-3. **Wrong translations?** The Hebrew/Arabic term lists are `prompts.json → translation.he_glossary`
-   and `.ar_glossary` (local config); `_batch_translate_dual` reads them. The health report's
-   `translation` object (top level — the report is flat, not nested under `aiHealth`) says how many
-   batches fell back to one-line translation.
+3. **Wrong translations?** The translation ask is local config: `prompts.json → translation.system`,
+   `.rules` (how a sentence must read, including the calques this site forbids), `.he_glossary`,
+   `.ar_glossary`; an optional `.user` replaces the whole ask. The engine's fallback keeps generic
+   style rules and **no** term list — measured over 25 published lines, the fallback returned 4
+   forbidden calques where the configured ask returned 0, so a site that cares about wording must
+   say so. Cache: `.state/translation-cache.json` is a decision log, and entries carrying a term in
+   `vocabulary.json calque_repairs` are dropped at load and retranslated (prose-only style bans in
+   `.rules` do not evict, on purpose — a ban with no better word would churn forever). The health
+   report's `translation` object (top level — the report is flat, not nested under `aiHealth`) says
+   how many batches fell back to one-line translation. `python tools/ab-translate.py` A/Bs any
+   reassembly of this prompt against real published text before it ships.
 4. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
 5. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
 6. **Frontend broken?** Commit + push to GitHub → auto-deploys.
