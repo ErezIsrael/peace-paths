@@ -4675,6 +4675,12 @@ def upload_to_cloudflare(data, health=None, cat_map=None):
 
     payload, archives = _publish_view(data, cat_map)
 
+    # Counted from what is about to be published, not from the state before the publish view ran:
+    # cross-listing is decided at this boundary, over the whole archive, and a counter taken earlier
+    # would report this run's handful of new rows instead of the rows a reader can open.
+    if health is not None:
+        health["frames"] = _frame_stats(data)
+
     # Snapshot first: a run that publishes something broken (bad JSON, an emptied
     # solution list, a partial publish) then has a last-good copy for
     # functions/data.json.js to answer with, instead of a 503 and a blank page.
