@@ -105,7 +105,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.5.0-payload-meta"
+SCRIPT_VERSION = "3.6.0-language-config"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -271,12 +271,12 @@ def load_site():
         print(f"  ⚠ {SITE_FILE} not found — the site publishes with no name of its own. "
               "Copy site.example.json to site.json and edit it.")
         _SITE = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
-                 "languages": ["en"], "default_language": ""}
+                 "languages": [WORK_LANG], "default_language": ""}
         return _SITE
     with open(SITE_FILE, "r", encoding="utf-8") as f:
         raw = json.load(f)
 
-    site = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
+    site = {"slug": "", "name": {}, "tagline": {}, "base_url": "", "language_names": {},
             "languages": [], "default_language": ""}
     for key in ("slug", "base_url", "default_language"):
         if isinstance(raw.get(key), str):
@@ -285,7 +285,7 @@ def load_site():
     for key in ("name", "tagline"):
         val = raw.get(key)
         if isinstance(val, str) and val.strip():
-            site[key] = {"en": val.strip()}
+            site[key] = {WORK_LANG: val.strip()}
         elif isinstance(val, dict):
             site[key] = {str(k).strip().lower(): v.strip() for k, v in val.items()
                          if isinstance(v, str) and v.strip()}
@@ -293,12 +293,18 @@ def load_site():
     if isinstance(langs, list) and langs:
         site["languages"] = [str(x).strip().lower() for x in langs if str(x).strip()]
     else:
-        # A site.json that says nothing about languages gets the three this pipeline has always
-        # produced — a silent English-only site would otherwise drop Hebrew and Arabic text that
-        # the translator is still writing.
-        print("  ⚠ site.json has no 'languages' — assuming en, he, ar (the pipeline still "
-              "translates into he and ar)")
-        site["languages"] = ["en", "he", "ar"]
+        # Not naming a language is not the same as publishing one: the translator now asks the model
+        # for nothing at all, rather than writing text no reader of this site was promised.
+        print("  ⚠ site.json has no 'languages' — the site publishes one language and the "
+              "translation stage will not run. List your readers' languages if the site speaks "
+              "more than one.")
+        site["languages"] = [WORK_LANG]
+    # What to call a language when addressing the model. Optional: the engine knows the three it
+    # grew up with, and passes any other code through as itself.
+    names = raw.get("language_names")
+    if isinstance(names, dict):
+        site["language_names"] = {str(k).strip().lower(): v.strip() for k, v in names.items()
+                                  if isinstance(v, str) and v.strip()}
 
     if site["default_language"] and site["default_language"] not in site["languages"]:
         print(f"  ⚠ site.json default_language {site['default_language']!r} is not in "
@@ -313,15 +319,18 @@ def load_site():
               "hyphens — deriving one from the name instead")
         site["slug"] = ""
     if not site["slug"]:
-        site["slug"] = _slug_of(site["name"].get("en", ""))
+        site["slug"] = _slug_of(site["name"].get(WORK_LANG, ""))
     if not site["slug"]:
         print("  ⚠ site.json gives no slug and no English name to derive one from — the frontend "
               "will use its own storage key")
 
     _SITE = site
-    print(f"  🏷 Site: {site['slug'] or '(no slug)'} · languages "
-          f"{', '.join(site['languages'])} · "
-          f"{site['base_url'] or 'no base_url (pages use their own address)'}")
+    into = [l for l in site["languages"] if l != WORK_LANG]
+    line = (f"  🏷 Site: {site['slug'] or '(no slug)'} · "
+            f"languages {', '.join(site['languages'])}")
+    line += (f" · translates into {', '.join(into)}" if into
+             else " · one language, nothing to translate")
+    print(line + f" · {site['base_url'] or 'no base_url (pages use their own address)'}")
     return _SITE
 
 
@@ -333,8 +342,8 @@ def _site_meta():
     than one that asks the payload what domain the site answers on.
     """
     site = load_site()
-    langs = site["languages"] or ["en"]
-    name = site["name"] or {"en": "Papertrail"}
+    langs = list(_langs())
+    name = site["name"] or {WORK_LANG: "Papertrail"}
     return {
         "slug": site["slug"],
         "name": name,
@@ -343,6 +352,119 @@ def _site_meta():
         "languages": langs,
         "defaultLanguage": site["default_language"] or langs[0],
     }
+
+
+# ─── The site's languages ─────────────────────────────────────────
+# The engine writes in one working language and asks a model to render each reader-facing text in
+# whatever other languages the site declares in site.json. Nothing outside this block may name a
+# language — that is PLAN.md M0 0-4's criterion, and tools/check-vocabulary.py fails the build on a
+# "he"/"ar" literal anywhere else in the file. The two tables below are its only named exemptions,
+# and both are mechanism rather than identity: one tells the model what to call a language, the
+# other knows which characters prove a translation reached the script it claims to be in.
+WORK_LANG = "en"
+
+# A site can name its own languages (site.json -> language_names); these three are here so a clone
+# does not have to. An unnamed code reaches the model as itself.
+_LANG_NAMES = {"en": "English", "he": "Hebrew", "ar": "Arabic"}
+
+# Proof that a translation is in the script it claims. A language not listed gets no script check
+# rather than a wrong one; the "equals the English source" check still runs for it. This is a table
+# of scripts, not of readers: a clone publishing Russian gets Cyrillic here, and a Hebrew site is
+# still protected from a model that answers in some other alphabet.
+_SCRIPT_RANGES = {"he": ("\u0590", "\u05FF"), "ar": ("\u0600", "\u06FF"),
+                  "ru": ("\u0400", "\u04FF"), "el": ("\u0370", "\u03FF"),
+                  "zh": ("\u4E00", "\u9FFF"), "ko": ("\uAC00", "\uD7AF")}
+
+# Two ranges the batch validator has always treated as contamination outright, because the two
+# languages it grew up with never contain them. They stand down for a site that publishes a language
+# written in one of them — which is what a hardcoded rule could never do.
+_ALWAYS_FOREIGN = (("\u4E00", "\u9FFF"), ("\u0400", "\u04FF"))
+
+
+def _langs():
+    """Every language this site publishes to readers, in the site's own order."""
+    return tuple(load_site()["languages"] or [WORK_LANG])
+
+
+def _target_langs():
+    """The languages the translator has to produce. Empty for an English-only site, which is the
+    whole of 0-4: with nothing to translate the translation stage asks the model nothing at all."""
+    return tuple(l for l in _langs() if l != WORK_LANG)
+
+
+def _text_fields():
+    """The keys one reader-facing text carries: the working language plus each target language."""
+    return (WORK_LANG,) + _target_langs()
+
+
+def _lang_name(lang):
+    names = load_site().get("language_names") or {}
+    return names.get(lang) or _LANG_NAMES.get(lang, lang)
+
+
+def _script_range(lang):
+    """(first, last) code points of a language's script, or None when the engine cannot know."""
+    return _SCRIPT_RANGES.get(lang)
+
+
+def _foreign_ranges():
+    """Ranges that are contamination in any translation this site asks for: the always-foreign ones,
+    minus any a language this site publishes is written in."""
+    declared = [r for r in map(_script_range, _langs()) if r]
+    return [(lo, hi) for lo, hi in _ALWAYS_FOREIGN
+            if not any(a <= lo and hi <= b for a, b in declared)]
+
+
+def _text_map(text, others=None):
+    """One reader-facing text, in the languages this site publishes. The working language holds
+    what the engine wrote; the others start empty and are filled by the translator."""
+    out = {WORK_LANG: text}
+    for lang in _target_langs():
+        out[lang] = (others or {}).get(lang, "")
+    return out
+
+
+def _fill_text(dst, src_map):
+    """Copy this site's target languages out of one text map into another. Returns whether anything
+    arrived, so a caller can count the texts it still has to translate."""
+    got = False
+    for lang in _target_langs():
+        val = src_map.get(lang, "") if isinstance(src_map, dict) else ""
+        if val:
+            dst[lang] = val
+            got = True
+    return got
+
+
+def _translated_into(obj):
+    """True when a text map already carries every language this site publishes."""
+    return all(str((obj or {}).get(lang) or "").strip() for lang in _target_langs())
+
+
+def _text_needs_work(t):
+    """A text that still lacks one of the site's languages, or repeats the English inside one.
+    Untranslated English wearing a Hebrew field is the failure mode that hid for months, so the
+    equality check is not optional."""
+    if not isinstance(t, dict):
+        return bool(str(t).strip())
+    en = str(t.get(WORK_LANG) or "").strip()
+    if not en:
+        return False
+    for lang in _target_langs():
+        val = str(t.get(lang) or "").strip()
+        if not val or val == en:
+            return True
+    return False
+
+
+def _text_shape(what):
+    """The answer shape for one reader-facing sentence, in the languages this site publishes. Used
+    in the built-in narrative prompt, where hardcoding three languages would tell an English-only
+    clone to answer in languages it does not publish."""
+    parts = ['"%s": "<one short %s>"' % (WORK_LANG, what)]
+    for lang in _target_langs():
+        parts.append('"%s": "<the same %s in %s>"' % (lang, what, _lang_name(lang)))
+    return "{" + ", ".join(parts) + "}"
 
 
 # ─── Categories, Prompts, Source Profiles, Stakeholders ─────────────
@@ -802,14 +924,13 @@ _DEFAULT_PROMPTS = {
             '  "weeklyHighlight": "<4-8 sentences: the last 7 days only. Name each development '
             'with its date written as YYYY-MM-DD and the actors involved: what moved, what failed, '
             'what to watch next week>",\n'
-            '  "shifts": [at most 3 items of {{"desc": {{"en": "<one short sentence>", "he": '
-            '"<the same sentence in Hebrew>", "ar": "<the same sentence in Arabic>"}}, "type": '
+            '  "shifts": [at most 3 items of {{"desc": {SHIFT_DESC}, "type": '
             '"policy|diplomatic|military|economic|humanitarian|political", "direction": '
             '"positive" or "negative", "date": "YYYY-MM-DD"}}]\n'
             "}}\n\n"
             "Rules:\n"
             "- longTerm and weeklyHighlight in English; the site translates those two itself. "
-            "Every shift carries all three languages.\n"
+            "Every shift carries the sentence in every language the shape above shows.\n"
             "- Write dates as YYYY-MM-DD. Never write 'yesterday', 'last week' or a day name: a "
             "reader may open this page a week later.\n"
             "- Nothing that is not in the events above. Never write the markers [initiative], "
@@ -1391,13 +1512,13 @@ def _fix_event_title(ev):
     txt = ev.get("text")
     if not isinstance(txt, dict):
         return False
-    en = txt.get("en") or ""
+    en = txt.get(WORK_LANG) or ""
     if not en:
         return False
     fixed = re.sub(r"\s{2,}", " ", _strip_repeated_tail(_strip_url_debris(en))).strip(" -–—|:.")
     if not fixed or fixed == en:
         return False
-    txt["en"] = fixed
+    txt[WORK_LANG] = fixed
     ev["text"] = txt
     return True
 
@@ -1597,7 +1718,7 @@ def _make_classifier_prompt(cat_map, solution_contexts=None):
         line = f"  {cid}: {c['name']} — {c['description']}"
         phases = c.get("phases", [])
         if phases:
-            phase_strs = [p.get("en", p) if isinstance(p, dict) else p for p in phases]
+            phase_strs = [p.get(WORK_LANG, p) if isinstance(p, dict) else p for p in phases]
             line += f"\n    Phases: {' → '.join(phase_strs)}"
         if solution_contexts and cid in solution_contexts:
             line += f"\n    [Context: {solution_contexts[cid]}]"
@@ -2321,11 +2442,12 @@ def _make_cluster(cluster_items, source_profiles):
     if has_cross_bonus:
         effective_signal += 2
     
-    # Trilingual text from classifier, or fallback to plain title (as trilingual dict)
+    # The classifier's own text, or the headline in the working language.
     text = rep_class.get("text")
     if not text or not isinstance(text, dict):
-        title = rep_article["title"]
-        text = {"en": title, "he": "", "ar": ""}
+        # The classifier did not give us text in our languages, so the headline goes in as the
+        # working language and the translation stage picks it up like any other text.
+        text = _text_map(rep_article["title"])
 
     return {
         "title": rep_article["title"],
@@ -2387,7 +2509,7 @@ def _scrub_marks(text):
 def _as_text(value):
     """A published field may be a string or an {en,he,ar} map; read its English."""
     if isinstance(value, dict):
-        return str(value.get("en") or "").strip()
+        return str(value.get(WORK_LANG) or "").strip()
     return str(value or "").strip()
 
 
@@ -2450,7 +2572,7 @@ def _validate_select(obj, featured):
             if idx not in initiative:
                 problems.append(f"milestoneUpdate names event {idx}, which is not an [initiative] event")
                 continue
-            mus.append({"index": idx, "date": m.get("date"), "en": _as_text(m.get("en"))})
+            mus.append({"index": idx, "date": m.get("date"), WORK_LANG: _as_text(m.get(WORK_LANG))})
     extra = [k for k in obj
              if k not in ("keyEventIndices", "keyOpinionIndices", "milestoneUpdates")]
     if extra:
@@ -2488,15 +2610,17 @@ def _validate_prose(obj):
                 continue
             desc = s.get("desc")
             en = _as_text(desc)
-            he = str(desc.get("he") or "").strip() if isinstance(desc, dict) else ""
-            ar = str(desc.get("ar") or "").strip() if isinstance(desc, dict) else ""
+            # The model writes shifts in every published language (see the answer shape in the
+            # narrative prompt), so each language is kept as it came back.
+            others = {l: str(desc.get(l) or "").strip() for l in _target_langs()
+                      } if isinstance(desc, dict) else {}
             if not en:
                 continue
             if len(shifts) >= 3:
                 problems.append("more than 3 shifts; the extra ones were dropped")
                 break
             shifts.append({
-                "desc": {"en": _scrub_marks(en), "he": _scrub_marks(he), "ar": _scrub_marks(ar)},
+                "desc": _text_map(_scrub_marks(en), {l: _scrub_marks(v) for l, v in others.items()}),
                 "type": s.get("type") if s.get("type") in (
                     "policy", "diplomatic", "military", "economic", "humanitarian", "political")
                 else "political",
@@ -2553,7 +2677,7 @@ def _narrative_pair(cat, current_phase, phase_index, phase_count, direction, fea
     prose_user = PROMPTS["narrative_prose"]["user"].format(
         SOLUTION_NAME=cat["name"], PREV_LONG_TERM=prev_long_term or "None yet (first run).",
         MILESTONES_TEXT=milestones_text, WEEKLY_HISTORY_TEXT=weekly_history_text,
-        EVENTS_TEXT=events_text)
+        EVENTS_TEXT=events_text, SHIFT_DESC=_text_shape("sentence"))
     prose_msgs = [{"role": "system", "content": PROMPTS["narrative_prose"]["system"]},
                   {"role": "user", "content": prose_user}]
     _NARRATIVE_STATS["proseCalls"] += 1
@@ -2586,8 +2710,8 @@ def _narrative_pair(cat, current_phase, phase_index, phase_count, direction, fea
     # English string makes the Hebrew page render English prose, and the translation
     # stage silently has nothing to fill in. Measured live on 2026-11-30 — the first run
     # after the prose call asked for English came out with 0 Hebrew narrative fields.
-    out["longTerm"] = {"en": prose["longTerm"], "he": "", "ar": ""}
-    out["weeklyHighlight"] = {"en": prose["weeklyHighlight"], "he": "", "ar": ""}
+    out["longTerm"] = _text_map(prose["longTerm"])
+    out["weeklyHighlight"] = _text_map(prose["weeklyHighlight"])
     out["shifts"] = prose["shifts"]
     return out
 
@@ -2662,7 +2786,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                     prev_narrative = sol.get("narrative")
                     if prev_narrative:
                         lt = prev_narrative.get("longTerm", "")
-                        prev_long_term = lt if isinstance(lt, str) else lt.get("en", "")
+                        prev_long_term = lt if isinstance(lt, str) else lt.get(WORK_LANG, "")
                         prev_shifts = prev_narrative.get("shifts", [])
                         prev_milestones = prev_narrative.get("milestones", [])
                         prev_weekly_history = prev_narrative.get("weeklyHistory", [])
@@ -2678,7 +2802,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
         
         phases = cat.get("phases", [])
         current_phase_raw = phases[phase_index] if phase_index < len(phases) else "Unknown"
-        current_phase = current_phase_raw.get("en", str(current_phase_raw)) if isinstance(current_phase_raw, dict) else current_phase_raw
+        current_phase = current_phase_raw.get(WORK_LANG, str(current_phase_raw)) if isinstance(current_phase_raw, dict) else current_phase_raw
         
         # The narrative describes the FULL window (7 days on daily runs) —
         # use the top events from it, not just events new since the last run.
@@ -2694,10 +2818,10 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
         
         # Build long-term memory texts
         milestones_text = "\n".join(
-            f"  - {m.get('date', '?')}: {m.get('en', '')}" for m in prev_milestones[-15:]
+            f"  - {m.get('date', '?')}: {m.get(WORK_LANG, '')}" for m in prev_milestones[-15:]
         ) or "None yet."
         weekly_history_text = "\n".join(
-            f"  - {h.get('week', '')}: {h.get('en', '')}" for h in prev_weekly_history[-12:]
+            f"  - {h.get('week', '')}: {h.get(WORK_LANG, '')}" for h in prev_weekly_history[-12:]
         ) or "None yet."
         
         direction = next((s.get("direction", "stable") for s in (existing_data or {}).get("solutions", [])
@@ -2739,7 +2863,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                     if len(distinct) >= min(3, len(reporting)):
                         break
             result["keyEvents"] = [
-                {"title": {"en": e["title"], "he": "", "ar": ""},
+                {"title": _text_map(e["title"]),
                  "link": e.get("link", ""), "source": e.get("source", ""), "date": e.get("date", ""),
                  "type": e.get("type", "reporting"), "signal_score": e.get("signal_score", 5),
                  "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score", 5), e.get("tier")),
@@ -2748,7 +2872,7 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                 for e in distinct
             ]
             result["keyOpinions"] = [
-                {"quote": {"en": e["title"], "he": "", "ar": ""},
+                {"quote": _text_map(e["title"]),
                  "link": e.get("link", ""), "source": e.get("source", ""), "date": e.get("date", ""),
                  "type": "opinion", "signal_score": e.get("signal_score", 5),
                  "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score", 5), e.get("tier")),
@@ -2766,12 +2890,13 @@ def generate_narratives(clustered_by_solution, cat_map, existing_data, force_nar
                 print(f"    + {added_ms} milestone(s) added to the timeline")
             
             wh_obj = result.get("weeklyHighlight", {})
-            wh_en = wh_obj.get("en", "") if isinstance(wh_obj, dict) else str(wh_obj)
+            wh_en = wh_obj.get(WORK_LANG, "") if isinstance(wh_obj, dict) else str(wh_obj)
             today = datetime.now(timezone.utc)
             week_key = f"{today.isocalendar()[0]}-W{today.isocalendar()[1]:02d}"
             history = [h for h in prev_weekly_history if h.get("week") != week_key]
             if wh_en.strip():
-                history.append({"week": week_key, "date": today.strftime("%Y-%m-%d"), "en": wh_en.strip()[:600]})
+                history.append({"week": week_key, "date": today.strftime("%Y-%m-%d"),
+                    WORK_LANG: wh_en.strip()[:600]})
             history.sort(key=lambda h: (h.get("week") or "", h.get("date") or ""))
             result["weeklyHistory"] = history[-12:]
             
@@ -2819,12 +2944,12 @@ def _add_milestones(prev_milestones, updates, featured):
         if ev.get("tier") != "initiative":
             rejected += 1
             continue
-        en = str(mu.get("en") or "").strip() or (ev.get("title") or "").strip()
+        en = str(mu.get(WORK_LANG) or "").strip() or (ev.get("title") or "").strip()
         if not en:
             rejected += 1
             continue
         date = str(mu.get("date") or "")[:10] or (ev.get("date") or "")[:10]
-        fresh.append({"date": date, "en": en[:300]})
+        fresh.append({"date": date, WORK_LANG: en[:300]})
     if rejected:
         print(f"    \u26d4 {rejected} milestone proposal(s) discarded: no valid "
               "[initiative] event behind them")
@@ -2834,7 +2959,7 @@ def _add_milestones(prev_milestones, updates, featured):
 
 def _milestone_doc(m):
     """Token/entity profile of a milestone line, for the archive similarity rule."""
-    blob = (m.get("en") or "").strip()
+    blob = (m.get(WORK_LANG) or "").strip()
     # "Israel's security cabinet" and "Israel approved" name the same actor; as tokens
     # they share nothing, which hid a real duplicate in the Gaza timeline.
     ents = {re.sub(r"['’]s$|['’]$", "", e) for e in _event_entities(blob)}
@@ -2887,14 +3012,14 @@ def _dedupe_milestones(milestones):
         return 1.0 / (1.0 + df[term] / n)
 
     kept = []
-    for m in sorted(milestones, key=lambda x: (x.get("date") or "", x.get("en") or "")):
-        en = (m.get("en") or "").strip()
+    for m in sorted(milestones, key=lambda x: (x.get("date") or "", x.get(WORK_LANG) or "")):
+        en = (m.get(WORK_LANG) or "").strip()
         if not en:
             continue
         doc = docs[id(m)]
         dup = False
         for k, kdoc in kept:
-            if _title_similarity(doc["norm"], _normalize_title(k["en"])) >= 0.62:
+            if _title_similarity(doc["norm"], _normalize_title(k[WORK_LANG])) >= 0.62:
                 dup = True
                 break
             if _hours_between(m.get("date"), k.get("date")) > MILESTONE_WINDOW_HOURS:
@@ -2910,11 +3035,11 @@ def _dedupe_milestones(milestones):
 
 
 def _localize_memory(solutions, budget_s=240):
-    """Give milestones and weekly history a Hebrew and Arabic line.
+    """Give milestones and weekly history a line in each language the site publishes.
 
     This memory used to be pipeline-internal (English only, dropped from the publish
-    view). It is shown to readers now, and a Hebrew page whose timeline is in English
-    is not a timeline.
+    view). It is shown to readers now, and a page whose timeline is written in a language its
+    reader never chose is not a timeline.
 
     Bounded by wall-clock budget: a tracker carries up to 15 milestones and 12 weekly
     reviews, some 600 characters long, and one fast service has a 15 minute timeout.
@@ -2927,8 +3052,8 @@ def _localize_memory(solutions, budget_s=240):
         items = sorted(list(nar.get("milestones") or []) + list(nar.get("weeklyHistory") or []),
                        key=lambda it: (it.get("date") or it.get("week") or ""), reverse=True)
         for item in items:
-            en = (item.get("en") or "").strip() if isinstance(item, dict) else ""
-            if en and not (item.get("he") and item.get("ar")):
+            en = (item.get(WORK_LANG) or "").strip() if isinstance(item, dict) else ""
+            if en and not _translated_into(item):
                 todo.append(en)
     todo = list(dict.fromkeys(todo))
     if not todo:
@@ -2940,7 +3065,7 @@ def _localize_memory(solutions, budget_s=240):
             print(f"  ⏳ Memory translation budget reached — {len(todo) - done} entries continue next run")
             break
         try:
-            translated = _batch_translate_dual(chunk)
+            translated = _batch_translate_langs(chunk)
         except Exception as e:
             print(f"  ⚠ Could not translate long-term memory: {e}")
             break
@@ -2950,12 +3075,10 @@ def _localize_memory(solutions, budget_s=240):
         for sol in solutions:
             nar = sol.get("narrative") or {}
             for item in list(nar.get("milestones") or []) + list(nar.get("weeklyHistory") or []):
-                if not isinstance(item, dict) or (item.get("he") and item.get("ar")):
+                if not isinstance(item, dict) or _translated_into(item):
                     continue
-                hit = translated.get((item.get("en") or "").strip())
-                if hit:
-                    item["he"] = hit.get("he", "")
-                    item["ar"] = hit.get("ar", "")
+                hit = translated.get((item.get(WORK_LANG) or "").strip())
+                if hit and _fill_text(item, hit):
                     done += 1
     if skipped:
         print(f"  ⚠ {skipped} memory entries untranslated this run (model returned nothing) — retrying next run")
@@ -2969,9 +3092,9 @@ def _memory_view(items, keys, limit):
         if not isinstance(it, dict):
             continue
         row = {k: (it.get(k) or "") for k in keys}
-        if not any(row.get(k) for k in ("en", "he", "ar")):
+        if not any(row.get(k) for k in _text_fields()):
             continue
-        for k in ("en", "he", "ar"):
+        for k in _text_fields():
             if k in row:
                 row[k] = str(row[k])[:600]
         out.append(row)
@@ -2988,8 +3111,8 @@ def _memory_by_solution(data):
         wh = sorted([h for h in (nar.get("weeklyHistory") or []) if isinstance(h, dict)],
                     key=lambda h: (h.get("week") or "", h.get("date") or ""), reverse=True)
         out[sol["id"]] = {
-            "milestones": _memory_view(_dedupe_milestones(ms), ("date", "en", "he", "ar"), 15),
-            "weeklyHistory": _memory_view(wh, ("week", "date", "en", "he", "ar"), 12),
+            "milestones": _memory_view(_dedupe_milestones(ms), ("date",) + _text_fields(), 15),
+            "weeklyHistory": _memory_view(wh, ("week", "date") + _text_fields(), 12),
         }
     return out
 
@@ -3003,11 +3126,11 @@ def _fallback_narrative(cat, events, prev_long_term):
     lt = prev_long_term or f"The {cat['name']} process continues to evolve."
 
     return {
-        "longTerm": {"en": lt, "he": "", "ar": ""},
-        "weeklyHighlight": {"en": top_event["title"] if top_event else "", "he": "", "ar": ""},
+        "longTerm": _text_map(lt),
+        "weeklyHighlight": _text_map(top_event["title"] if top_event else ""),
         "keyEvents": [
             {
-                "title": {"en": e["title"], "he": "", "ar": ""},
+                "title": _text_map(e["title"]),
                 "link": e["link"], "source": e["source"], "date": e["date"],
                 "type": e["type"], "signal_score": e["signal_score"],
                 "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score"), e.get("tier")),
@@ -3019,7 +3142,7 @@ def _fallback_narrative(cat, events, prev_long_term):
         ],
         "keyOpinions": [
             {
-                "quote": {"en": e["title"], "he": "", "ar": ""},
+                "quote": _text_map(e["title"]),
                 "link": e["link"], "source": e["source"], "date": e["date"],
                 "type": "opinion", "signal_score": e["signal_score"],
                 "signal_level": e.get("signal_level") or _level_from_score(e.get("signal_score"), e.get("tier")),
@@ -3049,14 +3172,17 @@ def detect_shifts(current_solutions, previous_solutions):
             continue
         
         # Phase changed — write natively in each language (no translation step)
-        def _phase_trilingual(phases, idx):
+        def _phase_text(phases, idx):
+            """One rung of a tracker's ladder, in the site's languages. A ladder rung that names
+            itself only in one language falls back to the working language, never to nothing."""
             raw = phases[idx] if idx < len(phases) else "?"
             if isinstance(raw, dict):
-                return {"en": raw.get("en", "?"), "he": raw.get("he", raw.get("en", "?")), "ar": raw.get("ar", raw.get("en", "?"))}
-            return {"en": str(raw), "he": str(raw), "ar": str(raw)}
+                return {WORK_LANG: raw.get(WORK_LANG, "?"),
+                        **{l: raw.get(l, raw.get(WORK_LANG, "?")) for l in _target_langs()}}
+            return _text_map(str(raw), {l: str(raw) for l in _target_langs()})
         if cur.get("phaseIndex") != prev.get("phaseIndex"):
-            cp = _phase_trilingual(cur["phases"], cur["phaseIndex"])
-            pp = _phase_trilingual(prev["phases"], prev["phaseIndex"])
+            cp = _phase_text(cur["phases"], cur["phaseIndex"])
+            pp = _phase_text(prev["phases"], prev["phaseIndex"])
             shift_desc = _connect("phase_change", pp, cp)
             shifts.append({
                 "solutionId": cur["id"],
@@ -3104,19 +3230,21 @@ def detect_shifts(current_solutions, previous_solutions):
                 prev_titles = set()
                 for e in prev.get("events", []):
                     t = e.get("text", "")
-                    prev_titles.add(t["en"] if isinstance(t, dict) else t)
+                    prev_titles.add(t[WORK_LANG] if isinstance(t, dict) else t)
                 ev_title = ev.get("title", "")
                 if isinstance(ev_title, dict):
-                    ev_title = ev_title.get("en", "")
+                    ev_title = ev_title.get(WORK_LANG, "")
                 if ev_title not in prev_titles:
                     ev_title_full = ev.get("title", {})
                     if isinstance(ev_title_full, str):
-                        ev_title_full = {"en": ev_title_full, "he": ev_title_full, "ar": ev_title_full}
+                        ev_title_full = _text_map(ev_title_full)
+                    base = ev_title_full.get(WORK_LANG) or ev_title
                     shifts.append({
                         "solutionId": cur["id"],
-                        "desc": {"en": ev_title_full.get("en", ev_title),
-                                  "he": ev_title_full.get("he", ev_title_full.get("en", ev_title)),
-                                  "ar": ev_title_full.get("ar", ev_title_full.get("en", ev_title))},
+                        # A title that arrived with only some languages filled falls back to the
+                        # working language for the rest, so no published language is ever blank.
+                        "desc": {WORK_LANG: base,
+                                 **{l: (ev_title_full.get(l) or base) for l in _target_langs()}},
                         "direction": "negative" if ev.get("sentiment") == "negative" else "positive",
                         "date": ev.get("date", now),
                     })
@@ -3302,14 +3430,29 @@ def _post_llm(body, timeout=180, retries=3, backoff=30):
     return None
 
 
+def _script_class():
+    """A regex character class over the scripts of the languages this site publishes, e.g.
+    [\u0590-\u05FF\u0600-\u06FF] built from the characters themselves. Empty brackets when the site
+    publishes a language whose script the engine does not know — the repairs that need to recognise
+    a script then stand down rather than guess at one."""
+    return "[" + "".join(f"{chr(ord(lo))}-{chr(ord(hi))}"
+                         for lo, hi in filter(None, (_script_range(l) for l in _langs()))) + "]"
+
+
 def _repair_json(raw):
-    """Fix a common model bug: unescaped double quotes inside Hebrew/Arabic
-    strings, e.g. צה\"ל (IDF). Escape quotes that sit between script chars."""
+    """Fix a common model bug: an unescaped double quote used as an abbreviation mark inside a
+    non-Latin string, e.g. צה"ל (IDF). A quote sitting between two characters of a script this site
+    publishes is an apostrophe, not the end of a string. Which scripts count comes from the site's
+    own language list, so a clone publishing Cyrillic gets its abbreviation marks repaired and a
+    site publishing only Latin scripts has its text left alone."""
+    cls = _script_class()
+    if cls == "[]":
+        return raw
     import re
+    pat = re.compile("([%s])\"([%s])" % (cls[1:-1], cls[1:-1]))
     out = raw
     for _ in range(3):
-        new = re.sub(r'([\u0590-\u05FF\u0600-\u06FF])"([\u0590-\u05FF\u0600-\u06FF])',
-                     lambda m: m.group(1) + '\\' + '"' + m.group(2), out)
+        new = pat.sub(lambda m: m.group(1) + '\\' + '"' + m.group(2), out)
         if new == out:
             break
         out = new
@@ -3442,13 +3585,14 @@ def _save_translation_cache():
         print(f"  ⚠ Could not save translation cache: {e}")
 
 
-def _translate(text, target_lang):
-    """Translate text to target language (he or ar) via LLM. Uses cache."""
-    lang = "he" if "hebr" in target_lang else "ar"
+def _translate(text, lang):
+    """One text into one target language, through the cache. The batch path is the normal one; this
+    is what a line the batch got wrong falls back to, and what an ad-hoc text uses."""
     cache_key = _tcache_key(lang, text)
     if cache_key in _translation_cache:
         return _translation_cache[cache_key]
-    prompt = f"Translate this to {target_lang}. Output ONLY the translation, no other text:\n\n{text}"
+    name = _lang_name(lang)
+    prompt = f"Translate this to {name}. Output ONLY the translation, no other text:\n\n{text}"
     result = _llm_chat([
         {"role": "system", "content": "You are a translator. Output ONLY the translated text."},
         {"role": "user", "content": prompt}
@@ -3456,59 +3600,14 @@ def _translate(text, target_lang):
     translated = result if isinstance(result, str) and result else text
     _translation_cache[cache_key] = translated
     return translated
-def _make_trilingual(text):
-    """Create {en, he, ar} dict from English text. Translates via LLM."""
-    return {"en": text, "he": _translate(text, "hebrew"), "ar": _translate(text, "arabic")}
 
-def _batch_translate(texts, target_lang):
-    """Batch translate a list of texts to target language. Returns list of translations."""
-    if not texts:
-        return []
-    # Deduplicate
-    unique = list(dict.fromkeys(texts))
-    if len(unique) <= 1:
-        return [_translate(t, target_lang) for t in texts]
 
-    lang_name = "Hebrew" if "hebr" in target_lang else "Arabic"
-    # Chunk into groups of 5 for reliable translation
-    chunk_size = 5
-    all_translations = {}
+def _translate_map(text):
+    """One text translated one call per language. Only reached when the batch path missed a text;
+    for a site that publishes one language it costs nothing and returns the English alone."""
+    return _text_map(text, {l: _translate(text, l) for l in _target_langs()})
 
-    for chunk_start in range(0, len(unique), chunk_size):
-        chunk = unique[chunk_start:chunk_start + chunk_size]
-        numbered = "\n".join(f"{i+1}. {t}" for i, t in enumerate(chunk))
-        prompt = f"""Translate each of these English texts to {lang_name}. Output ONLY the {lang_name} translations, one per line, same order:
 
-{numbered}"""
-        result = _llm_chat([
-            {"role": "system", "content": f"You are a professional translator. Translate English to {lang_name}. Output ONLY the {lang_name} text, one per line. Do NOT include numbers or English."},
-            {"role": "user", "content": prompt}
-        ], max_tokens=1500, timeout=120, raw_text=True)
-
-        if isinstance(result, str) and result.strip():
-            translated_lines = [l.strip() for l in result.strip().split("\n") if l.strip()]
-        else:
-            translated_lines = chunk  # fallback: use single translate
-
-        # Validate: if translation equals source or wrong script, re-translate
-        for orig, trans in zip(chunk, translated_lines[:len(chunk)]):
-            is_valid = trans != orig
-            # Also verify correct script
-            if is_valid:
-                if "hebr" in target_lang:
-                    # Hebrew must contain Hebrew script chars
-                    is_valid = any('\u0590' <= c <= '\u05FF' for c in trans)
-                elif "arab" in target_lang:
-                    # Arabic must contain Arabic script chars
-                    is_valid = any('\u0600' <= c <= '\u06FF' for c in trans)
-            if not is_valid:
-                # Fallback: single translate
-                trans = _translate(orig, target_lang)
-            all_translations[orig] = trans
-            _translation_cache[_tcache_key("he" if "hebr" in target_lang else "ar", orig)] = trans
-
-    # Map back to original order
-    return [all_translations.get(t, t) for t in texts]
 
 # What the batch translation stage actually managed, published in the health report.
 # Measured on 56 real published texts (11.5 KB) on 2026-11-30: every chunk came back
@@ -3531,9 +3630,6 @@ _TRANSLATION_STATS = {"batches": 0, "pairs": 0, "batchShort": 0,
 # friction, polarization); with the site's ban list either in its rules or in its term list, 0 of
 # 25, and glossary compliance was identical (15 of 20 trigger terms used) in every assembly. So the
 # ban list is load-bearing, and where it sits is the site's choice.
-TRANSLATE_LANGS = ("he", "ar")      # until the site's own language list drives this (PLAN.md M0)
-_LANG_NAMES = {"en": "English", "he": "Hebrew", "ar": "Arabic"}
-
 _TRANSLATE_RULES_GENERIC = """- Output ONLY the JSON object, nothing else
 - Do not translate word for word. Rewrite each line the way a native journalist writing in the
   target language would write it: natural word order, common words, short active clauses.
@@ -3549,9 +3645,9 @@ _TRANSLATE_RULES_GENERIC = """- Output ONLY the JSON object, nothing else
 _TRANSLATE_SYSTEM_GENERIC = ("You are a professional translator turning news copy from English into "
                              "{targets}. Output ONLY JSON objects.")
 
-_TRANSLATE_USER_DEFAULT = ("Translate each English news line to BOTH {targets}.\n\n"
+_TRANSLATE_USER_DEFAULT = ("Translate each English news line to {targets}.\n\n"
                            "Input (JSON array): {input_json}\n\n{shape}\n\nRules:\n{rules}\n"
-                           "{he_glossary}\n{ar_glossary}")
+                           "{glossaries}")
 
 
 def _translate_cfg():
@@ -3559,14 +3655,56 @@ def _translate_cfg():
 
 
 def _translation_targets():
-    return " and ".join(_LANG_NAMES.get(l, l) for l in TRANSLATE_LANGS)
+    """The target languages named for the model: "Hebrew and Arabic"."""
+    names = [_lang_name(l) for l in _target_langs()]
+    if len(names) <= 2:
+        return " and ".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _translation_target_phrase():
+    """The same list as the user ask addresses it. With exactly two it says BOTH, because that is the
+    word this deployment's ask has always carried and the one measured with tools/ab-translate.py —
+    a two-language site's ask therefore stays byte-for-byte the measured one. Three or more get
+    plain English."""
+    names = [_lang_name(l) for l in _target_langs()]
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return "BOTH " + " and ".join(names)
+    return "all of: " + ", ".join(names)
+
+
+_COUNT_WORDS = {1: "one", 2: "two", 3: "three"}
 
 
 def _translation_shape():
-    """The output contract, in the language codes the parser accepts: one array per target."""
-    arrays = ", ".join('"%s": ["...", "..."]' % l for l in TRANSLATE_LANGS)
-    return ("Output ONLY a JSON object with exactly two keys, each a JSON array of translations "
-            "in the SAME order as the input:\n{%s}" % arrays)
+    """The output contract, in the language codes the parser accepts: one array per target. The
+    count is spelled out for one to three targets so a two-language site's ask keeps the exact
+    wording it was measured with, and phrased neutrally beyond that."""
+    arrays = ", ".join('"%s": ["...", "..."]' % l for l in _target_langs())
+    how = ("exactly %s keys" % _COUNT_WORDS[len(_target_langs())]
+           if len(_target_langs()) in _COUNT_WORDS else "exactly these keys")
+    return ("Output ONLY a JSON object with %s, each a JSON array of translations "
+            "in the SAME order as the input:\n{%s}" % (how, arrays))
+
+
+def _translation_glossary_block():
+    """Each target language's term list, from prompts.json -> translation.<lang>_glossary, joined in
+    the site's language order exactly as the ask always joined them. A language the site publishes
+    but never names terms for is reported rather than left silent: an unlabelled gap in the middle
+    of a prompt reads like an accident, and it is a decision."""
+    cfg = _translate_cfg()
+    blocks, missing = [], []
+    for lang in _target_langs():
+        text = cfg.get(f"{lang}_glossary") or ""
+        blocks.append(text)
+        if not text.strip():
+            missing.append(_lang_name(lang))
+    if missing:
+        print(f"  \⚠ prompts.json names no terms for {', '.join(missing)} — the translator is "
+              "asked for that language with no vocabulary of its own")
+    return "\n".join(blocks)
 
 
 def _translation_system():
@@ -3578,26 +3716,32 @@ def _translation_rules():
     return (_translate_cfg().get("rules") or _TRANSLATE_RULES_GENERIC).strip()
 
 
-def _translation_prompt(input_json, he_glossary, ar_glossary):
+def _translation_prompt(input_json, glossaries):
     """Assemble the batch translation ask.
 
     A site may replace the whole ask with `translation.user`. Placeholders there are filled by plain
     substitution rather than str.format, because the ask contains literal JSON braces. And a template
     that lost `{input_json}` would translate nothing at all, so it is checked, not trusted.
     """
-    fields = {"input_json": input_json, "targets": _translation_targets(),
+    cfg = _translate_cfg()
+    fields = {"input_json": input_json, "targets": _translation_target_phrase(),
               "shape": _translation_shape(), "rules": _translation_rules(),
-              "he_glossary": he_glossary, "ar_glossary": ar_glossary}
-    tpl = _translate_cfg().get("user")
+              "glossaries": glossaries}
+    # An ask written before {glossaries} named each list per language ({he_glossary}); those
+    # placeholders still work, they simply cannot show the translator a language the site added
+    # afterwards, which is why a template with neither gets a warning below.
+    for lang in _target_langs():
+        fields[f"{lang}_glossary"] = cfg.get(f"{lang}_glossary") or ""
+    tpl = cfg.get("user")
     if tpl and "{input_json}" not in tpl:
         print("  ⚠ prompts.json translation.user has no {input_json} — the texts would never reach "
               "the translator. Falling back to the built-in ask.")
         tpl = None
     elif tpl:
-        for absent in ("{he_glossary}", "{ar_glossary}"):
-            if absent not in tpl:
-                print(f"  ⚠ prompts.json translation.user has no {absent} — this site's term list "
-                      "will not be seen by the translator")
+        named = [f"{{{l}_glossary}}" for l in _target_langs() if f"{{{l}_glossary}}" in tpl]
+        if "{glossaries}" not in tpl and not named:
+            print("  ⚠ prompts.json translation.user shows no term list — this site's vocabulary "
+                  "will not be seen by the translator")
     if not tpl:
         tpl = _TRANSLATE_USER_DEFAULT
     for key, val in fields.items():
@@ -3605,37 +3749,44 @@ def _translation_prompt(input_json, he_glossary, ar_glossary):
     return tpl
 
 
-def _batch_translate_dual(texts):
-    """Translate a list of English texts to both Hebrew and Arabic in batch.
-    Returns dict {text: {en, he, ar}}.
-    Uses ONE LLM call per chunk producing both languages (was two).
-    Uses JSON object output {"he": [...], "ar": [...]} for reliable parsing."""
-    import json, re
+
+def _batch_translate_langs(texts):
+    """Translate English texts into every language this site publishes, in ONE LLM call per chunk
+    that answers for all of them at once. That shape was measured, not assumed: one ask covering both
+    languages beat one ask per language, and bounding a chunk by characters as well as by count is
+    what stopped the model returning six lines for ten (see the counters below and audit 27).
+
+    Returns {text: text_map}, and a text map carries exactly the languages this site publishes.
+    """
     if not texts:
         return {}
     unique = list(dict.fromkeys(texts))
-    # Cache first: the same English line recurs run after run (fast mode merges
-    # events it translated days ago) and every miss costs ~3.8 s of LLM time.
-    trilingual_map = {}
+    langs = _target_langs()
+    if not langs:
+        # Three lines that are the whole of 0-4: a site publishing one language asks the translator
+        # for nothing at all — no cache read, no batch, no counter, no foreign-language field.
+        return {t: _text_map(t) for t in unique}
+    # Cache first: the same English line recurs run after run (fast mode merges events it translated
+    # days ago) and every miss costs ~3.8 s of LLM time.
+    out = {}
     todo = []
     for t in unique:
-        he_c = _translation_cache.get(_tcache_key("he", t))
-        ar_c = _translation_cache.get(_tcache_key("ar", t))
-        if he_c and ar_c:
-            trilingual_map[t] = {"en": t, "he": he_c, "ar": ar_c}
+        cached = {l: _translation_cache.get(_tcache_key(l, t)) for l in langs}
+        if all(cached.values()):
+            out[t] = _text_map(t, cached)
         else:
             todo.append(t)
-    if trilingual_map:
-        print(f"  \u267b\ufe0f Translation cache: {len(trilingual_map)}/{len(unique)} reused, {len(todo)} to translate")
-    # The vocabulary of a subject is part of a deployment's editorial policy, not part of
-    # the mechanism: it lives in the gitignored prompts.json (see prompts.example.json).
-    _tr_cfg = PROMPTS.get("translation") or {}
-    he_glossary = _tr_cfg.get("he_glossary", "")
-    ar_glossary = _tr_cfg.get("ar_glossary", "")
+    if out:
+        print(f"  \u267b\ufe0f Translation cache: {len(out)}/{len(unique)} reused, {len(todo)} to translate")
+    if not todo:
+        return out
+    # The vocabulary of a subject is part of a deployment's editorial policy, not part of the
+    # mechanism: it lives in the gitignored prompts.json (see prompts.example.json and CONFIG.md).
+    glossaries = _translation_glossary_block()
 
-    # A chunk is bounded by count *and* by characters. The model returns both languages
-    # for every line, so ten 600-character weekly reviews are a ~12 KB completion — that
-    # is where batch translation starts dropping entries and taking minutes.
+    # A chunk is bounded by count *and* by characters. The model returns every language for every
+    # line, so ten 600-character weekly reviews are a ~12 KB completion — that is where batch
+    # translation starts dropping entries and taking minutes.
     def _group(items, max_items=10, max_chars=3000):
         groups, cur, cur_chars = [], [], 0
         for t in items:
@@ -3653,7 +3804,7 @@ def _batch_translate_dual(texts):
         input_json = json.dumps(chunk, ensure_ascii=False)
         _TRANSLATION_STATS["batches"] += 1
 
-        prompt = _translation_prompt(input_json, he_glossary, ar_glossary)
+        prompt = _translation_prompt(input_json, glossaries)
         msgs = [{"role": "system", "content": _translation_system()},
                 {"role": "user", "content": prompt}]
         result = _llm_chat(msgs, max_tokens=3000, timeout=120)
@@ -3661,53 +3812,54 @@ def _batch_translate_dual(texts):
             time.sleep(10)
             result = _llm_chat(msgs, max_tokens=3000, timeout=120)
 
-        he_lines = [""] * len(chunk)
-        ar_lines = [""] * len(chunk)
+        lines = {l: [""] * len(chunk) for l in langs}
         if isinstance(result, dict):
-            if isinstance(result.get("he"), list):
-                he_lines = [str(t) for t in result["he"][:len(chunk)]]
-            if isinstance(result.get("ar"), list):
-                ar_lines = [str(t) for t in result["ar"][:len(chunk)]]
+            for l in langs:
+                if isinstance(result.get(l), list):
+                    lines[l] = [str(x) for x in result[l][:len(chunk)]]
 
-        for orig, he, ar in zip(chunk, he_lines, ar_lines):
-            he = he.strip()
-            ar = ar.strip()
+        def _clean(s, lang, orig, foreign, declared):
+            """Reject a line the model did not really translate: empty, a copy of the English, or
+            written in some other script. Ranges come from _SCRIPT_RANGES; a language the engine does
+            not know gets the first two checks only, because guessing at a script would reject good
+            text. A character from another language this site publishes is contamination in either."""
+            if not s or s == orig:
+                return None
+            rng = _script_range(lang)
+            if rng and not any(rng[0] <= c <= rng[1] for c in s):
+                return None
+            for c in s:
+                for lo, hi in foreign:
+                    if lo <= c <= hi:
+                        return None      # a script no language of this site's is written in
+                for orng in declared:
+                    if orng[0] <= c <= orng[1]:
+                        return None
+            return s
+
+        foreign = _foreign_ranges()
+        declared = [r for l in langs for r in ([_script_range(l)] if _script_range(l) else [])]
+
+        for i, orig in enumerate(chunk):
             _TRANSLATION_STATS["pairs"] += 1
-            if not he or not ar:
+            # Counted before the fallbacks, so it still means what its name says: the batch answer
+            # itself left a line out. A later single-call fallback is counted by singleFallbacks.
+            if not all((lines[l][i] if i < len(lines[l]) else "").strip() for l in langs):
                 _TRANSLATION_STATS["batchShort"] += 1
+            got = {}
+            for l in langs:
+                clean = _clean((lines[l][i] if i < len(lines[l]) else "").strip(), l, orig,
+                               foreign, [r for r in declared if r != _script_range(l)])
+                if clean is None:
+                    _TRANSLATION_STATS["lineRejected"] += 1
+                    _TRANSLATION_STATS["singleFallbacks"] += 1
+                    clean = _translate(orig, l)
+                got[l] = clean
+                _translation_cache[_tcache_key(l, orig)] = clean
+            out[orig] = _text_map(orig, got)
 
-            def _clean(s, script_lo, script_hi):
-                if not s or s == orig:
-                    return None
-                if not any(script_lo <= c <= script_hi for c in s):
-                    return None
-                # Reject cross-script contamination (Arabic in Hebrew, Hebrew in Arabic,
-                # CJK/Cyrillic anywhere)
-                for c in s:
-                    o = ord(c)
-                    if o in range(0x4E00, 0x9FFF) or o in range(0x0400, 0x04FF):
-                        return None
-                    if script_lo == '\u0590' and o in range(0x0600, 0x0700):
-                        return None
-                    if script_lo == '\u0600' and o in range(0x0590, 0x0600):
-                        return None
-                return s
-            clean_he = _clean(he, '\u0590', '\u05FF')
-            clean_ar = _clean(ar, '\u0600', '\u06FF')
-            if clean_he is None:
-                _TRANSLATION_STATS["lineRejected"] += 1
-                _TRANSLATION_STATS["singleFallbacks"] += 1
-            if clean_ar is None:
-                _TRANSLATION_STATS["lineRejected"] += 1
-                _TRANSLATION_STATS["singleFallbacks"] += 1
-            he = clean_he or _translate(orig, "hebrew")
-            ar = clean_ar or _translate(orig, "arabic")
+    return out
 
-            trilingual_map[orig] = {"en": orig, "he": he, "ar": ar}
-            _translation_cache[_tcache_key("he", orig)] = he
-            _translation_cache[_tcache_key("ar", orig)] = ar
-
-    return trilingual_map
 
 
 def _validate_and_fix_data(data):
@@ -3737,42 +3889,38 @@ def _validate_and_fix_data(data):
             return inner.strip('"').strip()
         return text
 
-    def _has_hebrew(text):
-        return any('\u0590' <= c <= '\u05FF' for c in str(text))
-
-    def _has_arabic(text):
-        return any('\u0600' <= c <= '\u06FF' for c in str(text))
+    # Two helpers here checked for Hebrew and Arabic characters and were never called by anything.
+    # Dead code that names a language is worse than dead code in general: it reads like a rule the
+    # validator has, when it does not.
 
     def _repair_terms(obj):
-        """Term enforcement for a {en, he, ar} dict. The model reaches for a loanword calque where
-        the site has its own word; the glossary asks for the site's word and vocabulary.json names
-        both, so the replacement is the enforcement half of the same decision. Kept apart from
-        _fix_trilingual because some fields need the words fixed without the English fallback."""
+        """Term enforcement for one text map. The model reaches for a loanword calque where the site
+        has its own word; the glossary asks for the site's word and vocabulary.json names both, so
+        the replacement is the enforcement half of the same decision. Kept apart from _fix_trilingual
+        because some fields need the words fixed without the working-language fallback."""
         if not isinstance(obj, dict):
             return obj
-        for lang in ("he", "ar"):
+        for lang in _target_langs():
             if obj.get(lang):
                 for src, dst in load_vocabulary()["calque_repairs"].get(lang, []):
                     obj[lang] = obj[lang].replace(src, dst)
         return obj
 
     def _fix_trilingual(obj):
-        """Fix a {en, he, ar} dict: strip JSON arrays.
-        Keep English in he/ar as fallback — frontend guard (hasScriptText) handles leakage.
-        Fix common translation errors."""
+        """Fix one text map: strip JSON-array debris, enforce the site's terms. A language the
+        translator never filled keeps the working language as fallback — the frontend guard
+        (hasScriptText) is what stops it reaching a reader as a bare English sentence."""
         if not isinstance(obj, dict):
             return obj
-        # Fix each field
-        for key in ['en', 'he', 'ar']:
+        for key in _text_fields():
             if key in obj and isinstance(obj[key], str):
                 obj[key] = _fix_json_array(obj[key])
         _repair_terms(obj)
-        # If he is empty but en exists, copy en as fallback (frontend guard will handle)
-        if not obj.get('he', '').strip() and obj.get('en', '').strip():
-            obj['he'] = obj['en']
-        # If ar is empty but en exists, copy en as fallback
-        if not obj.get('ar', '').strip() and obj.get('en', '').strip():
-            obj['ar'] = obj['en']
+        base = str(obj.get(WORK_LANG) or "").strip()
+        if base:
+            for lang in _target_langs():
+                if not str(obj.get(lang) or "").strip():
+                    obj[lang] = obj[WORK_LANG]
         return obj
 
     for sol in data.get('solutions', []):
@@ -3780,7 +3928,7 @@ def _validate_and_fix_data(data):
         name = sol.get('name')
         if isinstance(name, str):
             # Plain string → use category name if available, else wrap
-            sol['name'] = {'en': name, 'he': '', 'ar': ''}
+            sol['name'] = _text_map(name)
         elif isinstance(name, dict):
             sol['name'] = _fix_trilingual(name)
 
@@ -3798,7 +3946,7 @@ def _validate_and_fix_data(data):
             text = ev.get('text', '')
             if isinstance(text, str):
                 # Plain string → convert to trilingual dict
-                ev['text'] = {'en': text, 'he': '', 'ar': ''}
+                ev['text'] = _text_map(text)
             elif isinstance(text, dict):
                 ev['text'] = _fix_trilingual(text)
 
@@ -3810,7 +3958,7 @@ def _validate_and_fix_data(data):
         for key in ['longTerm', 'weeklyHighlight']:
             if key in narr and isinstance(narr[key], str) and narr[key].strip():
                 # A bare English string here means a Hebrew page renders English prose.
-                narr[key] = {"en": narr[key].strip(), "he": "", "ar": ""}
+                narr[key] = _text_map(narr[key].strip())
             if key in narr and isinstance(narr[key], dict):
                 narr[key] = _fix_trilingual(narr[key])
 
@@ -3827,23 +3975,19 @@ def _validate_and_fix_data(data):
                 sh['desc'] = _fix_trilingual(sh['desc'])
 
 
-def _needs_translation(obj):
-    """Check if a trilingual dict field needs (re)translation.
-    Returns True if he or ar is empty OR contains the same text as en (untranslated)."""
-    if not isinstance(obj, dict) or not obj.get("en"):
-        return False
-    en = obj["en"].strip()
-    for lang in ("he", "ar"):
-        val = obj.get(lang, "").strip()
-        if not val or val == en:
-            return True
-    return False
+# Whether a stored text still needs work is one question with one answer now: _text_needs_work.
+# It used to be asked three different ways in three functions, each with its own pair of language
+# literals, which is how a language could be missing from one check and not the others.
+
 
 
 def _translate_narrative_fields(solutions):
-    """Translate narrative fields (longTerm, weeklyHighlight, keyEvents, keyOpinions, shifts)
-    that have empty he/ar OR contain untranslated English. Runs after build_output."""
-    texts_to_translate = []  # list of (text_en, callback)
+    """Localise the narrative fields the model wrote in the working language: longTerm,
+    weeklyHighlight, key-event titles, key-opinion quotes and shift descriptions.
+    Runs after build_output, and does nothing at all on a site that publishes one language."""
+    if not _target_langs():
+        return
+    texts_to_translate = []  # (text, apply) so one batch answer can be spread back out
 
     for sol in solutions:
         narr = sol.get("narrative", {})
@@ -3853,70 +3997,64 @@ def _translate_narrative_fields(solutions):
         # longTerm
         lt = narr.get("longTerm", {})
         if isinstance(lt, str) and lt.strip():
-            narr["longTerm"] = lt = {"en": lt.strip(), "he": "", "ar": ""}
-        if _needs_translation(lt):
-            texts_to_translate.append((lt["en"], lambda t, obj=lt: obj.update({"he": t.get("he", ""), "ar": t.get("ar", "")})))
+            narr["longTerm"] = lt = _text_map(lt.strip())
+        if _text_needs_work(lt):
+            texts_to_translate.append((lt[WORK_LANG], lambda t, obj=lt: _fill_text(obj, t)))
 
         # weeklyHighlight
         wh = narr.get("weeklyHighlight", {})
         if isinstance(wh, str) and wh.strip():
-            narr["weeklyHighlight"] = wh = {"en": wh.strip(), "he": "", "ar": ""}
-        if _needs_translation(wh):
-            texts_to_translate.append((wh["en"], lambda t, obj=wh: obj.update({"he": t.get("he", ""), "ar": t.get("ar", "")})))
+            narr["weeklyHighlight"] = wh = _text_map(wh.strip())
+        if _text_needs_work(wh):
+            texts_to_translate.append((wh[WORK_LANG], lambda t, obj=wh: _fill_text(obj, t)))
 
         # keyEvents titles
         for ev in narr.get("keyEvents", []):
             title = ev.get("title", {})
-            if _needs_translation(title):
-                texts_to_translate.append((title["en"], lambda t, obj=title: obj.update({"he": t.get("he", ""), "ar": t.get("ar", "")})))
+            if _text_needs_work(title):
+                texts_to_translate.append((title[WORK_LANG], lambda t, obj=title: _fill_text(obj, t)))
 
         # keyOpinions quotes
         for op in narr.get("keyOpinions", []):
             quote = op.get("quote", {})
-            if _needs_translation(quote):
-                texts_to_translate.append((quote["en"], lambda t, obj=quote: obj.update({"he": t.get("he", ""), "ar": t.get("ar", "")})))
+            if _text_needs_work(quote):
+                texts_to_translate.append((quote[WORK_LANG], lambda t, obj=quote: _fill_text(obj, t)))
 
         # shifts descriptions
         for sh in narr.get("shifts", []):
             desc = sh.get("desc", {})
-            if _needs_translation(desc):
-                texts_to_translate.append((desc["en"], lambda t, obj=desc: obj.update({"he": t.get("he", ""), "ar": t.get("ar", "")})))
+            if _text_needs_work(desc):
+                texts_to_translate.append((desc[WORK_LANG], lambda t, obj=desc: _fill_text(obj, t)))
 
     if not texts_to_translate:
         return
 
-    # Batch translate unique texts
     unique_texts = list(dict.fromkeys(t[0] for t in texts_to_translate))
-    print(f"  🌐 Translating {len(unique_texts)} narrative fields to Hebrew & Arabic...")
-    trilingual_map = _batch_translate_dual(unique_texts)
-
-    # Apply translations
-    for text_en, callback in texts_to_translate:
-        if text_en in trilingual_map:
-            callback(trilingual_map[text_en])
+    print(f"  → Localising {len(unique_texts)} narrative fields into "
+          f"{' and '.join(_lang_name(l) for l in _target_langs())}...")
+    translated = _batch_translate_langs(unique_texts)
+    for text_en, apply in texts_to_translate:
+        if text_en in translated:
+            apply(translated[text_en])
 
 
 def _translate_events_to_trilingual(events, solution_names, max_events_per_solution=None):
-    """Convert solution names and event texts to {en, he, ar} format.
-    Translates ALL events with missing/empty he or ar fields.
-    Uses batch translation (5 texts per LLM call) instead of per-text calls.
-    If max_events_per_solution is set, only translates that many per solution (for UI display)."""
-    # Collect texts to translate
+    """Put solution names and event texts into text maps in the site's languages, translating every
+    text that still lacks one of them in batches rather than one call per text. If
+    max_events_per_solution is set, only that many per solution are translated (for UI display).
+    On a one-language site this still turns bare strings into maps, and asks the model for nothing."""
     texts_to_translate = set()
 
     # Solution names
     for s in solution_names:
         if isinstance(s, str):
             texts_to_translate.add(s)
-        elif isinstance(s, dict) and (
-            s.get('he') == s.get('en') or s.get('ar') == s.get('en') or
-            not s.get('he', '').strip() or not s.get('ar', '').strip()
-        ):
-            texts_to_translate.add(s['en'])
+        elif isinstance(s, dict) and _text_needs_work(s):
+            texts_to_translate.add(s[WORK_LANG])
 
-    # Events — translate ALL events with missing/empty he or ar
-    # events is a flat list from all solutions; we need to know boundaries.
-    # Caller passes a dict {sol_id: [events]} for proper grouping.
+    # Events — every text still missing one of the site's languages, or repeating the working
+    # language inside one. A flat list carries no grouping, so the caller normally passes
+    # {sol_id: [events]}.
     if isinstance(events, dict):
         for sol_id, ev_list in events.items():
             limited = ev_list[:max_events_per_solution] if max_events_per_solution else ev_list
@@ -3924,42 +4062,36 @@ def _translate_events_to_trilingual(events, solution_names, max_events_per_solut
                 t = ev.get("text", "")
                 if isinstance(t, str) and t:
                     texts_to_translate.add(t)
-                elif isinstance(t, dict):
-                    # Check if he or ar is missing, empty, or identical to en
-                    if not t.get('he', '').strip() or not t.get('ar', '').strip() or \
-                       t.get('he', '') == t.get('en', '') or t.get('ar', '') == t.get('en', ''):
-                        texts_to_translate.add(t.get('en', ''))
+                elif isinstance(t, dict) and _text_needs_work(t):
+                    texts_to_translate.add(t.get(WORK_LANG, ""))
     else:
         # Flat list — translate all (legacy path)
         for ev in events:
             t = ev.get("text", "")
             if isinstance(t, str) and t:
                 texts_to_translate.add(t)
-            elif isinstance(t, dict):
-                if not t.get('he', '').strip() or not t.get('ar', '').strip() or \
-                   t.get('he', '') == t.get('en', '') or t.get('ar', '') == t.get('en', ''):
-                    texts_to_translate.add(t.get('en', ''))
+            elif isinstance(t, dict) and _text_needs_work(t):
+                texts_to_translate.add(t.get(WORK_LANG, ""))
 
     texts_to_translate.discard("")
     if not texts_to_translate:
-        print(f"  🌐 No texts to translate (already trilingual or empty)")
+        print("  → Nothing to localise (every text already carries the site's languages, or is empty)")
         return
 
     texts_list = list(texts_to_translate)
-    print(f"  🌐 Translating {len(texts_list)} unique texts to Hebrew & Arabic (batch)...")
-
-    trilingual_map = _batch_translate_dual(texts_list)
+    print(f"  → Localising {len(texts_list)} unique texts into "
+          f"{' and '.join(_lang_name(l) for l in _target_langs())} (batch)...")
+    translated = _batch_translate_langs(texts_list)
 
     # Apply to solution names
     for i, s in enumerate(solution_names):
-        if isinstance(s, str) and s in trilingual_map:
-            solution_names[i] = trilingual_map[s]
-        elif isinstance(s, dict) and s.get('en') in trilingual_map:
-            solution_names[i] = trilingual_map[s['en']]
+        if isinstance(s, str) and s in translated:
+            solution_names[i] = translated[s]
+        elif isinstance(s, dict) and s.get(WORK_LANG) in translated:
+            solution_names[i] = translated[s[WORK_LANG]]
 
     # Apply to events
     if isinstance(events, dict):
-        # events is {sol_id: [event_dict, ...]} — flatten to individual events
         event_list = []
         for ev_list in events.values():
             event_list.extend(ev_list)
@@ -3969,12 +4101,12 @@ def _translate_events_to_trilingual(events, solution_names, max_events_per_solut
         if not isinstance(ev, dict):
             continue
         t = ev.get("text", "")
-        if isinstance(t, str) and t in trilingual_map:
-            ev["text"] = trilingual_map[t]
+        if isinstance(t, str) and t in translated:
+            ev["text"] = translated[t]
         elif isinstance(t, str) and t:
-            ev["text"] = _make_trilingual(t)
-        elif isinstance(t, dict) and t.get('en') in trilingual_map:
-            ev["text"] = trilingual_map[t['en']]
+            ev["text"] = _translate_map(t)
+        elif isinstance(t, dict) and t.get(WORK_LANG) in translated:
+            ev["text"] = translated[t[WORK_LANG]]
 
 
 # The phase answer is one number per tracker, and every wrong number moves a card on the
@@ -4020,9 +4152,9 @@ def determine_phases_ai(solution_events, cat_map):
         if not phases:
             continue
         recent = sorted(events, key=lambda e: e["date"], reverse=True)[:8]
-        _extract_text = lambda e: e.get('text', {}).get('en', '') if isinstance(e.get('text'), dict) else e.get('text', '')
+        _extract_text = lambda e: e.get('text', {}).get(WORK_LANG, '') if isinstance(e.get('text'), dict) else e.get('text', '')
         event_lines = "\n".join(f"    - [{str(e['date'])[:10]}] [{e['sentiment']}] {_extract_text(e)}" for e in recent)
-        phase_names = "\n".join(f"  {i}: {p.get('en', p) if isinstance(p, dict) else p}" for i, p in enumerate(phases))
+        phase_names = "\n".join(f"  {i}: {p.get(WORK_LANG, p) if isinstance(p, dict) else p}" for i, p in enumerate(phases))
         blocks.append(
             f"<solution id=\"{sol_id}\">\n  Name: {cat['name']}\n  Phases:\n{phase_names}\n"
             f"  Recent events:\n{event_lines}\n</solution>"
@@ -4188,7 +4320,7 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
             "stakeholders": stakeholders.get(sol_id, []) if stakeholders else [],
         })
 
-    # Translate solution names and recent event texts to Hebrew & Arabic
+    # Localise solution names and recent event texts into the site's languages
     # Pass events grouped by solution so only recent ones are translated
     events_by_solution = {s["id"]: s.get("events", []) for s in solutions}
     sol_names = [s["name"] for s in solutions]
@@ -4439,10 +4571,13 @@ def upload_to_cloudflare(data, health=None):
 # ═══════════════════════════════════════════════════════════════════════
 
 def _ev_plain_text(ev):
-    """English text of a stored event (older entries may only have `title`)."""
+    """The working-language text of a stored event, falling back to whichever published language
+    it does carry (older entries may only have `title`). This text is what event resolution compares,
+    so a comparison across languages is a comparison of two different texts — better empty than
+    silently merged, and the fallback exists only for entries written before this field was filled."""
     t = ev.get("text", "")
     if isinstance(t, dict):
-        return t.get("en") or t.get("he") or ""
+        return t.get(WORK_LANG) or next((t[l] for l in _target_langs() if t.get(l)), "")
     return t or ev.get("title") or ""
 
 
@@ -4674,7 +4809,7 @@ def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeh
         if sol["events"]:
             _sev = sol["events"][0]
             _st = _sev.get("text", "")
-            sol["summary"] = _st["en"] if isinstance(_st, dict) else _st
+            sol["summary"] = _st[WORK_LANG] if isinstance(_st, dict) else _st
             # (was: sol["events"] = sol["events"][1:]) — same archive-eating bug as in the
             # build path: the summary is not rendered, so the popped event was simply lost.
         
@@ -4752,9 +4887,9 @@ def _print_summary(data, articles_count, elapsed):
     for sol in data["solutions"]:
         d = "🟢" if sol["direction"] == "advancing" else "🟤" if sol["direction"] == "stalling" else "🟡"
         phase_raw = sol["phases"][sol["phaseIndex"]]
-        phase = phase_raw.get("en", str(phase_raw)) if isinstance(phase_raw, dict) else phase_raw
+        phase = phase_raw.get(WORK_LANG, str(phase_raw)) if isinstance(phase_raw, dict) else phase_raw
         has_narrative = "📖" if sol.get("narrative") else ""
-        name = sol['name'].get('en', str(sol['name'])) if isinstance(sol['name'], dict) else sol['name']
+        name = sol['name'].get(WORK_LANG, str(sol['name'])) if isinstance(sol['name'], dict) else sol['name']
         print(f"  {sol['icon']} {name:35s} {sol['direction']:10s} {d} {sol['keyMetric']['value']} events → {phase} {has_narrative}")
 
 
@@ -4828,8 +4963,8 @@ def main():
                 print(f"     desc: {old.get('description', 'N/A')}")
                 print(f"    →    {r['description']}")
             if old.get("phases") != r["phases"]:
-                old_p = [p.get("en", p) if isinstance(p, dict) else p for p in old.get('phases', [])]
-                new_p = [p.get("en", p) if isinstance(p, dict) else p for p in r.get('phases', [])]
+                old_p = [p.get(WORK_LANG, p) if isinstance(p, dict) else p for p in old.get('phases', [])]
+                new_p = [p.get(WORK_LANG, p) if isinstance(p, dict) else p for p in r.get('phases', [])]
                 print(f"     phases: {', '.join(old_p)}")
                 print(f"    →      {', '.join(new_p)}")
         

@@ -150,7 +150,7 @@ def main():
         "narrative_select": ["SOLUTION_NAME", "CURRENT_PHASE", "PHASE_INDEX",
                              "PHASE_COUNT", "DIRECTION", "EVENTS_TEXT"],
         "narrative_prose": ["SOLUTION_NAME", "PREV_LONG_TERM", "MILESTONES_TEXT",
-                            "WEEKLY_HISTORY_TEXT", "EVENTS_TEXT"],
+                            "WEEKLY_HISTORY_TEXT", "EVENTS_TEXT", "SHIFT_DESC"],
         "research": ["CATEGORY_ID", "CATEGORY_NAME", "CATEGORY_DESCRIPTION",
                      "CATEGORY_PHASES", "CATEGORY_KEYWORDS", "ARTICLES_TEXT"],
         "taxonomy": ["CORE_BLOCK", "ARTICLES_TEXT"],
@@ -196,19 +196,28 @@ def main():
                 continue
             if renders(label, prompts, key, field, placeholders) is None:
                 continue
-            # kwargs are passed by name, so only the set matters, never the order they appear in
+            # A prompt may ask for fewer of them than the call site passes (a site is free to drop a
+            # section it has no use for), but it may not ask for a name the code never passes — that
+            # is a KeyError inside a live run, usually at 2 a.m.
             fields = sorted(f for _, f, _, _ in string.Formatter().parse(prompts[key][field]) if f)
-            check(f"{label} / {key}.{field} accepts exactly its placeholders",
-                  fields, sorted(placeholders))
+            unknown = [f for f in fields if f not in placeholders]
+            check(f"{label} / {key}.{field} asks only for values the code passes", unknown, [])
+            unused = [p for p in placeholders if p not in fields]
+            if unused:
+                print(f"  ok   {label} / {key}.{field} ignores {unused} (the code still passes them)")
         if "translation" in prompts:
             tr = prompts["translation"] or {}
-            have_keys = all(isinstance(tr.get(k), str) for k in ("he_glossary", "ar_glossary"))
-            yes(f"{label} / translation has both term-list keys", have_keys, f"keys: {sorted(tr)}")
+            # Which term lists matter is the deployment's business: they are the languages the site
+            # publishes, from site.json, not a pair written into this checker.
+            want_gloss = [f"{l}_glossary" for l in P._target_langs()]
+            have_keys = all(isinstance(tr.get(k), str) for k in want_gloss)
+            yes(f"{label} / translation has a term list per published language "
+                f"({', '.join(P._target_langs()) or 'none'})", have_keys, f"keys: {sorted(tr)}")
             if label != "built-in defaults":
                 # the built-in glossaries are deliberately empty — the engine owns no vocabulary.
                 # A real site config that leaves them empty gets no terms, and should say so.
                 yes(f"{label} / translation term lists are not empty",
-                    all(tr.get(k, "").strip() for k in ("he_glossary", "ar_glossary")),
+                    all(tr.get(k, "").strip() for k in want_gloss),
                     "a site with no term list will translate with the model's own vocabulary")
             for key in ("system", "rules", "user"):
                 if key in tr:
@@ -218,26 +227,27 @@ def main():
             if "user" in tr and isinstance(tr["user"], str):
                 yes(f"{label} / translation.user sends the texts", "{input_json}" in tr["user"],
                     "a template without {input_json} would translate nothing at all")
-                for ph in ("{he_glossary}", "{ar_glossary}"):
-                    yes(f"{label} / translation.user keeps {ph}", ph in tr["user"],
-                        "the site's term list would never reach the translator")
+                named = [f"{{{l}_glossary}}" for l in P._target_langs() if f"{{{l}_glossary}}" in tr["user"]]
+                yes(f"{label} / translation.user shows a term list",
+                    "{glossaries}" in tr["user"] or bool(named),
+                    "the site's vocabulary would never reach the translator")
 
     print("the translation ask the mechanism assembles")
     P.PROMPTS = P.load_prompts()
 
     ix = '["A test line about a withdrawal.", "Another line."]'
-    ask = P._translation_prompt(ix, "HEBREW TERM LIST", "ARABIC TERM LIST")
+    ask = P._translation_prompt(ix, "THE SITE'S TERM LIST")
     yes("the ask carries the texts themselves", ix in ask)
-    yes("the ask carries both term lists", "HEBREW TERM LIST" in ask and "ARABIC TERM LIST" in ask)
-    yes("the ask states the output shape in the codes the parser accepts",
-        '"he": [' in ask and '"ar": [' in ask)
+    yes("the ask carries the term list", "THE SITE'S TERM LIST" in ask)
+    yes("the ask states the output shape in the codes this site's languages use",
+        all(f'"{l}": [' in ask for l in P._target_langs()), f"targets: {P._target_langs()}")
     yes("the ask asks for exactly one rules section", ask.count("Rules:") == 1,
         f"{ask.count('Rules:')} occurrences")
     site_rules = P._translation_rules()
     yes("this site's rules reached the ask", site_rules in ask and len(site_rules) > 0)
     bare = load_pipeline()
     bare.PROMPTS = dict(bare._DEFAULT_PROMPTS)
-    ask_bare = bare._translation_prompt(ix, "", "")
+    ask_bare = bare._translation_prompt(ix, "")
     scriptish = re.compile(r"[\u0590-\u05ff]{2,}|[\u0600-\u06ff]{2,}")
     yes("the built-in fallback rules hold no site vocabulary", not scriptish.search(ask_bare),
         scriptish.findall(ask_bare)[:4])

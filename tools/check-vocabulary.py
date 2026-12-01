@@ -286,11 +286,35 @@ def main():
     check("no Hebrew/Arabic words in engine strings, apart from the month table and translation rules",
           not offenders, f"{len(offenders)}: {offenders[:3]}")
     check("the engine's own translation fallback is exempt from nothing",
-          not any(isinstance(n, ast.FunctionDef) and n.name == "_batch_translate_dual"
+          not any(isinstance(n, ast.FunctionDef) and n.name == "_batch_translate_langs"
                   and any(isinstance(s2, ast.Constant) and isinstance(s2.value, str)
                           and re.search(r"[֐-׿]{2,}|[؀-ۿ]{2,}", s2.value)
                           for s2 in ast.walk(n))
                   for n in ast.walk(tree)))
+
+    print("the engine does not name a language")
+    # A language code in an engine string is the engine deciding who its readers are, which is what
+    # PLAN.md M0 0-4 moved into site.json. The tables below are the only places it may still appear,
+    # and each is mechanism rather than identity:
+    #   WORK_LANG      — the one language the engine itself writes in
+    #   _LANG_NAMES    — what to call a language when addressing the model
+    #   _SCRIPT_RANGES — which characters prove a translation reached the script it claims
+    #   _UI_FALLBACK   — the English-only sentences the engine can fall back to when a site's
+    #                    vocabulary.json has no ui block; they are English by definition
+    lang_codes = {"en", "he", "ar", "es", "fr", "de", "ru", "pt", "it", "tr", "fa", "ur", "yi", "el"}
+    exempt_tables = {"WORK_LANG", "_LANG_NAMES", "_SCRIPT_RANGES", "_UI_FALLBACK"}
+    exempt_lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            if node.targets[0].id in exempt_tables:
+                exempt_lines.update(s.lineno for s in ast.walk(node.value) if hasattr(s, "lineno"))
+    named = [(n.lineno, n.value) for n in ast.walk(tree)
+             if isinstance(n, ast.Constant) and isinstance(n.value, str)
+             and n.value in lang_codes and n.lineno not in exempt_lines]
+    check("no language code in an engine string outside the named tables",
+          not named, f"{len(named)}: {named[:6]}")
+    # ...and the tables that are exempt have to stay small and named, or the ratchet is a formality
+    check("the exemption is four named tables, not a wildcard", len(exempt_tables), 4)
 
     print("determinism")
     # two categories matched with the same confidence: the winner must be the category listed first
