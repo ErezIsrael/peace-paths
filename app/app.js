@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.9.2';
+const APP_VERSION = 'v0.9.3';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -753,7 +753,9 @@ const ARCHIVE_DAY_SPLIT = 8;
 
 function archiveDayHeader(dateKey, n) {
   if (!dateKey) return '';
-  return '<div class="lc-archive-day">' + esc(formatTime(dateKey + 'T00:00:00Z')) +
+  // A day header names a day, so it is never relative: formatTime would print "23 hours ago" here.
+  const d = parseDate(dateKey + 'T00:00:00Z');
+  return '<div class="lc-archive-day">' + esc(d ? formatDate(d) : dateKey) +
          ' · <bdi>' + n + '</bdi> ' + esc(t('archiveDayReports')) + '</div>';
 }
 
