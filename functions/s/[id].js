@@ -105,6 +105,8 @@ const FALLBACK = {
     backToGrid: "חזרה למסכ הראשי",
     updatedOn: "עודכן",
     archiveNote: "התפתעויות הנוגעות ליוזמה עצמה מסומנות; יתר הדיווחים הם ההקשר שסביבה.",
+    alsoInHeading: "התפתעויות משותפות עם",
+    alsoInTip: "ההתפתחות שייכת לנושא הזה ונקראת גם דרך נושא אחר — היא אינה נספרת פעמיים",
   },
   en: {
     timelineHeading: "Timeline",
@@ -121,6 +123,8 @@ const FALLBACK = {
     backToGrid: "Back to the main screen",
     updatedOn: "updated",
     archiveNote: "Developments about the initiative itself are marked; the rest is the context around it.",
+    alsoInHeading: "Developments shared with",
+    alsoInTip: "The development belongs to this tracker and is read through another as well — it is never counted twice",
   },
   ar: {
     timelineHeading: "الخط الزمني",
@@ -137,6 +141,8 @@ const FALLBACK = {
     backToGrid: "العودة إلى الشاشة الرئيسية",
     updatedOn: "حُدّث",
     archiveNote: "التطورات المتعلقة بالمبادرة نفسها معلّمة؛ وسائر التقارير هي السياق الذي يدور حولها.",
+    alsoInHeading: "تطورات مشتركة مع",
+    alsoInTip: "التطوّر يخصّ هذا المتتبِّع ويُقرأ عبر متتبِّع آخر أيضاً — ولا يُحسب مرّتين",
   },
 
 };
@@ -213,7 +219,7 @@ function notFound(context, lang) {
     .catch(() => new Response("<!doctype html><title>404</title><p>404</p>", { status: 404, headers: HTML_HEADERS }));
 }
 
-function solutionPage(sol, archive, strings, lang, canonical, updated, site) {
+function solutionPage(sol, archive, strings, lang, canonical, updated, site, nameById) {
   const t = strings[lang] || strings[site.defaultLanguage] || {};
   const dir = RTL_LANGS.has(lang) ? "rtl" : "ltr";
   const brand = brandOf(site, lang, t);
@@ -231,6 +237,17 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site) {
   const contextCount = Number.isFinite(sol.contextCount)
     ? sol.contextCount : events.length - initiativeCount;
   const mix = sol.sourceMix || null;
+  // A development may be read through a second facet without being counted in it, so the page says
+  // where else it can be read rather than pretending it happened twice. Names come from the payload
+  // in the reader's own language; an id with no tracker behind it renders as nothing.
+  const names = nameById || {};
+  const shared = (sol.sharedWith || []).filter((x) => x && x.id && x.id !== sol.id && names[x.id]);
+  const alsoIn = shared.length
+    ? `<h2 class="lc-page-heading">${esc(t.alsoInHeading)}</h2>
+       <ul class="lc-also-list">${shared.map((x) => `<li class="lc-also-item">`
+         + `<a href="/s/${esc(x.id)}">${esc(names[x.id])}</a> <bdi>${Number(x.count) || 0}</bdi></li>`
+       ).join("")}</ul>`
+    : "";
   const levels = t.signalLevels || {};
   const icon = sol.icon || "🛤";
 
@@ -276,6 +293,8 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site) {
       ${ev.tier === "context" ? `<span class="lc-tier-chip">${esc(t.contextBadge)}</span>` : ""}
       ${link}
       ${att ? `<span class="lc-attestations" title="${esc(t.sourceMixAttested)}">+${att}</span>` : ""}
+      ${(ev.also_in || []).filter((cid) => cid !== sol.id && names[cid])
+        .map((cid) => `<span class="lc-also" title="${esc(t.alsoInTip)}">⧉ ${esc(names[cid])}</span>`).join("")}
       <span class="lc-source">${esc(ev.source || "")}</span>
     </li>`;
   }).filter(Boolean).join("\n");
@@ -368,6 +387,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site) {
                 <p class="lc-archive-note">${esc(initiativeCount)} ${esc(t.initiativeWord)} · ${esc(contextCount)} ${esc(t.contextWord)} — ${esc(t.archiveNote)}</p>
                 ${timeline}
                 ${weekly}
+                ${alsoIn}
                 <h2 class="lc-page-heading">${esc(t.allDevelopments)} <bdi>(${events.length})</bdi></h2>
                 <ol class="lc-timeline lc-history-list">
 ${rows}
@@ -423,7 +443,10 @@ export async function onRequest(context) {
 
   const strings = await loadStrings(context.request, context.env, site.langs);
   const canonical = `/s/${id}`;
+  // The other trackers, named in the language this page is being served in.
+  const nameById = {};
+  (data.solutions || []).forEach((x) => { if (x && x.id) nameById[x.id] = pickText(x.name, lang) || ""; });
   const html = solutionPage(sol, archive, strings, lang, canonical,
-    data.lastUpdated || data.generatedAt, site);
+    data.lastUpdated || data.generatedAt, site, nameById);
   return new Response(html, { headers: HTML_HEADERS });
 }

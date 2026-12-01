@@ -220,6 +220,49 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   const bogus = await solutionPage(pageCtx("geneva-initiative", "?lang=de", store));
   check("unknown lang falls back to the site default", (await bogus.text()).includes('<html lang="he"'), "he");
 
+  {
+    // M0 0-5. A facet is a slice of the subject with no stages: the page must not be handed a rung
+    // to display, and a development that another facet also reads is named once, with a link, rather
+    // than appearing as if it happened twice.
+    const facet = {
+      id: "rules-policy",
+      name: { en: "Rules & policy", he: "מדיניות ורגולציה", ar: "السياسات والتنظيم" },
+      icon: "🧩", direction: "stable", frame: "facet", phases: [], phaseIndex: null,
+      initiativeCount: 1, contextCount: 0, eventCount: 1,
+      sharedWith: [{ id: "geneva-initiative", count: 2 }, { id: "ghost", count: 1 }],
+      events: [{ text: { en: "Parliament passed a trade law", he: "הפרלמנט העביר חוק סחר",
+                         ar: "البرلمان أقر قانون تجارة" },
+                 date: "2026-11-26T09:00:00+00:00", source: "Reuters", tier: "initiative",
+                 signal_level: "notable", type: "reporting",
+                 also_in: ["geneva-initiative", "ghost"] }],
+    };
+    const withFacet = JSON.stringify({ ...JSON.parse(payload), solutions: [sol, facet] });
+    const fstore = { ...store, "data.json": withFacet };
+    const fRes = await solutionPage(pageCtx("rules-policy", "", fstore));
+    const fHtml = await fRes.text();
+    check("a facet page renders", fRes.status === 200 && fHtml.includes("מדיניות ורגולציה"),
+          `status=${fRes.status}`);
+    check("a facet is given no stage to display", !fHtml.includes('<span class="lc-layer-title">'),
+          "no rung label in the header");
+    check("the staged tracker is still shown its stage", html.includes('<span class="lc-layer-title">'),
+          "the staged fixture keeps its rung");
+    check("a development read through another facet is named in the reader's language",
+          fHtml.includes('class="lc-also"') && fHtml.includes("פתרון שתי מדינות"),
+          "the chip names the other tracker");
+    check("the shared-with list heads a link to the other tracker and counts the rows",
+          fHtml.includes("התפתעויות משותפות עם") && fHtml.includes('href="/s/geneva-initiative"')
+          && /פתרון שתי מדינות<\/a> <bdi>2<\/bdi>/.test(fHtml),
+          "heading + link + count");
+    const chips = (fHtml.match(/class="lc-also"/g) || []).length;
+    check("an also_in id with no tracker behind it renders nothing",
+          chips === 1 && !fHtml.includes("ghost"), `${chips} chip(s) for two ids, one of them unknown`);
+    const arFacet = await solutionPage(pageCtx("rules-policy", "?lang=ar", fstore));
+    const arFacetHtml = await arFacet.text();
+    check("the facet page in Arabic names the other tracker in Arabic too",
+          arFacetHtml.includes("حل الدولتين") && arFacetHtml.includes("تطورات مشتركة مع"),
+          "shared naming follows the page's language");
+  }
+
   const unknown = await solutionPage(pageCtx("not-a-tracker", "", store));
   const unknownBody = await unknown.text();
   check("/s/<unknown id> is a real 404", unknown.status === 404 && unknownBody.includes("noindex"),
@@ -366,11 +409,22 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
         `status=${smEmpty.status}`);
 
   // ── wording contract: translations.json is the source of truth ──────────
-  const pageKeys = ["siteTitle", "timelineHeading", "weeklyReview", "allDevelopments", "initiativeWord",
-                    "contextWord", "contextBadge", "sourceMixPublishers", "sourceMixAttested", "reporting",
-                    "analysis", "opinion", "signalLevels", "backToGrid", "updatedOn", "pageOf",
-                    "archiveNote", "signalRubric", "advancing", "stable", "stalling", "reversing",
-                    "historyPageTitle"];
+  // The page's words live in two places: the FALLBACK table inside the Function, and
+  // app/translations.json. The comment at the top of functions/s/[id].js promises that this test keeps
+  // them together, but the list used to be typed out by hand below — add a word to the Function, leave
+  // it out of translations.json, and nothing failed. That is what a check that no longer checks looks
+  // like, so the list is now read out of the Function's own source.
+  const typedPageKeys = ["siteTitle", "signalRubric", "advancing", "stable", "stalling", "reversing",
+                         "historyPageTitle"];   // words loadStrings supplies from translations.json
+  const fnSrc = readFileSync(join(ROOT, "functions", "s", "[id].js"), "utf8");
+  const fbLiteral = /const FALLBACK = (\{[\s\S]*?\n\});/.exec(fnSrc);
+  const pageFallback = fbLiteral ? eval(`(${fbLiteral[1]})`) : null;
+  const fallbackKeys = pageFallback
+    ? [...new Set(Object.values(pageFallback).flatMap((row) => Object.keys(row)))] : [];
+  check("the page's own string table is read from the Function, not retyped here",
+        !!pageFallback && fallbackKeys.length >= 12,
+        pageFallback ? `${fallbackKeys.length} keys read from FALLBACK` : "could not read FALLBACK");
+  const pageKeys = [...new Set([...typedPageKeys, ...fallbackKeys])];
   const keySetsEqual = new Set(["en", "he", "ar"].map((l) => Object.keys(translations[l]).join(","))).size === 1;
   const missing = ["en", "he", "ar"].flatMap((l) => pageKeys.filter((k) => !(k in translations[l])).map((k) => `${l}.${k}`));
   check("translations: all three languages carry the same keys", keySetsEqual && missing.length === 0,
