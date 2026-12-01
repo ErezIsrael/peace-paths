@@ -107,10 +107,15 @@ _PROJECT_ROOT = _SCRIPT_DIR  # Root pipeline lives in project root
 LLAMA_CPP_URL = os.environ.get("LLAMA_CPP_URL", "http://localhost:8080")
 LLAMA_API_KEY = os.getenv("LLAMA_API_KEY", "")
 
-CLOUDFLARE_PAGES_PROJECT = "peace-paths"
+CLOUDFLARE_PAGES_PROJECT = os.environ.get("CLOUDFLARE_PAGES_PROJECT", "peace-paths")
 CLOUDFLARE_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
-AI_MODEL = os.getenv("AI_MODEL", "Qwen3.6-27B")
 CLOUDFLARE_ACCOUNT = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
+# Whichever KV namespace this deployment writes to. Deployment-specific like the project id,
+# so it is not baked into the code — see wrangler.example.toml.
+CLOUDFLARE_KV_NAMESPACE_ID = os.getenv("CLOUDFLARE_KV_NAMESPACE_ID", "")
+# No model name is baked in: any OpenAI-compatible server works. Set AI_MODEL, or let the
+# pipeline ask the server what it serves (see _resolve_model).
+AI_MODEL = os.getenv("AI_MODEL", "")
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
 DATA_FILE = os.path.join(DATA_DIR, "solutions.json")
@@ -224,7 +229,8 @@ RSS_FEEDS_FILE = os.path.join(_PROJECT_ROOT, "rss-feeds.json")
 
 def load_rss_feeds():
     if not os.path.exists(RSS_FEEDS_FILE):
-        print(f"❌ {RSS_FEEDS_FILE} not found.")
+        print(f"❌ {RSS_FEEDS_FILE} not found — which sources to read is local config. "
+              "Copy rss-feeds.example.json to rss-feeds.json and edit it.")
         sys.exit(1)
     with open(RSS_FEEDS_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -255,7 +261,8 @@ def load_source_profiles():
 
 def load_categories():
     if not os.path.exists(CATEGORIES_FILE):
-        print(f"❌ {CATEGORIES_FILE} not found.")
+        print(f"❌ {CATEGORIES_FILE} not found — which subjects this site tracks is local config. "
+              "Copy categories.example.json to categories.json and edit it.")
         sys.exit(1)
     with open(CATEGORIES_FILE, "r", encoding="utf-8") as f:
         cats = json.load(f)
@@ -293,6 +300,10 @@ def load_prompts():
         print(f"  📝 Prompts loaded from {PROMPTS_FILE}")
         return prompts
     else:
+        # The built-in prompts state the output contract and nothing else: no opinion about which
+        # news matters, no terminology. A site run on them would classify by the contract alone.
+        print("  ⚠ prompts.json not found — running on the built-in generic prompts, which carry "
+              "no editorial policy. Copy prompts.example.json to prompts.json.")
         return _DEFAULT_PROMPTS
 
 
@@ -424,153 +435,125 @@ def release_lock(mode):
 
 
 # ─── Hardcoded default prompts ───
+# Built-in prompts: the output CONTRACT the pipeline validates — field names, keys, shapes —
+# and deliberately nothing else. Which stories matter, what counts as progress in a given
+# subject, and which words to use in which language are a deployment's editorial policy, and
+# they live in the gitignored prompts.json (copy prompts.example.json and edit it). When that
+# file is missing, load_prompts() says so loudly instead of running quietly on these defaults.
+#
+# Every literal brace in a prompt that goes through .format() is doubled. Four of the previous
+# defaults had single braces and would have raised KeyError had prompts.json ever been absent
+# (article_user, taxonomy, research, generate_category) — tools/check-narrative-contract.py now
+# asserts the placeholder set of every prompt instead of trusting them.
 _DEFAULT_PROMPTS = {
-    "taxonomy": {
-        "system": "Middle East news taxonomy designer. Output ONLY valid JSON with keys: categories, assignments. No explanation.",
-        "user": (
-            "You are a Middle East news analyst. Review the articles below and propose"
-            " a taxonomy of categories that best organizes them."
-            "{CORE_BLOCK}"
-            "\nRULES:\n- Propose 6-14 categories total. No fewer than 4.\n"
-            "- Each category: id, name, description, icon, phases (5), keywords (5-8)\n"
-            "- Be specific. Assign each article to exactly one category.\n\n"
-            "Output ONLY JSON:\n"
-            '{"categories": [...], "assignments": {"1": "cat-id"}}\n\n'
-            "Articles:\n{ARTICLES_TEXT}"
-        ),
-    },
     "classifier": {
         "system": (
-            "NEWS CLASSIFIER — Middle East peace initiatives.\n"
-            "Output format: single JSON object (or JSON array for batch). No text outside JSON.\n\n"
-            "CATEGORIES:\n{CATEGORIES_BLOCK}\n\n"
-            "DECISION LOGIC:\n"
-            "- me_relevant: true ONLY if the article is about one of the listed initiatives/processes, "
-            "or about the conflict that the initiative exists to manage or end and that materially "
-            "changes its odds\n"
-            "- category: exact ID from list above. null if me_relevant=false\n"
-            "- tier: 'initiative' = about that initiative/process itself (diplomacy, terms, "
-            "implementation, backers, opponents, obstacles, documents, votes); 'context' = the "
-            "surrounding war or politics that changes its odds (strikes, escalation, sanctions, "
-            "court rulings, leadership changes)\n"
-            "- sentiment: positive | negative | neutral\n"
-            "- type: reporting | analysis | opinion\n"
-            "- signal_level: exactly one of major | notable | minor\n\n"
-            "SIGNAL LEVEL RUBRIC - how much this article MOVES the initiative, not how dramatic it "
-            "sounds:\n"
-            "- major: a decision, agreement, document, vote, deployment, sanction or framework that "
-            "changes what the initiative is or what it can do. This is rare: 0-2 per tracker per week. "
-            "If you are not sure, it is notable.\n"
-            "- If the article says an agreement, plan, resolution, sanction or appointment was signed, "
-            "approved, adopted or formally announced by a body with the authority to change the "
-            "initiative's terms - a government, a cabinet, a parliament, a mediation group, a court of "
-            "competent jurisdiction - that is major even if its consequences are disputed or it may "
-            "collapse. Attacks, deportations, arrests and troop movements are actions by parties to a "
-            "war, not decisions about an initiative: they are judged by how much they change the "
-            "initiative's odds, which is minor, or notable at most.\n"
-            "- notable: real movement that could still be reversed or ignored: terms on the table, a "
-            "draft, a new backer or opponent, an implementation fight, a serious warning from an "
-            "institutional body, a ruling that changes facts on the ground.\n"
-            "- minor: day-to-day noise around the initiative: casualty counts, strikes, arrests, one "
-            "statement by one official, opinion pieces, re-runs of older news.\n"
-            "Violence and casualties are never major on their own, however serious: judge what "
-            "happened to the initiative, not how many people were hurt.\n"
-            "`tier` and `signal_level` are independent. An initiative-tier article can be minor, and a "
-            "context-tier article can be notable. Never answer 'context' to mean unimportant, and never "
-            "answer 'minor' to mean 'not about the initiative'.\n\n"
-            "CRITICAL RULES:\n"
-            "1. Hezbollah/Lebanon articles are NOT about Gaza.\n"
-            "2. Gaza in passing while about Lebanon → use Lebanon or me_relevant=false.\n"
-            "3. Choose the MOST SPECIFIC matching category.\n"
-            "4. Do NOT invent new category IDs.\n"
-            "5. A category names a specific INITIATIVE OR PROCESS, not a region. Shared region, "
-            "shared actor or shared keyword is NOT relevance; if the article's own subject is other "
-            "countries' politics, a personality fight, sports, arts, culture-war commentary or a link "
-            "roundup, set me_relevant=false.\n"
-            "6. An article about the same war as an initiative is 'context', never 'initiative'.\n"
-            "7. Match the category DESCRIPTION, not a keyword. If nothing matches, me_relevant=false.\n\n"
-            "Valid IDs: {CATEGORY_IDS}"
+            "You classify news articles for a site that tracks a small number of initiatives. "
+            "For each article, decide whether it concerns one of them and what it means for it. "
+            "Answer with one JSON object and nothing else. Inside string values never use "
+            "unescaped double quotes.\n\n"
+            "The initiatives this site tracks:\n{CATEGORIES_BLOCK}\n\n"
+            "Answer with exactly these keys:\n"
+            '  "me_relevant": true or false — does the article concern one of the initiatives '
+            'above, or events that bear directly on one?\n'
+            '  "category":    the id of that initiative, or null. Only these ids: {CATEGORY_IDS}\n'
+            '  "tier":        "initiative" when the article is about the initiative itself — a '
+            'decision, plan, agreement, stage, obstacle or setback in it; "context" when it is '
+            'about the world around the initiative rather than its own progress.\n'
+            '  "sentiment":   "positive" | "neutral" | "negative" — for the initiative, not for '
+            "the article's tone.\n"
+            '  "type":        "reporting" | "analysis" | "opinion"\n'
+            '  "signal_level": "major" | "notable" | "minor" — SIGNAL LEVEL RUBRIC:\n'
+            "     major   — a decision, document or framework adopted by a body with the "
+            "authority to change the initiative's terms. Being disputed or reversible does not "
+            "lower it.\n"
+            "     notable — real movement that the initiative could still ignore or undo.\n"
+            "     minor   — day-to-day reporting that changes nothing.\n"
+            "     Violence and casualties are never major on their own, however serious: judge "
+            "what happened to the initiative, not how many people were hurt.\n"
+            "     `tier` and `signal_level` are independent. An initiative-tier article can be "
+            "minor, and a context-tier article can be notable. Never answer \"context\" to mean "
+            "unimportant, and never answer \"minor\" to mean \"not about the initiative\".\n"
+            '     An article whose tier is "context" is never "major".'
         ),
     },
     "article_user": {
         "user": (
-            "[TASK] Classify article\n"
-            "[TITLE] {TITLE}\n"
-            "[SNIPPET] {SNIPPET}\n"
-            "[SOURCE] {SOURCE}\n"
-            "[PROFILE] {SOURCE_PROFILE}\n\n"
-            '[OUTPUT]\n{"me_relevant": bool, "category": "id|null", "tier": "initiative|context", '
-            '"sentiment": "str", "type": "str", "signal_level": "major|notable|minor"}'
+            "Title: {TITLE}\nSource: {SOURCE}\n{SOURCE_PROFILE}Content: {SNIPPET}\n\n"
+            'Return one JSON object with exactly: {{"me_relevant": ..., "category": ..., '
+            '"tier": ..., "sentiment": ..., "type": ..., "signal_level": ...}}'
         ),
     },
     "batch_user": {
         "user": (
-            "Classify these {BATCH_SIZE} articles.\n\n"
-            "{ARTICLES_TEXT}\n\n"
-            "For EACH: me_relevant, category, tier, sentiment, type, signal_level.\n"
-            "Use ONLY these category IDs: {CATEGORY_IDS}\n"
-            "Output JSON array in SAME ORDER. No article_num field."
+            "Classify these {BATCH_SIZE} articles. Answer with one object per article under the "
+            "key \"results\", in the SAME ORDER as above, one per line.\n\n{ARTICLES_TEXT}\n\n"
+            "Each object carries: me_relevant, category, tier, sentiment, type, signal_level. "
+            "No article number field. Only these category ids: {CATEGORY_IDS}\n\n"
+            "SIGNAL LEVEL RUBRIC for signal_level — major: a decision, document or framework by a "
+            "body able to change the initiative's terms, even if it is disputed; notable: real "
+            "movement the initiative could still ignore or undo; minor: day-to-day noise around "
+            "the initiative, one statement by one official, re-runs of older news. Violence and "
+            "casualties are never major on their own, however serious. `tier` and `signal_level` "
+            "are independent. An initiative-tier article can be minor, and a context-tier article "
+            "can be notable. Never answer \"context\" to mean unimportant."
         ),
     },
     "phases": {
-        "system": "Middle East analyst. Output ONLY valid JSON with key 'phases'.",
+        "system": (
+            "You track how far an initiative has progressed. Pick, for each one below, the stage "
+            "label that best describes where it stands now. Answer with one JSON object and "
+            "nothing else."
+        ),
         "user": (
-            "Determine current phase for each solution.\n\n"
-            "Rules: completed phases → pick next. Violence = stalled, not regressed.\n"
-            "Weight recent events. Be realistic.\n\n{SOLUTIONS_TEXT}\n\n"
-            'Output: {{"phases": {{"solution-id": 2}}}}'
+            "For each initiative, choose the current stage from the stages listed for it.\n\n"
+            "Rules: a stage marked complete is finished — do not pick it, pick the next one. "
+            "Turbulence around an initiative means it is stalled at its current stage, not back "
+            "at an earlier one. Move backwards only on clear evidence that a settled outcome was "
+            "formally undone. Weigh the most recent events most. Do not advance a stage on one "
+            "article alone.\n\n{SOLUTIONS_TEXT}\n\n"
+            'Output ONLY: {{"phases": {{"<initiative-id>": <0-based stage index>}}}}'
         ),
     },
-    # Two prompts where there was one. Measured: asked to write 400 words of prose AND
-    # pick events AND propose milestones in a single answer, the model returned the shape
-    # it liked, not the shape asked for — 0 of 21 runs (as shipped, with an explicit
-    # contract, and with JSON grammar forced) returned keyEventIndices or
-    # milestoneUpdates; each copied whole event objects instead, so the pipeline silently
-    # fell back to its own defaults and the milestone timeline stopped growing. Asked for
-    # decisions alone, 7 of 7 answered exactly, and the week's report named 4-6 real dates
-    # instead of "on Sunday". Splitting the ask also made it 40% faster.
     "narrative_select": {
         "system": (
-            "You are an editor at a peace-monitoring site. You do not write prose. You decide "
-            "which events a reader should see and whether this week changed the course of an "
-            "initiative. Answer with one JSON object and nothing else. Inside string values, "
+            "You are an editor at a site that tracks initiatives. You do not write prose. You "
+            "decide which events a reader should see and whether this week changed the course of "
+            "an initiative. Answer with one JSON object and nothing else. Inside string values, "
             "never use unescaped double quotes."
         ),
         "user": (
-            "{SOLUTION_NAME} — current phase: {CURRENT_PHASE} (index {PHASE_INDEX} of "
+            "{SOLUTION_NAME} — current stage: {CURRENT_PHASE} (index {PHASE_INDEX} of "
             "{PHASE_COUNT}). Direction so far: {DIRECTION}.\n\n"
             "EVENTS from the last 7 days, numbered, already ranked by importance. "
-            "[initiative] = about the initiative itself; [context] = the war and politics "
-            "around it.\n{EVENTS_TEXT}\n\n"
+            "[initiative] = about the initiative itself; [context] = the events around it.\n"
+            "{EVENTS_TEXT}\n\n"
             "Answer with EXACTLY these keys and nothing else:\n"
             '{{\n'
             '  "keyEventIndices":   [integers, 3-5 of the numbers above, most important first],\n'
             '  "keyOpinionIndices": [integers, up to 3, [] if no opinion pieces are listed],\n'
-            '  "milestoneUpdates":  [at most 2 items of {{"index": <number of an [initiative] event>, '
-            '"date": "YYYY-MM-DD", "en": "<one sentence: what changed, and why it will still '
-            'matter in a year>"}}]\n'
+            '  "milestoneUpdates":  [at most 2 items of {{"index": <number of an [initiative] '
+            'event>, "date": "YYYY-MM-DD", "en": "<one sentence: what changed, and why it will '
+            'still matter in a year>"}}]\n'
             "}}\n\n"
             "Rules:\n"
             "- Only integers that appear above. Never invent an event or a number.\n"
-            "- Several rows are often the same development phrased by different outlets "
-            "(here: 'Israel OKs initial pilot of international force', 'Israel greenlights "
-            "Gaza stabilization force', 'Israel authorises pilot deployment...'). Pick ONE of "
-            "them — the clearest wording — and use the rest of your picks on different "
-            "developments. A card that shows the same decision five times reads as five "
+            "- Several rows are often the same development phrased by different outlets. Pick ONE "
+            "of them — the clearest wording — and spend the rest of your picks on different "
             "developments.\n"
-            "- A milestone is a turning point, not a day: an agreement signed or collapsed, a "
-            "new party or forum, a recognition, a plan formally adopted, a phase change, a "
-            "process revived or killed. Never a strike, attack, casualty count, arrest or "
-            "statement - those belong in the week's report. Only an [initiative] event can be "
-            "a milestone, and its number must be in the index field. If the week had no "
-            "turning point, milestoneUpdates is []."
+            "- A milestone is a turning point, not a day: something settled that will still matter "
+            "in a year — an agreement signed or collapsed, a new participant or forum, a "
+            "recognition, a plan formally adopted, a stage change, a process revived or killed. "
+            "Never a single incident, statement or casualty count: those belong in the week's "
+            "report. Only an [initiative] event can be a milestone, and its number must be in the "
+            "index field. If the week had no turning point, milestoneUpdates is []."
         ),
     },
     "narrative_prose": {
         "system": (
-            "You write a short column for a peace-monitoring site. Journalist's voice: plain "
-            "words, short sentences, no jargon, no bureaucratic abstractions. Answer with one "
-            "JSON object and nothing else. Inside string values, never use unescaped double "
+            "You write a short column for a site that tracks initiatives. Journalist's voice: "
+            "plain words, short sentences, no jargon, no bureaucratic abstractions. Answer with "
+            "one JSON object and nothing else. Inside string values, never use unescaped double "
             "quotes."
         ),
         "user": (
@@ -586,8 +569,8 @@ _DEFAULT_PROMPTS = {
             'today, using the milestones and the weekly history; incorporate the last 7 days, do '
             'not merely repeat the previous summary>",\n'
             '  "weeklyHighlight": "<4-8 sentences: the last 7 days only. Name each development '
-            'with its date written as YYYY-MM-DD and the actors involved: what moved, what '
-            'failed, what to watch next week>",\n'
+            'with its date written as YYYY-MM-DD and the actors involved: what moved, what failed, '
+            'what to watch next week>",\n'
             '  "shifts": [at most 3 items of {{"desc": {{"en": "<one short sentence>", "he": '
             '"<the same sentence in Hebrew>", "ar": "<the same sentence in Arabic>"}}, "type": '
             '"policy|diplomatic|military|economic|humanitarian|political", "direction": '
@@ -596,28 +579,52 @@ _DEFAULT_PROMPTS = {
             "Rules:\n"
             "- longTerm and weeklyHighlight in English; the site translates those two itself. "
             "Every shift carries all three languages.\n"
-            "- Write dates as YYYY-MM-DD. Never write 'yesterday', 'last week' or a day name: "
-            "a reader may open this page a week later.\n"
+            "- Write dates as YYYY-MM-DD. Never write 'yesterday', 'last week' or a day name: a "
+            "reader may open this page a week later.\n"
             "- Nothing that is not in the events above. Never write the markers [initiative], "
             "[context] or signal= inside a string."
         ),
     },
     "research": {
-        "system": "Middle East analyst. Output ONLY valid JSON with keys: description, phases, keywords.",
+        "system": (
+            "You help define what a tracker watches. Answer with one JSON object and nothing else."
+        ),
         "user": (
-            "Research and improve category: {CATEGORY_ID} ({CATEGORY_NAME})\n"
-            "Description: {CATEGORY_DESCRIPTION}\nPhases: {CATEGORY_PHASES}\nKeywords: {CATEGORY_KEYWORDS}\n\n"
-            "Articles:\n{ARTICLES_TEXT}\n\n"
-            "Rewrite description, redesign 5 phases, suggest 6-10 keywords.\n"
-            'Output: {"description": "...", "phases": [...], "keywords": [...]}'
+            "Improve the definition of this tracked subject: {CATEGORY_ID} ({CATEGORY_NAME})\n"
+            "Description: {CATEGORY_DESCRIPTION}\nStages: {CATEGORY_PHASES}\n"
+            "Keywords: {CATEGORY_KEYWORDS}\n\nArticles seen recently:\n{ARTICLES_TEXT}\n\n"
+            "Rewrite the description, redesign the stages, suggest 6-10 keywords that identify "
+            'the subject. Output: {{"description": "...", "phases": [...], "keywords": [...]}}'
         ),
     },
     "generate_category": {
-        "system": "Expert on ME politics. Generate category metadata.",
-        "user": (
-            "Category about: '{CATEGORY_NAME}'\n"
-            'Output: {"description": "...", "icon": "...", "phases": [...], "keywords": [...]}'
+        "system": (
+            "You define a new subject for an initiative tracker. Answer with one JSON object and "
+            "nothing else."
         ),
+        "user": (
+            "Define a tracked subject named {CATEGORY_NAME}. It needs a one-paragraph description, "
+            "5 stages that describe progress through it, and 6-10 identifying keywords.\n"
+            'Output: {{"description": "...", "icon": "...", "phases": [...], "keywords": [...]}}'
+        ),
+    },
+    "taxonomy": {
+        "system": (
+            "You propose what an initiative tracker should watch, from the news it is already "
+            "seeing. Answer with one JSON object and nothing else."
+        ),
+        "user": (
+            "These subjects are already tracked:\n{CORE_BLOCK}\n\nNews seen recently that does not "
+            "fit them:\n{ARTICLES_TEXT}\n\nPropose up to 5 new subjects worth tracking, each with "
+            'id, name, description, icon, 5 phases and keywords. Output: {{"categories": [...]}}'
+        ),
+    },
+    # The vocabulary of the subject is editorial, not mechanical: a real deployment supplies its
+    # own term lists (see prompts.json / prompts.example.json) so Hebrew and Arabic read as
+    # written by a journalist of that field rather than as transliterations.
+    "translation": {
+        "he_glossary": "",
+        "ar_glossary": "",
     },
 }
 
@@ -3077,7 +3084,35 @@ def _developments_metric(events):
     return {"label": dict(_DEVELOPMENTS_LABEL), "value": str(len(events))}
 
 
+def _resolve_model():
+    """Pick a model: AI_MODEL if set, else whatever this server reports, else say so plainly.
+
+    Baking one person's model name into the code made the repository unusable anywhere else and
+    failed silently when that model was not served.
+    """
+    global AI_MODEL
+    if AI_MODEL:
+        return AI_MODEL
+    try:
+        req = Request(f"{LLAMA_CPP_URL}/v1/models")
+        if LLAMA_API_KEY:
+            req.add_header("Authorization", f"Bearer {LLAMA_API_KEY}")
+        with urlopen(req, timeout=20) as f:
+            served = json.loads(f.read().decode())
+        ids = [m.get("id") for m in served.get("data", []) if m.get("id")]
+        if ids:
+            AI_MODEL = ids[0]
+            print(f"  🤖 AI_MODEL is not set — using the model this server reports: {AI_MODEL}")
+            return AI_MODEL
+    except Exception as e:
+        print(f"  ⚠ could not list models from {LLAMA_CPP_URL}/v1/models: {e}")
+    raise SystemExit(
+        "No model configured. Set AI_MODEL in .env to a model your server serves, or point "
+        "LLAMA_CPP_URL at a server that answers /v1/models.")
+
+
 def _post_llm(body, timeout=180, retries=3, backoff=30):
+    _resolve_model()
     """POST to llama.cpp with retry + backoff.
     The server is single-slot and shared with other clients (agent sessions);
     a busy server returns 503 or refuses connections. Wait and retry instead
@@ -3326,33 +3361,11 @@ def _batch_translate_dual(texts):
             todo.append(t)
     if trilingual_map:
         print(f"  \u267b\ufe0f Translation cache: {len(trilingual_map)}/{len(unique)} reused, {len(todo)} to translate")
-    he_glossary = """Hebrew terms:
-Annexation → סיפוח (NOT אנקסיה)
-Ceasefire → הפסקת אש
-Mediation → גישור
-Displacement → העתקה
-Normalization → נרמול
-Two-State Solution → פתרון שתי מדינות
-Diplomacy → דיפלומטיה
-Reconstruction → שיקום
-Stabilization → ייצוב
-Framework Agreement → הסכם מסגרת
-Trade Integration → אינטגרציה מסחרית
-Civil Society → החברה האזרחית"""
-
-    ar_glossary = """Arabic terms:
-Annexation → ضم (NOT مرفق)
-Ceasefire → وقف إطلاق النار
-Mediation → وساطة
-Displacement → إزاحة (NOT تشرد)
-Normalization → تطبيع
-Two-State Solution → حل الدولتين
-Diplomacy → دبلوماسية
-Reconstruction → إعادة الإعمار
-Stabilization → استقرار
-Framework Agreement → اتفاقية إطار
-Trade Integration → تكامل تجاري
-Civil Society → المجتمع المدني"""
+    # The vocabulary of a subject is part of a deployment's editorial policy, not part of
+    # the mechanism: it lives in the gitignored prompts.json (see prompts.example.json).
+    _tr_cfg = PROMPTS.get("translation") or {}
+    he_glossary = _tr_cfg.get("he_glossary", "")
+    ar_glossary = _tr_cfg.get("ar_glossary", "")
 
     # A chunk is bounded by count *and* by characters. The model returns both languages
     # for every line, so ten 600-character weekly reviews are a ~12 KB completion — that
@@ -4064,9 +4077,11 @@ def _publish_view(data):
 def _kv_get(key):
     """Read one value from the peace-data namespace (None on any failure)."""
     import urllib.request, urllib.parse
-    kv_id = "badf4fb7acfe4d1c905db77ed8d5e70f"
+    if not CLOUDFLARE_KV_NAMESPACE_ID:
+        return None
     url = (f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT}"
-           f"/storage/kv/namespaces/{kv_id}/values/{urllib.parse.quote(key, safe='')}")
+           f"/storage/kv/namespaces/{CLOUDFLARE_KV_NAMESPACE_ID}"
+           f"/values/{urllib.parse.quote(key, safe='')}")
     try:
         req = urllib.request.Request(url, method="GET")
         req.add_header("Authorization", f"Bearer {CLOUDFLARE_TOKEN}")
@@ -4079,9 +4094,12 @@ def _kv_get(key):
 def _kv_put(key, body, max_retries=3):
     """PUT one value into the peace-data KV namespace. Returns True on success."""
     import urllib.request, urllib.parse
-    kv_id = "badf4fb7acfe4d1c905db77ed8d5e70f"
+    if not CLOUDFLARE_KV_NAMESPACE_ID:
+        print("  ⚠ CLOUDFLARE_KV_NAMESPACE_ID is not set — nothing can be published")
+        return False
     url = (f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT}"
-           f"/storage/kv/namespaces/{kv_id}/values/{urllib.parse.quote(key, safe='')}")
+           f"/storage/kv/namespaces/{CLOUDFLARE_KV_NAMESPACE_ID}"
+           f"/values/{urllib.parse.quote(key, safe='')}")
     for attempt in range(1, max_retries + 1):
         req = urllib.request.Request(url, data=body, method="PUT")
         req.add_header("Authorization", f"Bearer {CLOUDFLARE_TOKEN}")

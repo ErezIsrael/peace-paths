@@ -1,0 +1,22 @@
+{
+  "categories": [
+    {
+      "id": "example-corridor-initiative",
+      "name": "Example Corridor Initiative",
+      "description": "A rail and shipping corridor linking Exampleland to Neighboria, announced at a summit and still in the financing stage.",
+      "icon": "🚂",
+      "phases": [
+        "Announcement",
+        "Negotiation",
+        "Agreement",
+        "Financing",
+        "Construction"
+      ],
+      "keywords": ["corridor", "rail", "shipping", "financing", "transit"]
+    }
+  ],
+  "assignments": {
+    "1": "example-corridor-initiative",
+    "2": "example-corridor-initiative"
+  }
+}

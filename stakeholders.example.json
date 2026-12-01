@@ -1,0 +1,16 @@
+{
+  "example-tracker-id": [
+    {
+      "name": "A. Diplomat",
+      "role": "Minister of Foreign Affairs, Examperia",
+      "email": "press@example.gov",
+      "contact": "https://example.gov/write-to-the-minister"
+    },
+    {
+      "name": "Example Track Two Forum",
+      "role": "backchannel facilitator",
+      "email": "contact@example-forum.org",
+      "contact": "https://example-forum.org/about"
+    }
+  ]
+}

@@ -12,6 +12,8 @@ timeline stops growing, and the page still looks fine.
 Exit code 0 means every contract still holds.
 """
 import importlib.util
+import io
+import json
 import os
 import sys
 
@@ -132,18 +134,69 @@ def main():
     has("non-object answer reported", problems, "not a JSON object")
 
     print("prompt contract")
-    for key in ("narrative_select", "narrative_prose"):
-        prompts = P.load_prompts()
-        if key not in prompts:
-            print(f"  FAIL prompts.json is missing {key}")
-            fails.append(f"prompts:{key}")
-            continue
-        fields = [f for _, f, _, _ in __import__("string").Formatter().parse(prompts[key]["user"]) if f]
-        want = {"narrative_select": ["SOLUTION_NAME", "CURRENT_PHASE", "PHASE_INDEX",
-                                     "PHASE_COUNT", "DIRECTION", "EVENTS_TEXT"],
-                "narrative_prose": ["SOLUTION_NAME", "PREV_LONG_TERM", "MILESTONES_TEXT",
-                                    "WEEKLY_HISTORY_TEXT", "EVENTS_TEXT"]}[key]
-        check(f"{key} asks for exactly its placeholders", fields, want)
+    # Which placeholders each prompt must accept is a fact about the code, not about taste: a
+    # missing or renamed placeholder raises KeyError inside a running pipeline, usually at 2 a.m.
+    want = {
+        "classifier": ["CATEGORIES_BLOCK", "CATEGORY_IDS"],
+        "article_user": ["TITLE", "SOURCE", "SOURCE_PROFILE", "SNIPPET"],
+        "batch_user": ["BATCH_SIZE", "ARTICLES_TEXT", "CATEGORY_IDS"],
+        "phases": ["SOLUTIONS_TEXT"],
+        "narrative_select": ["SOLUTION_NAME", "CURRENT_PHASE", "PHASE_INDEX",
+                             "PHASE_COUNT", "DIRECTION", "EVENTS_TEXT"],
+        "narrative_prose": ["SOLUTION_NAME", "PREV_LONG_TERM", "MILESTONES_TEXT",
+                            "WEEKLY_HISTORY_TEXT", "EVENTS_TEXT"],
+        "research": ["CATEGORY_ID", "CATEGORY_NAME", "CATEGORY_DESCRIPTION",
+                     "CATEGORY_PHASES", "CATEGORY_KEYWORDS", "ARTICLES_TEXT"],
+        "taxonomy": ["CORE_BLOCK", "ARTICLES_TEXT"],
+        "generate_category": ["CATEGORY_NAME"],
+    }
+    # Every prompt key the code actually reads must exist in the built-in defaults and in the
+    # shipped example, and each prompt that goes through .format() must accept exactly the
+    # placeholders the call site passes.
+    import re
+    import string
+    code = io.open(os.path.join(ROOT, "ai-analyze-prod.py"), encoding="utf-8").read()
+    used = sorted(set(re.findall(r'PROMPTS\["([a-z_]+)"\]', code)))
+    check("the built-in prompts cover every key the code reads",
+          sorted(set(P._DEFAULT_PROMPTS) & set(used)), used)
+
+    def renders(label, prompts, key, field, placeholders):
+        """A prompt that raises on .format() is a crash inside a live run, found here instead."""
+        text = prompts[key][field]
+        try:
+            text.format(**{p: "x" for p in placeholders})
+            return "ok"
+        except Exception as e:
+            print(f"  FAIL {label} / {key}.{field} cannot be rendered: {e}")
+            fails.append(f"{label}:{key}:{field}:format")
+            return None
+
+    sources = [("built-in defaults", P._DEFAULT_PROMPTS)]
+    local_prompts = P.load_prompts()
+    if local_prompts is not P._DEFAULT_PROMPTS:
+        sources.append(("prompts.json", local_prompts))
+    example_path = os.path.join(ROOT, "prompts.example.json")
+    if os.path.exists(example_path):
+        with io.open(example_path, encoding="utf-8") as f:
+            sources.append(("prompts.example.json", json.load(f)))
+    for label, prompts in sources:
+        for key, placeholders in want.items():
+            # the classifier is a system prompt with no user turn; the call site puts the article
+            # text in the user message and never formats it
+            field = "system" if key == "classifier" else "user"
+            if key not in prompts or field not in prompts[key]:
+                print(f"  FAIL {label} is missing {key}.{field}")
+                fails.append(f"{label}:{key}:{field}")
+                continue
+            if renders(label, prompts, key, field, placeholders) is None:
+                continue
+            # kwargs are passed by name, so only the set matters, never the order they appear in
+            fields = sorted(f for _, f, _, _ in string.Formatter().parse(prompts[key][field]) if f)
+            check(f"{label} / {key}.{field} accepts exactly its placeholders",
+                  fields, sorted(placeholders))
+        if "translation" in prompts:
+            check(f"{label} / translation has both glossaries",
+                  sorted(prompts["translation"]), ["ar_glossary", "he_glossary"])
 
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     return 1 if fails else 0

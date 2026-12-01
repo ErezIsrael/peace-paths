@@ -107,7 +107,10 @@ def offline_checks():
     eq(counts, {"major": 1, "notable": 2, "minor": 1}, "counts over mixed rows")
 
     # The rubric lives in two places and must say the same thing in both.
-    prompts = json.load(io.open(os.path.join(ROOT, "prompts.json"), encoding="utf-8"))
+    local_prompts = os.path.join(ROOT, "prompts.json")
+    # a clone has no prompts.json (it is local config), so the shipped example is checked instead
+    prompts = json.load(io.open(local_prompts if os.path.exists(local_prompts)
+                                else os.path.join(ROOT, "prompts.example.json"), encoding="utf-8"))
     for key, field in (("classifier", "system"), ("batch_user", "user")):
         txt = prompts[key][field]
         if "signal_score" in txt:
@@ -117,10 +120,13 @@ def offline_checks():
     dflt = P._DEFAULT_PROMPTS["classifier"]["system"]
     if "signal_score" in dflt or "SIGNAL LEVEL RUBRIC" not in dflt:
         fails.append("_DEFAULT_PROMPTS classifier system does not match prompts.json on levels")
-    # The two copies must carry the same tie-breaker, or the server (prompts.json) and a laptop
-    # without it classify different news.
-    shared = ("actions by parties to a war, not decisions about an initiative",
-              "independent. An initiative-tier article can be minor")
+    if "SIGNAL LEVEL RUBRIC" not in P._DEFAULT_PROMPTS["batch_user"]["user"]:
+        fails.append("_DEFAULT_PROMPTS batch_user does not carry the level rubric")
+    # The two copies must carry the same tie-breakers, or the server (local prompts.json) and a
+    # machine without it classify different news. These two are mechanism, not subject matter, so
+    # they belong in the built-in defaults as well as in a deployment's own prompt.
+    shared = ("Violence and casualties are never major on their own",
+              "are independent. An initiative-tier article can be minor")
     for frag in shared:
         if not all(frag in prompts[k][f] for k, f in (("classifier", "system"), ("batch_user", "user")))            or frag not in dflt:
             fails.append(f"rubric fragment missing from one of the prompt copies: {frag!r}")

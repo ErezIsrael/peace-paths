@@ -34,15 +34,15 @@ Each tracked initiative shows where it stands: from active conflict through ceas
 <img src="./assets/readme/architecture.svg" width="100%" alt="Data flow: 75 RSS feeds → keyword filter → LLM classification (llama.cpp) → solution cards with phase/momentum/narrative → data.json → Cloudflare KV → static frontend on Cloudflare Pages">
 
 ```
-75 RSS Feeds → Keyword Filter → LLM (llama.cpp) → Solution Cards → data.json → Cloudflare KV
+RSS feeds (list is local config) → Keyword Filter → LLM (any OpenAI-compatible server) → Solution Cards → data.json → Cloudflare KV
                                                                                       ↓
                                                                             Frontend (Pages)
 ```
 
 | Component | Technology |
 |-----------|------------|
-| AI inference | llama.cpp (self-hosted, local network) |
-| AI model | Configurable via `AI_MODEL` (default: `Qwen3.6-27B`) |
+| AI inference | any OpenAI-compatible server — llama.cpp, vLLM, Ollama, or a hosted API |
+| AI model | `AI_MODEL` env var; if empty the pipeline asks the server what it serves |
 | Frontend | Static HTML/JS/CSS (trilingual) |
 | Data storage | Cloudflare KV (`peace-data`) |
 | Data delivery | Cloudflare Pages Function (`/data.json`) |
@@ -67,27 +67,36 @@ cd peace-paths
 
 # Configure environment
 cp .env.example .env
-# Edit .env: LLAMA_CPP_URL, AI_MODEL, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+# Edit .env: LLAMA_CPP_URL, AI_MODEL, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
+#            CLOUDFLARE_KV_NAMESPACE_ID
 
-# Configure feeds and categories
-cp rss-feeds.example.json rss-feeds.json
-cp categories.example.json categories.json
+# Configure what the site tracks. These files are local config and are not in git; the
+# repository ships a mock for each one. See CONFIG.md for what each file decides.
+cp rss-feeds.example.json rss-feeds.json          # which sources to read
+cp categories.example.json categories.json        # which subjects to track
+cp prompts.example.json prompts.json             # the editorial policy, in words
+cp source-profiles.example.json source-profiles.json   # how each publisher leans
+cp stakeholders.example.json stakeholders.json    # who to contact about each subject
+cp wrangler.example.toml wrangler.toml            # your KV namespace id
 ```
 
 ### Local Development
 
 ```bash
-# Active development (port 8769)
-cd dev-environment && python dev-serve.py
-
-# Test against real AI data (port 8766)
-cd test && python dev-serve.py
+# One local server, on :8766. It serves the real tracked frontend (app/) and reads the real
+# app/data.json, so what you see is what deploys.
+python test/dev-serve.py
 ```
+
+The pipeline reads and writes `app/data.json`, so running the pipeline and then this server shows
+the current data with the current frontend. `PP_DATA_FILE`, `PP_SERVE_DIR` and `PP_SERVED_FROM=snapshot`
+are there to test the stale/snapshot banner against a fixture.
 
 ### Running the AI Pipeline
 
 ```bash
-# Quick update — last 2 hours, merges into existing data
+# Quick update — last 6 hours, merges into existing data (the window overlaps so a skipped run
+# cannot lose news; .state/seen.json keeps already-judged articles from being re-classified)
 python ai-analyze-prod.py --fast
 
 # Full run — 7-day window, overwrites data
@@ -103,8 +112,9 @@ python ai-analyze-prod.py --fast --fetch-only
 ### Deploy Data to Cloudflare KV
 
 ```bash
+# the namespace id is local config: .env → CLOUDFLARE_KV_NAMESPACE_ID (wrangler kv namespace list)
 npx wrangler kv key put "data.json" \
-  --namespace-id=badf4fb7acfe4d1c905db77ed8d5e70f \
+  --namespace-id="$(grep CLOUDFLARE_KV_NAMESPACE_ID .env | cut -d= -f2)" \
   --path="app/data.json" --remote
 ```
 
@@ -126,17 +136,28 @@ Registered via `setup-tasks.ps1` (Windows Task Scheduler).
 ```
 peace-paths/
 ├── ai-analyze-prod.py          # Production AI pipeline (two-pass, trilingual)
-├── categories.json             # Solution categories
-├── rss-feeds.json              # 75 feed URLs
-├── prompts.json                # AI prompts
-├── source-profiles.json        # Source bias mappings
+├── CONFIG.md                   # the local-only config files and their mocks
+├── *.example.json              # mocks: feeds, categories, prompts, source profiles, stakeholders
+├── categories.json             # which subjects are tracked — local only (gitignored)
+├── rss-feeds.json              # which feeds are read — local only
+├── prompts.json                # the editorial policy, in words — local only
+├── source-profiles.json        # publisher lean and region — local only
+├── test/dev-serve.py           # local server on :8766, serves app/
 ├── app/                        # Live frontend → GitHub → Cloudflare Pages
 │   ├── index.html              # lang="he" dir="rtl"
 │   ├── app.js                  # Frontend logic
 │   ├── styles.css              # Alternating card colors, narratives
-│   └── translations.json       # Trilingual UI strings
+│   ├── translations.json       # Trilingual UI strings
+│   ├── robots.txt              # crawler policy + sitemap pointer
+│   ├── _routes.json            # which paths Pages Functions handle
+│   └── data.json               # generated — local memory, uploaded to KV, never committed
 ├── functions/
-│   └── data.json.js            # Pages Function — serves from KV
+│   ├── data.json.js            # serves data.json from KV, falls back to the last good publish
+│   ├── health.json.js          # the pipeline's own report: last run, feeds, AI stage counters
+│   ├── events/[id].json.js     # a tracker's full event archive, on demand
+│   ├── s/[id].js               # server-rendered history page per tracker
+│   └── sitemap.xml.js          # home + every tracker × 3 languages, derived from the payload
+├── tools/                      # the runnable checks: test-functions.mjs, check-*.py, eval-*.py
 └── admin/                      # Admin panel (local only)
 ```
 

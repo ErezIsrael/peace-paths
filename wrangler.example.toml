@@ -1,0 +1,13 @@
+#:schema node_modules/wrangler/config-schema.json
+# Copy to wrangler.toml and put your own KV namespace id in it.
+# The id identifies one deployment's namespace, so it is not kept in git; the pipeline reads
+# the same value from CLOUDFLARE_KV_NAMESPACE_ID in .env. For a git-integrated Pages project the
+# binding itself is configured in the Cloudflare dashboard (Settings -> Bindings), and the binding
+# name below must match the `env.<binding>` used in functions/.
+name = "peace-paths"
+compatibility_date = "2026-05-20"
+pages_build_output_dir = "app"
+
+[[kv_namespaces]]
+binding = "peace_data"
+id = "replace-with-your-namespace-id"

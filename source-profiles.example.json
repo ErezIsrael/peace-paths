@@ -1,0 +1,18 @@
+{
+  "Example Daily": {
+    "lean": "center-right",
+    "region": "exampleland"
+  },
+  "Example Wire": {
+    "lean": "wire-service",
+    "region": "global"
+  },
+  "Example State Broadcast": {
+    "lean": "state-owned",
+    "region": "exampleland"
+  },
+  "Example Rights Monitor": {
+    "lean": "advocacy-human-rights",
+    "region": "region-name"
+  }
+}

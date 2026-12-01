@@ -76,12 +76,19 @@ which made every verification run against it meaningless. Point it elsewhere wit
 ```
 peace-paths/
 ├── ai-analyze-prod.py      # Production pipeline (two-pass, trilingual, narratives)
-├── categories.json         # AI solution categories (7) — committed
-├── rss-feeds.json          # Active feed URLs (72) — committed
-├── rss-feeds.retired.json  # Feeds removed for silence/errors, with reasons
-├── prompts.json            # AI prompts (committed)
-├── source-profiles.json    # Source bias mappings (committed)
-├── .env                    # Secrets (gitignored)
+├── CONFIG.md               # What the local-only config files are for, and their examples
+├── *.example.json          # Mocks: categories, taxonomy, stakeholders, source profiles, feeds, prompts
+├── categories.json         # which subjects this site tracks — LOCAL ONLY (gitignored)
+├── rss-feeds.json          # which feeds are read — LOCAL ONLY (gitignored)
+├── rss-feeds.retired.json  # feeds removed for silence/errors — LOCAL ONLY
+├── prompts.json            # the editorial policy in words — LOCAL ONLY (gitignored)
+├── source-profiles.json    # publisher lean/region — LOCAL ONLY (gitignored)
+├── stakeholders.json       # per-subject contacts — LOCAL ONLY (gitignored)
+├── taxonomy.json           # --review-taxonomy output — LOCAL ONLY (gitignored)
+├── wrangler.toml           # KV namespace id for local wrangler use — LOCAL ONLY
+├── sync-local-config.sh    # pushes the local config to the update server (git does not carry it)
+├── .env                    # URLs, ids, tokens (gitignored)
+├── local-config/           # the operator's working copies of the above (gitignored)
 ├── app/                    # LIVE frontend (committed → GitHub → Pages)
 │   ├── index.html          # lang="he" dir="rtl"
 │   ├── app.js              # Frontend logic (default: Hebrew)
@@ -109,15 +116,15 @@ peace-paths/
 
 | Item | Value |
 |------|-------|
-| RSS feeds | 72 active in `rss-feeds.json`; 17 retired in `rss-feeds.retired.json` |
+| RSS feeds | 72 active in `rss-feeds.json` (local only); 17 retired in `rss-feeds.retired.json` |
 | Classification | Two-pass hybrid: keyword filter + batch LLM (size 25) |
-| LLM | llama.cpp at local network — set via `LLAMA_CPP_URL` env var |
-| AI model | Configurable via `AI_MODEL` env var (default: `Qwen3.6-27B`) |
-| Translation | LLM-based with domain glossary (`_batch_translate_dual`) |
-| Categories | Defined in `categories.json` (committed) |
-| KV namespace | `peace-data` (`badf4fb7acfe4d1c905db77ed8d5e70f`) |
+| LLM | any OpenAI-compatible server — `LLAMA_CPP_URL` env var, server root, no address in git |
+| AI model | `AI_MODEL` env var; if empty, `_resolve_model()` asks the server (`/v1/models`) and prints its choice. No model name is baked into the code |
+| Translation | LLM-based; the Hebrew/Arabic term lists are `prompts.json → translation.he_glossary` / `.ar_glossary` (local only) |
+| Categories | `categories.json` (local only) — see `categories.example.json` |
+| KV namespace | `peace-data`; the id is local config — `CLOUDFLARE_KV_NAMESPACE_ID` in `.env`, and `wrangler.toml` (gitignored) |
 | Default language | Hebrew (RTL) |
-| Env vars | `LLAMA_CPP_URL`, `AI_MODEL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| Env vars | `LLAMA_CPP_URL`, `AI_MODEL`, `LLAMA_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_KV_NAMESPACE_ID` |
 | Published payload | KV holds the **publish view** of `app/data.json` (AI 2.2.0 `_publish_view()`): compact JSON, fields the UI never reads dropped, `recentEvents` (40 newest, tagged with `solutionId`) for the activity feed, and only 2 recent events per solution inline. ~115 KB raw / ~36 KB brotli. The local file stays the long-term memory (~450 KB) and is deliberately larger. |
 | Event archives | Each solution's full event history is a separate KV key `events/<id>.json`, fetched on demand by the card's "📂 כל האירועים (N)" layer and served by `functions/events/[id].json.js` (id validated against `^[a-z0-9][a-z0-9-]{0,79}$`). The frontend only asks when `data.eventsFiles` is true, which the pipeline sets only after every file uploaded. |
 | `/data.json` caching | Served by `functions/data.json.js` with KV `cacheTtl: 60` + cacheable response headers. `no-store` there would mean an origin KV read per view. (The CDN itself does not cache Pages Function responses on this plan.) |
@@ -157,7 +164,8 @@ python ai-analyze-prod.py --fast --fetch-only
 
 Deploy data to KV:
 ```bash
-npx wrangler kv key put "data.json" --namespace-id=badf4fb7acfe4d1c905db77ed8d5e70f --path="app/data.json" --remote
+# the namespace id is local config: .env → CLOUDFLARE_KV_NAMESPACE_ID
+npx wrangler kv key put "data.json" --namespace-id="$(grep CLOUDFLARE_KV_NAMESPACE_ID .env | cut -d= -f2)" --path="app/data.json" --remote
 ```
 
 ---
@@ -214,18 +222,26 @@ ssh erez@<AI_SERVER_IP> "~/peace-paths/start-updates.sh"
 ### Deploying pipeline changes to the server — git, not scp
 
 Both update services run `git pull --ff-only origin main` as `ExecStartPre` before the
-pipeline starts, so **committing and pushing deploys** `ai-analyze-prod.py`, `prompts.json`,
-`rss-feeds.json`, `categories.json`, etc. No `scp` step.
+pipeline starts, so **committing and pushing deploys the code**: `ai-analyze-prod.py`, `app/`,
+`functions/`, `tools/`.
+
+The **local config does not travel through git** (see `CONFIG.md`): `prompts.json`,
+`categories.json`, `rss-feeds.json`, `source-profiles.json`, `stakeholders.json`, `taxonomy.json`.
+Push them with `sync-local-config.sh` after editing them:
 
 ```bash
+PP_SERVER=erez@<AI_SERVER_IP> ./sync-local-config.sh      # the address is not kept in git
 git add -A && git commit -m "..." && git push origin main      # live on next run
 ssh erez@<AI_SERVER_IP> "cd ~/peace-paths && git pull --ff-only origin main"   # or take effect now
 ```
 
 Rules that keep this working:
 - **Never edit files on the server by hand** — the pull is `--ff-only` and a local edit will
-  block it. The last known-good copy of the runtime state is in `~/peace-paths-presync/`
-  (`app/data.json`, `categories.json`, `rss-feeds.json`).
+  block it. The last known-good copy of the runtime state is in `~/peace-paths-presync/`;
+  the operator's copy of the local config is in `~/peace-paths-local/` on the server and
+  `local-config/` on the laptop.
+- **A `git pull` deletes files that git stopped tracking.** If a config file has just been
+  untracked, restore it on the server from `~/peace-paths-local/` immediately after the pull.
 - `app/data.json` on the server is the pipeline's **long-term memory** (milestones, weekly
   history, narratives). It is gitignored and must never be deleted or overwritten by a sync.
 - To change the schedule/units: edit `~/.config/systemd/user/peace-paths-{fast,daily}.{service,timer}`
@@ -349,8 +365,13 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   is called without `solution_contexts` in `main()`. Injecting them made a mislabelled bucket recruit
   more of the same (measured: the Costa Rica/Albanese saga reproduced 8/8). Phase and narrative
   prompts may still use context.
-- **Scope rules live in `prompts.json` *and* `_DEFAULT_PROMPTS`.** Keep them in sync — a missing
-  `prompts.json` silently reverts to the topic-matching prompt that produced the drift.
+- **The editorial policy is in `prompts.json`, which is local config; the mechanism is in
+  `_DEFAULT_PROMPTS`, which is in git.** The built-in prompts state the output contract, the tier
+  definition and the signal rubric, and no opinion about which news matters — a machine without
+  `prompts.json` runs, but classifies by the contract alone, and `load_prompts()` prints that fact
+  instead of staying quiet. Keep the shared invariants (the rubric wording, the tier/level
+  independence sentence) identical in both copies; `tools/check-signal-levels.py` and
+  `tools/check-narrative-contract.py` check the local file, the example and the built-in defaults.
 - **Archive resolution:** `_dedupe_events` (threshold 0.55, 8-day window, entity gate) runs on **every**
   mode right after clustering *and* when fast runs merge into memory — it used to run only on the merge
   path, so the daily re-introduced duplicates on every overwrite. Three properties the measurement
@@ -443,12 +464,13 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   a derived ranking weight from `SIGNAL_VALUE` (`_signal_of` writes the level first and the number
   second — never the other way round) and is dropped from attestation entries by
   `_DROP_ATTESTATION`. Do not reintroduce a numeric grade in a prompt or in the UI.
-- **The rubric lives in two places and must say the same thing in both** (`prompts.json`
+- **The rubric lives in two places and must say the same thing in both** (local `prompts.json`
   `classifier.system` + `batch_user.user`, and `_DEFAULT_PROMPTS` in `ai-analyze-prod.py`). The
-  server reads `prompts.json`; a laptop without it reads `_DEFAULT_PROMPTS` — drift means the two
-  classify different news. `python tools/check-signal-levels.py` asserts the helpers, the contract
-  strings in both copies, and that `signal_level` is neither dropped from published rows nor
-  carried on attestations. `--live` sends the anchor headlines through the router.
+  servers read their local `prompts.json`; a machine without one reads the built-in defaults —
+  drift means the two classify different news. `python tools/check-signal-levels.py` asserts the
+  helpers, the rubric marker and the shared tie-breaker sentences in all three prompt copies, and
+  that `signal_level` is neither dropped from published rows nor carried on attestations.
+  `--live` sends the anchor headlines through the router.
 - **A `[context]` verdict can never be `major`.** The prompt says it and `_signal_of` enforces it,
   because prompts.json is editable by anyone and the reader's card is not. Measured while writing
   the tie-breaker sentence: the model alone promoted "Two Italians killed in Iranian drone attack
@@ -508,13 +530,16 @@ change. Scope judging moves ±2 points between runs at temperature 0.
   were five outlets' versions of one cabinet decision; the card now shows two, plus two developments
   it had not shown. `keyEventDupes` counts the folds. Lexical similarity alone cannot do this — the
   six live phrasings score 0.22-0.51 against each other.
-- **Prompt placeholders are asserted, not assumed.** `_DEFAULT_PROMPTS["phases"]` carried single
-  braces inside a `.format()` string and would have raised `KeyError('"solution-id"')` had
-  `prompts.json` ever been missing. Any new prompt literal that is `.format()`ed must double its
-  braces, and `tools/check-narrative-contract.py` checks each prompt's placeholder set.
-- **Keep `prompts.json` and `_DEFAULT_PROMPTS` in sync** (same rule as the classifier): the narrative
-  split lives in both, and `prompts.json` no longer carries a `narrative` key — a stale entry there
-  would look like a live prompt that the code ignores.
+- **Prompt placeholders are asserted, not assumed.** Four of the previous built-in prompts
+  (`article_user`, `taxonomy`, `research`, `generate_category`) carried single braces inside a
+  `.format()` string and would have raised `KeyError` had `prompts.json` ever been missing — the
+  one literal that was known-bad (`phases`) was only the visible one. Any new prompt literal that
+  is `.format()`ed must double its braces, and `tools/check-narrative-contract.py` now *renders*
+  every prompt with the placeholders its call site passes, for the built-in defaults, the local
+  `prompts.json` and `prompts.example.json`.
+- **Keep `prompts.json`, `prompts.example.json` and `_DEFAULT_PROMPTS` aligned on contract** (same
+  rule as the classifier): the narrative split lives in all three, and none of them carries a
+  `narrative` key — a stale entry there would look like a live prompt that the code ignores.
 
 ### Pipeline runtime state (`.state/`, gitignored, server-owned)
 
@@ -550,14 +575,20 @@ The `auto-fast-update.bat`, `auto-daily-update.bat`, and `setup-tasks.ps1` files
 
 ## Env Setup
 
-Copy `.env.example` → `.env` and fill in:
+Copy `.env.example` → `.env` and fill in (nothing personal or machine-specific is in git):
 
 | Variable | Description |
 |----------|-------------|
-| `LLAMA_CPP_URL` | llama.cpp server URL (`http://<IP>:8080`) |
-| `AI_MODEL` | Model name |
+| `LLAMA_CPP_URL` | any OpenAI-compatible server root, e.g. `http://your-host:8080` — the code appends `/v1/chat/completions` and `/v1/models` |
+| `LLAMA_API_KEY` | optional bearer token |
+| `AI_MODEL` | model to ask for; empty means ask the server what it serves |
 | `CLOUDFLARE_API_TOKEN` | Token with KV + Pages permissions |
 | `CLOUDFLARE_ACCOUNT_ID` | Numeric account ID |
+| `CLOUDFLARE_KV_NAMESPACE_ID` | the KV namespace this deployment writes (`wrangler kv namespace list`) |
+
+Then copy each `*.example.*` file to its real name (`prompts.example.json` → `prompts.json`,
+`categories.example.json` → `categories.json`, …) and edit it. `CONFIG.md` lists what each one
+decides.
 
 ---
 
@@ -567,7 +598,9 @@ Copy `.env.example` → `.env` and fill in:
    errors) and the `X-Peace-Paths-Data` header on `/data.json` (`kv` | `snapshot` | `none`). Upload
    `data.json` to KV if the payload itself is missing — the pipeline snapshots the old one automatically.
 2. **AI failing?** Verify `LLAMA_CPP_URL` in `.env` → reachable llama.cpp server.
-3. **Wrong translations?** Check `_batch_translate_dual` glossary in pipeline.
+3. **Wrong translations?** The Hebrew/Arabic term lists are `prompts.json → translation.he_glossary`
+   and `.ar_glossary` (local config); `_batch_translate_dual` reads them. The health report's
+   `aiHealth.translation` says how many batches fell back to one-line translation.
 4. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
 5. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
 6. **Frontend broken?** Commit + push to GitHub → auto-deploys.
