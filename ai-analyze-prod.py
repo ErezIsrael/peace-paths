@@ -3675,11 +3675,13 @@ def _validate_and_fix_data(data):
             sol['name'] = _fix_trilingual(name)
 
         # A phase label is a reader-facing word that survives runs (a kept phase is not regenerated),
-        # so a calque that entered once stays on the page. Terms are enforced here without the
-        # English-as-fallback copy: an English label on a Hebrew page is worse than no label.
+        # so a calque that entered once stays on the page. The shape is flat — {en, he, ar} per phase,
+        # which is what the phases prompt emits and what the live payload carries — and terms are
+        # enforced without the English-as-fallback copy: an English label on a Hebrew page is worse
+        # than no label.
         for ph in sol.get('phases') or []:
-            if isinstance(ph, dict) and isinstance(ph.get('label'), dict):
-                ph['label'] = _repair_terms(ph['label'])
+            if isinstance(ph, dict):
+                _repair_terms(ph)
 
         # Fix events
         for ev in sol.get('events', []):

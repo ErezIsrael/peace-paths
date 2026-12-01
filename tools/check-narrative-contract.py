@@ -244,6 +244,33 @@ def main():
     yes("the fallback ask is shorter than a configured one", len(ask_bare) < len(ask),
         f"{len(ask_bare)} vs {len(ask)} chars")
 
+    print("a kept phase label gets the site's terms, in the shape the payload really has")
+    rep = P.load_vocabulary()["calque_repairs"]
+    if rep.get("he") and rep.get("ar"):
+        src_he, dst_he = rep["he"][0]
+        src_ar, dst_ar = rep["ar"][0]
+        sample = {"solutions": [{
+            "name": {"en": "Annexation debate", "he": "shinui al " + src_he, "ar": ""},
+            "phases": [{"en": "Annexation plan", "he": "tkhnit " + src_he, "ar": "khtt " + src_ar}],
+            "events": [],
+            "narrative": {"longTerm": {"en": "x", "he": "y", "ar": "z"},
+                          "keyEvents": [], "keyOpinions": [], "shifts": []},
+        }]}
+        P._validate_and_fix_data(sample)
+        ph = sample["solutions"][0]["phases"][0]
+        yes("phase labels are flat {en, he, ar} dicts, the shape the published payload carries",
+            sorted(ph) == ["ar", "en", "he"], str(sorted(ph)))
+        yes("the Hebrew phase label no longer carries the forbidden term", src_he not in ph["he"],
+            ph["he"])
+        yes("the Arabic phase label no longer carries the forbidden term", src_ar not in ph["ar"],
+            ph["ar"])
+        yes("both labels carry the site's word instead", dst_he in ph["he"] and dst_ar in ph["ar"],
+            f"{ph['he']} | {ph['ar']}")
+        yes("the labels were not replaced by their English", ph["he"] != ph["en"] and ph["ar"] != ph["en"],
+            f"{ph['he']} | {ph['ar']}")
+    else:
+        print("  skip  this site configures no calque_repairs, so there is no term to enforce")
+
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     return 1 if fails else 0
 
