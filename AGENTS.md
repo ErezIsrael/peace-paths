@@ -383,7 +383,7 @@ Rules that keep this working:
   old JS/CSS.
 - **Server deploys:** a file that exists *untracked* on the server and becomes tracked in the repo
   makes `git pull --ff-only` print `Aborting` and leave the tree behind (seen with
-  `MIGRATION-PLAN.md`, whose bytes matched the committed copy). When a deploy appears to no-op, check
+  a documentation file since removed from the tree, whose bytes matched the committed copy). When a deploy appears to no-op, check
   `git status` and `git rev-parse --short HEAD` on the server.
 
 ### Content invariants (measured with `tools/eval-content.py`, do not regress silently)
@@ -605,7 +605,7 @@ The pipeline uses a lock file (`.locks/ai-update.lock`) to prevent concurrent ru
 
 The old Windows Task Scheduler tasks (`PeacePaths-FastUpdate`, `PeacePaths-DailyUpdate`) on this laptop are **no longer used**.
 They were disabled because this laptop is off most of the time.
-The `auto-fast-update.bat`, `auto-daily-update.bat`, and `setup-tasks.ps1` files are kept for reference only.
+`auto-fast-update.bat`, `auto-daily-update.bat` and `setup-tasks.ps1` were removed from the tree on 2026-12-02 — a clone should not open with scripts that schedule work on a machine that no longer runs it. `git log --diff-filter=D --name-only` finds their bytes.
 
 ---
 

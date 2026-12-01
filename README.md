@@ -122,12 +122,21 @@ npx wrangler kv key put "data.json" \
 
 ## Automated Updates
 
-| Task | Schedule | Script |
-|------|----------|--------|
-| `PeacePaths-FastUpdate` | Every hour | `auto-fast-update.bat` |
-| `PeacePaths-DailyUpdate` | Daily at 2 AM | `auto-daily-update.bat` |
+The updates run on the machine that hosts the model, as user-level systemd timers — not on the
+laptop a clone runs from:
 
-Registered via `setup-tasks.ps1` (Windows Task Scheduler).
+| Timer | Schedule | Service |
+|-------|----------|---------|
+| `peace-paths-fast.timer` | every 2 h, 07:00–21:00, plus 01:00 and 05:00, ±10 min jitter | `peace-paths-fast.service` (15 min timeout) |
+| `peace-paths-daily.timer` | daily at 02:00 | `peace-paths-daily.service` (4 h timeout) |
+
+```bash
+ssh "$PT_AI_SERVER" "systemctl --user list-timers --all | grep peace"      # what is scheduled
+ssh "$PT_AI_SERVER" "journalctl --user -u peace-paths-fast.service -n 40"  # what it did
+```
+
+`PT_AI_SERVER` is this deployment's `user@host`, set in `.env` (see `CONFIG.md`). The Windows Task
+Scheduler scripts that used to live in this tree are gone; the timers above replaced them.
 
 ---
 
