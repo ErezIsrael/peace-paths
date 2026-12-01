@@ -21,8 +21,8 @@ Pipeline:
                                           [data.json -> KV]
 
 Modes:
-  --fast   — Hourly: fetch recent articles (last 2h), merge into existing solutions.json
-  --daily  — Daily: full fetch (7-day window), overwrite solutions.json
+  --fast   — Hourly: fetch recent articles, merge into the published app/data.json
+  --daily  — Daily: full fetch (7-day window), overwrite app/data.json
   --narrative — Force narrative rewrite (overrides auto-trigger)
   (default) — Same as --daily
 
@@ -127,7 +127,9 @@ CLOUDFLARE_KV_NAMESPACE_ID = os.getenv("CLOUDFLARE_KV_NAMESPACE_ID", "")
 AI_MODEL = os.getenv("AI_MODEL", "")
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
-DATA_FILE = os.path.join(DATA_DIR, "solutions.json")
+# One local artifact: app/data.json, the same payload KV serves. The pipeline used to write
+# app/solutions.json too — an events-only copy of the same data that nothing read, 1 MB printed
+# into the web directory on every run.
 DATA_JSON_FILE = os.path.join(DATA_DIR, "data.json")
 TAXONOMY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "taxonomy.json")
 STAGING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "staging")
@@ -5196,10 +5198,9 @@ def _save_stage(name, data):
 
 
 def _load_existing_data():
-    if not os.path.exists(DATA_FILE) and not os.path.exists(DATA_JSON_FILE):
+    if not os.path.exists(DATA_JSON_FILE):
         return None
-    # Prefer data.json (has narratives) over solutions.json (events-only)
-    target = DATA_JSON_FILE if os.path.exists(DATA_JSON_FILE) else DATA_FILE
+    target = DATA_JSON_FILE
     try:
         with open(target, "r", encoding="utf-8") as f:
             return json.load(f)
@@ -5558,11 +5559,9 @@ def main():
     
     # Write local files
     os.makedirs(DATA_DIR, exist_ok=True)
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
     with open(DATA_JSON_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-    print(f"\n✓ Written to {DATA_FILE} and {DATA_JSON_FILE}")
+    print(f"\n✓ Written to {DATA_JSON_FILE}")
     
     # Upload to KV
     _write_heartbeat(os.getpid(), mode, "uploading")
