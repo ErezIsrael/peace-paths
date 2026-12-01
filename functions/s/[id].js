@@ -95,6 +95,8 @@ const FALLBACK = {
     weeklyReview: "סיכום שבועי",
     initiativeWord: "ביוזמה",
     contextWord: "בהקשר",
+    archiveNoSteps: "אף אחד מן הדיווחים כאן אינו צעד ביוזמה עצמה — אלה האירועים שסביבה.",
+    archiveDayReports: "דיווחים באותו יום",
     contextBadge: "הקשר",
     sourceMixPublishers: "מערכות דיווח",
     sourceMixAttested: "אושר בידי מערכה נוספת",
@@ -113,6 +115,8 @@ const FALLBACK = {
     weeklyReview: "Weekly review",
     initiativeWord: "of the initiative",
     contextWord: "context",
+    archiveNoSteps: "None of these reports is a step in the initiative itself — they are the events around it.",
+    archiveDayReports: "reports that day",
     contextBadge: "context",
     sourceMixPublishers: "reporting outlets",
     sourceMixAttested: "confirmed by another outlet",
@@ -131,6 +135,8 @@ const FALLBACK = {
     weeklyReview: "مراجعة أسبوعية",
     initiativeWord: "من المبادرة",
     contextWord: "سياق",
+    archiveNoSteps: "لا شيء من التقارير هنا خطوة في المبادرة ذاتها — إنها الأحداث المحيطة بها.",
+    archiveDayReports: "تقارير في ذلك اليوم",
     contextBadge: "سياق",
     sourceMixPublishers: "وسائل نقل",
     sourceMixAttested: "أكّدتها وسيلة أخرى",
@@ -278,7 +284,23 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
        </ol>`
     : "";
 
+  // One day can be nearly the whole archive (the annexation tracker published 76 of its 86 rows
+  // on 2026-12-01), and a list of rows with a date on each one does not show that. A header marks a
+  // day only when it is actually crowded, so a quiet archive is not interrupted.
+  const dayCount = {};
+  events.forEach((ev) => {
+    const k = String(ev.date || "").slice(0, 10);
+    if (k) dayCount[k] = (dayCount[k] || 0) + 1;
+  });
+  const DAY_SPLIT = 8;
+  const seenDay = {};
   const rows = events.map((ev) => {
+    const dayKey = String(ev.date || "").slice(0, 10);
+    const crowding = (dayCount[dayKey] || 0) >= DAY_SPLIT && dayKey && !seenDay[dayKey]
+      ? `<li class="lc-archive-day">${esc(fmtDate(dayKey, lang))} <bdi>${dayCount[dayKey]}</bdi> ` +
+        `${esc(t.archiveDayReports)}</li>`
+      : "";
+    if (dayKey) seenDay[dayKey] = true;
     const lvl = ["major", "notable", "minor"].includes(ev.signal_level) ? ev.signal_level : null;
     const att = (ev.attestations || []).length;
     const title = pickText(ev.text || ev.title, lang);
@@ -286,7 +308,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
     const link = ev.link
       ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener nofollow" class="lc-event-title">${esc(title)}</a>`
       : `<span class="lc-event-title">${esc(title)}</span>`;
-    return `<li class="lc-event-item">
+    return crowding + `<li class="lc-event-item">
       <span class="lc-event-date">${esc(fmtDate(ev.date, lang))}</span>
       <span class="type-badge type-${esc(ev.type || "reporting")}">${esc(t[ev.type] || ev.type || "")}</span>
       ${lvl ? `<span class="lc-signal lc-sig-${lvl}">${esc(levels[lvl] || lvl)}</span>` : ""}
@@ -384,7 +406,9 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
                 </div>
                 ${evidence}
                 ${t.signalRubric ? `<p class="lc-level-legend">${esc(t.signalRubric)}</p>` : ""}
-                <p class="lc-archive-note">${esc(initiativeCount)} ${esc(t.initiativeWord)} · ${esc(contextCount)} ${esc(t.contextWord)} — ${esc(t.archiveNote)}</p>
+                ${initiativeCount === 0 && contextCount > 0
+                  ? `<p class="lc-archive-note lc-archive-nosteps">${esc(t.archiveNoSteps)}</p>`
+                  : `<p class="lc-archive-note">${esc(initiativeCount)} ${esc(t.initiativeWord)} · ${esc(contextCount)} ${esc(t.contextWord)} — ${esc(t.archiveNote)}</p>`}
                 ${timeline}
                 ${weekly}
                 ${alsoIn}

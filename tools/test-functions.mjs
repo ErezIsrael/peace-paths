@@ -210,6 +210,36 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
         !html.includes("<script>alert(1)") && html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"),
         "a headline containing a script tag cannot execute");
 
+  // A week can be all context and one day can be nearly the whole archive. Both facts are the
+  // pipeline's to state, and the page states them: an empty initiative count becomes a sentence
+  // rather than "0 of 9", and a crowded day gets a header instead of nine dates in a row.
+  const crowdEvents = Array.from({ length: 9 }, (_, i) => ({
+    text: { en: `Settlers attack in village ${i + 1}`, he: `התקפת מתנחלים ביישוב ${i + 1}` },
+    date: `2026-12-01T${String(6 + i).padStart(2, "0")}:00:00+00:00`,
+    source: `Paper ${i + 1}`, link: `https://example.test/c${i}`, tier: "context",
+    signal_level: "notable", type: "reporting",
+  }));
+  const crowdSol = {
+    id: "west-bank-annexation", name: { en: "Annexation", he: "סיפוח" }, icon: "🏗",
+    initiativeCount: 0, contextCount: 9, eventCount: 9, events: crowdEvents.slice(0, 2),
+  };
+  const crowdPayload = JSON.stringify({ meta: META, lastUpdated: "2026-12-01T18:00:00+00:00",
+                                        solutions: [crowdSol] });
+  const crowdArchive = JSON.stringify({ solutionId: "west-bank-annexation", total: 9,
+                                        events: crowdEvents, milestones: [], weeklyHistory: [] });
+  const crowdStore = { "data.json": crowdPayload,
+                       "events/west-bank-annexation.json": crowdArchive };
+  const crowd = await solutionPage(pageCtx("west-bank-annexation", "", crowdStore));
+  const crowdHtml = await crowd.text();
+  check("/s/<id> says out loud when the week held no step in the initiative",
+        crowd.status === 200 && crowdHtml.includes("lc-archive-nosteps") &&
+        crowdHtml.includes("אף אחד מן הדיווחים כאן אינו צעד ביוזמה עצמה") &&
+        !crowdHtml.includes("התפתעויות הנוגעות ליוזמה עצמה מסומנות"),
+        "the \"0 initiative · 9 context\" line is replaced by one sentence");
+  check("/s/<id> marks a day that carries most of the archive",
+        crowdHtml.includes("lc-archive-day") && /<bdi>9<\/bdi>/.test(crowdHtml),
+        "one header counting nine reports on one date");
+
   const ar = await solutionPage(pageCtx("geneva-initiative", "?lang=ar", store));
   const arHtml = await ar.text();
   check("/s/<id>?lang=ar", ar.status === 200 && arHtml.includes('<html lang="ar" dir="rtl">') &&

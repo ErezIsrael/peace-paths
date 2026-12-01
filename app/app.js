@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.9.1';
+const APP_VERSION = 'v0.9.2';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -735,13 +735,40 @@ function archiveSharedLine(solution, names) {
     `</div>`;
 }
 
-// The archive mixes the initiative's own developments with the war around it; the split
-// belongs at the top of the list, not buried in a tooltip.
+// The archive mixes the initiative's own developments with the news around it; the split
+// belongs at the top of the list, not buried in a tooltip. A tracker with no initiative rows
+// says so in one sentence rather than showing "0 of 86" and leaving the reader to do the maths.
 function archiveTierNote(list) {
   const init = list.filter(ev => ev.tier === 'initiative').length;
   const ctx = list.length - init;
-  if (!init || !ctx) return '';
+  if (!ctx) return '';
+  if (!init) return `<div class="lc-archive-note lc-archive-nosteps">${esc(t('archiveNoSteps'))}</div>`;
   return `<div class="lc-archive-note">${init} ${esc(t('initiativeWord'))} · ${ctx} ${esc(t('contextWord'))}</div>`;
+}
+
+// A day can carry most of a tracker's archive: on 2026-12-01 the annexation tracker published 76
+// of its 86 rows, and a reader scrolling that list has no idea where one day ends. A header is
+// inserted only where a day is actually busy, so a normal archive is not interrupted.
+const ARCHIVE_DAY_SPLIT = 8;
+
+function archiveDayHeader(dateKey, n) {
+  if (!dateKey) return '';
+  return '<div class="lc-archive-day">' + esc(formatTime(dateKey + 'T00:00:00Z')) +
+         ' · <bdi>' + n + '</bdi> ' + esc(t('archiveDayReports')) + '</div>';
+}
+
+function archiveRows(solution, list, names) {
+  const out = [];
+  let i = 0;
+  while (i < list.length) {
+    const key = (list[i].date || '').slice(0, 10);
+    let j = i;
+    while (j < list.length && (list[j].date || '').slice(0, 10) === key) j++;
+    if (j - i >= ARCHIVE_DAY_SPLIT) out.push(archiveDayHeader(key, j - i));
+    for (let k = i; k < j; k++) out.push(archiveEventRow({ ...list[k], solutionId: solution.id }, names));
+    i = j;
+  }
+  return out;
 }
 
 // The archive used to be only a list of reports. The pipeline keeps a milestone timeline
@@ -774,7 +801,7 @@ function archiveHtml(solution, arc) {
   const list = arc.events || [];
   const names = trackerNames();
   return archiveTimeline(arc) + archiveTierNote(list) + archiveSharedLine(solution, names) +
-    list.map(ev => archiveEventRow({ ...ev, solutionId: solution.id }, names)).join('');
+    archiveRows(solution, list, names).join('');
 }
 
 function buildArchiveLayer(solution) {
