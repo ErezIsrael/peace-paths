@@ -34,11 +34,13 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import ptconfig  # which config this checkout can read: local files, or the shipped examples
 SOLUTIONS_URL = "https://peace-paths.pages.dev/data.json"
 ARCHIVE_URL = "https://peace-paths.pages.dev/events/{}.json"
 
 TRACKER_PREFIX = re.compile(r"^\s*[-\[({|]?\s*(live|live updates|live blog|watch|report|"
-                            r"video|analysis|opinion|preview|breaking|developing)\s*[:||-]", re.I)
+                            r"video|analysis|opinion|preview|breaking|developing)\s*[:|\-]", re.I)
 OUTLET_SUFFIX = re.compile(r"\s[-–—|]\s?[A-Za-z0-9' .&,#-]{2,30}$")
 ROUNDUP = re.compile(r"\b\d{1,2}/\d{1,2}\s+links\b|links pt\d|\broundup\b", re.I)
 TICKER = re.compile(r"^[A-Z]{2,6}\.\s|#[A-Za-z]+News|\bPTV\b")
@@ -49,6 +51,7 @@ def load_pipeline():
                                                   os.path.join(ROOT, "ai-analyze-prod.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    ptconfig.point_at_config(mod, quiet=True)
     return mod
 
 
@@ -169,6 +172,29 @@ def _fold_score(score, tier=None):
     return "notable" if s >= 5 else "minor"
 
 
+def scope_judge_chunked(mod, name, description, events, reading, chunk=25):
+    """Judge in chunks of 25 and merge.
+
+    A single 114-row list invites the degenerate answer — every id in whichever array the model writes
+    first — and the first version of this tool read that as a clean verdict. Numbering restarts per
+    chunk, so a short answer about 25 rows is a short answer, not a truncated one.
+    """
+    ins, off = set(), set()
+    for start in range(0, len(events), chunk):
+        part = events[start:start + chunk]
+        got = scope_judge(mod, name, description, part, reading)
+        if got is None:
+            return None
+        a, b = got
+        for i in a:
+            if 1 <= i <= len(part):
+                ins.add(start + i)
+        for i in b:
+            if 1 <= i <= len(part):
+                off.add(start + i)
+    return sorted(ins), sorted(off)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", help="JSON: {solutions: {id: [events]}} or {id: [events]}")
@@ -184,8 +210,11 @@ def main():
     else:
         archives = fetch_live()
 
-    cats = json.load(io.open(os.path.join(ROOT, "categories.json"), encoding="utf-8"))
+    cats_path, cats_mock = ptconfig.resolve("categories.json")
+    cats = json.load(io.open(cats_path, encoding="utf-8"))
     cat_by_id = {c["id"]: c for c in cats}
+    print(f"tracker descriptions read from {os.path.basename(cats_path)}"
+          + (" (this checkout has no local config)" if cats_mock else ""))
 
     all_events = [e for evs in archives.values() for e in evs]
     print(f"archives: {len(archives)} trackers, {len(all_events)} published events\n")
@@ -250,25 +279,64 @@ def main():
     readings = ("moderate", "strict") if args.scope == "both" else (args.scope,)
     for reading in readings:
         print(f"\nscope against each tracker's own description ({reading} reading)")
-        tot_in = tot_n = 0
+        tot_in = tot_n = tot_unanswered = 0
         for sid, evs in archives.items():
             if not evs:
                 continue
             cat = cat_by_id.get(sid, {})
+            if not cat:
+                print(f"   ⚠ {sid[:36]:36s} no row in {os.path.basename(cats_path)} — the judge is "
+                      "given the tracker id alone, which is not a description")
             name = cat.get("name")
             name = name.get("en") if isinstance(name, dict) else name
             desc = cat.get("description")
             desc = desc.get("en") if isinstance(desc, dict) else desc
-            res = scope_judge(mod, name or sid, desc, evs, reading)
+            ids = set(range(1, len(evs) + 1))
+            res = scope_judge_chunked(mod, name or sid, desc, evs, reading)
             if res is None:
                 print(f"  {sid[:36]:36s} LLM unavailable")
                 continue
             ins, off = res
-            tot_in += len(ins)
-            tot_n += len(evs)
-            flag = "  ⚠" if len(ins) / len(evs) < 0.5 else "   "
-            print(f" {flag} {sid[:36]:36s} {len(ins):3d}/{len(evs):3d} in scope ({100*len(ins)/len(evs):3.0f}%)")
-        print(f"  TOTAL: {tot_in}/{tot_n} = {100*tot_in/max(tot_n,1):.0f}% of published events are about their tracker")
+            # The judge is asked for every id exactly once, and a long list is exactly where a model
+            # drops off the end. Rows it never answered were being counted as off topic: a partial
+            # answer then reads as a content verdict (23% in scope on a tracker the same judge later
+            # placed 77/77 inside its scope). Ask once more, and if it is still incomplete, measure
+            # only what it actually answered and say how many rows that is.
+            unanswered = sorted(ids - (set(ins) | set(off)))
+            contradictory = sorted(set(ins) & set(off))
+            if unanswered or contradictory:
+                print(f"   ↻ {sid[:36]:36s} answer covered {len(ids) - len(unanswered)}/{len(ids)} rows "
+                      f"({len(unanswered)} unanswered, {len(contradictory)} in both lists) — asking again")
+                res2 = scope_judge_chunked(mod, name or sid, desc, evs, reading)
+                if res2 is not None:
+                    ins, off = res2
+                    unanswered = sorted(ids - (set(ins) | set(off)))
+                    contradictory = sorted(set(ins) & set(off))
+            covered = len(ids) - len(unanswered)
+            # Same question, asked a second time. The scope judge is an LLM reading prose against a
+            # paragraph of editorial description, and its first version was quoted as a precise
+            # percentage after one pass. Repeatability is now printed next to the number, because a
+            # spread of 20 points on the same archive is the finding, not a footnote to it.
+            again = scope_judge_chunked(mod, name or sid, desc, evs, reading)
+            agree = None
+            if again is not None:
+                a2 = set(ins) - set(off)
+                b2 = set(again[0]) - set(again[1])
+                union = a2 | b2
+                agree = 100 * len(a2 & b2) / len(union) if union else 100.0
+            tot_in += len(set(ins) - set(off))
+            tot_n += covered
+            tot_unanswered += len(unanswered)
+            in_now = len(set(ins) - set(off))
+            flag = "  ⚠" if covered and in_now / covered < 0.5 else "   "
+            note = f"  ({len(unanswered)} rows unanswered, not counted)" if unanswered else ""
+            rep = f"   repeat agreement {agree:3.0f}%" if agree is not None else ""
+            if agree is not None and agree < 70:
+                rep += "  ⚠ this tracker's scope number is noise, not measurement"
+            print(f" {flag} {sid[:36]:36s} {in_now:3d}/{covered:3d} in scope"
+                  f" ({100*in_now/max(covered, 1):3.0f}%){note}{rep}")
+        print(f"  TOTAL: {tot_in}/{tot_n} = {100*tot_in/max(tot_n, 1):.0f}% of the rows the judge "
+              f"answered are about their tracker ({tot_unanswered} rows went unanswered)")
     return 0
 
 
