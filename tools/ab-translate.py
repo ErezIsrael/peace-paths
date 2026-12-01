@@ -35,6 +35,7 @@ import os
 import re
 import statistics
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -240,10 +241,12 @@ def main():
     ap.add_argument("--chunk", type=int, default=5)
     ap.add_argument("--payload", default="https://peace-paths.pages.dev/data.json")
     ap.add_argument("--out", default=os.path.join(os.environ.get("TEMP", "/tmp"), "ab-translate.json"))
-    ap.add_argument("--with-b", action="store_true",
-                    help="also spend inference on the assembled-rules variant; it is built to be "
-                         "byte-identical to the control, which the tool checks without calling the "
-                         "model, so this is usually unnecessary")
+    ap.add_argument("--variants", default="A,A2,C,D",
+                    help="which assemblies to run: A=control, A2=control again, B=assembled rules "
+                         "(byte-identical to A by construction, checked without the model), "
+                         "C=generic rules, D=generic rules with the site's bans in its term list. "
+                         "Each costs several minutes of inference, so they can be run one at a time "
+                         "and the tool merges results already in --out")
     args = ap.parse_args()
 
     P = load_engine()
@@ -305,12 +308,27 @@ def main():
     variants = [
         ("A-inline", system_inline, user_inline, glossaries),
         ("A2-inline", system_inline, user_inline, glossaries),
-        *([( "B-assembled", system_inline, b_tpl, glossaries)] if args.with_b else []),
+        ("B-assembled", system_inline, b_tpl, glossaries),
         ("C-generic", GENERIC_SYSTEM, generic_template(), glossaries),
         ("D-generic+bans", GENERIC_SYSTEM, generic_template(), glos_with_bans),
     ]
+    wanted = {"A": "A-inline", "A2": "A2-inline", "B": "B-assembled",
+              "C": "C-generic", "D": "D-generic+bans"}
+    run_names = [wanted[w.strip().upper()] for w in args.variants.split(",") if w.strip() in wanted]
+    variants = [v for v in variants if v[0] in run_names]
 
     all_recs = []
+    if os.path.exists(args.out):
+        try:
+            prev = json.load(io.open(args.out, encoding="utf-8"))
+            kept = prev.get("records", []) if isinstance(prev, dict) else prev
+            all_recs = [r for r in kept if r.get("variant") not in run_names]
+            if all_recs:
+                print(f"merging {len(all_recs)} earlier records: "
+                      + ", ".join(sorted({r["variant"] for r in all_recs})))
+        except Exception as e:
+            print(f"  ⚠ could not merge with {args.out}: {e}")
+
     # Guard, because this harness once quietly measured the same prompt twice: two variants that
     # send an identical prompt prove nothing, and the difference is invisible in the counters.
     filled_prompts = [(name, fill(tpl, gl, [corpus[0]])) for name, _sys, tpl, gl in variants]
@@ -326,7 +344,11 @@ def main():
     for name, system, tpl, gl in variants:
         recs = []
         for chunk in chunks:
-            recs.extend(run_variant(P, name, system, tpl, [chunk], gl))
+            t0 = time.time()
+            part = run_variant(P, name, system, tpl, [chunk], gl)
+            recs.extend(part)
+            print(f"    {name:16s} chunk of {len(chunk)}: {time.time() - t0:5.1f}s  "
+                  f"parsed {sum(1 for r in part if r['parse'] == 'both')}/{len(chunk)}")
         all_recs.extend(recs)
         hit = sum(glossary_score(r, pairs)[0] for r in recs)
         need = sum(glossary_score(r, pairs)[1] for r in recs)
