@@ -105,7 +105,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.7.2-archive-folding-tiers"
+SCRIPT_VERSION = "3.7.3-fold-tier-verdict-guard"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -4977,6 +4977,14 @@ ARCHIVE_DEDUP_MAX_PASSES = 4
 # deployment does not take it. Judge any change with `python tools/check-archive-dedupe.py`.
 ARCHIVE_GATE_SIM = 0.40
 ARCHIVE_GATE_WORDS = 0
+# The lower tier needs shared story words, and a statement about an event shares them with the
+# event: "three churches set ablaze" and "a bishop condemns the arson" are both about churches and
+# both carry the tracker's own vocabulary. The verdict already separates them, so the tier that
+# trades precision for coverage does not also trade away the initiative/context line. This is a
+# rule and not a tuning knob for the same reason a context verdict cannot be major: what counts as
+# the process and what counts as its background is decided once, in the classifier, and a site
+# turning up a folding threshold is not re-deciding it.
+ARCHIVE_GATE_TIERS = True
 # A row may only join a group if it also resembles every row already in it, as a fraction of the
 # similarity threshold. 0 turns the guard off and returns to comparing merged token bags alone.
 ARCHIVE_CHAIN_FLOOR = 0.6
@@ -5039,7 +5047,7 @@ def _group_doc(idxs, docs):
             "norm": docs[idxs[0]]["norm"]}
 
 
-def _docs_alike(ga, gb, docs, wt, threshold, terms=None):
+def _docs_alike(ga, gb, docs, wt, threshold, terms=None, tiers=None):
     """May these two groups be folded into one development?
 
     The group comparison merges token bags, which is what lets one development swallow a *different*
@@ -5060,6 +5068,11 @@ def _docs_alike(ga, gb, docs, wt, threshold, terms=None):
         gate, need = ARCHIVE_GATE_SIM, ARCHIVE_GATE_WORDS
         if terms is None or need <= 0 or gate <= 0 or sim < gate:
             return False
+        if ARCHIVE_GATE_TIERS and tiers:
+            ta = tiers.get(min(ga))
+            tb = tiers.get(min(gb))
+            if ta and tb and ta != tb:
+                return False
         group_a, group_b = _group_doc(ga, docs), _group_doc(gb, docs)
         if len(_story_tokens(group_a, terms) & _story_tokens(group_b, terms)) < need:
             return False
@@ -5113,6 +5126,7 @@ def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=No
         window_hours = ARCHIVE_DEDUP_WINDOW_HOURS
     terms = _archive_terms(kw_terms)
     docs = [_ev_doc(e) for e in events]
+    tiers = {i: (e.get("tier") or "initiative") for i, e in enumerate(events)}
     groups = [[i] for i in sorted(range(len(events)),
                                  key=lambda i: events[i].get("date") or "")]
     merged = 0
@@ -5137,7 +5151,8 @@ def _dedupe_events(events, source_profiles=None, threshold=None, window_hours=No
                 dates = [events[i].get("date") or "" for i in groups[ka] + groups[kb]]
                 if _hours_between(min(dates), max(dates)) > window_hours:
                     continue
-                if not _docs_alike(groups[ka], groups[kb], docs, wt, threshold, terms=terms):
+                if not _docs_alike(groups[ka], groups[kb], docs, wt, threshold,
+                                   terms=terms, tiers=tiers):
                     continue
                 # A group joins one fold per pass. Chains are what the next re-weighted sweep is
                 # for: A~B and B~C may be true while A~C is not, and folding all three in one pass

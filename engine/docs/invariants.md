@@ -27,6 +27,7 @@ implied.
 
 ## Judgement
 
+- **The lower archive folding tier never crosses a verdict.** Raising `archive_gate_sim` / `archive_gate_words` makes the archive fold paraphrases the plain rule misses; it is turned up at the site's own risk, but not past this: a `process` step and its `context` stay two rows. Measured two rows at a time in `tools/check-archive-dedupe.py` — the cross-verdict pair is 2 rows with the guard and 1 without, same-verdict pairs fold either way.
 - **A `context` verdict can never be `major`.** Importance is three levels — `major`, `notable`,
   `minor` — never a 1–10 grade, in the prompt or in the UI. `signal_score` survives only as a derived
   internal ranking weight. Enforced: `tools/check-signal-levels.py`.

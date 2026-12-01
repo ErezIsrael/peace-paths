@@ -264,9 +264,49 @@ def check_folding_tiers():
     merged = [(a, b) for a, b in named if not (is_row(a) and is_row(b))]
     for a, b in merged:
         print(f"        merged: «{a[:46]}» + «{b[:34]}»")
-    print(f"  note  in the full tracker, {len(merged)} of the {len(named)} named pairs stop being two "
-          "rows — a statement about an event, or one state's statement, becomes the event. That is "
-          "the trade the default refuses, and it is why the tier ships off.")
+
+    # The guard is measured two rows at a time, because in a whole tracker a third row can swallow
+    # one of a named pair and the pair test cannot see which went where. Two real fixture rows — an
+    # attack and a condemnation of it — are run as a two-row archive three times, with the verdicts
+    # the pipeline gives them, once with the guard on and once with it off. That isolates the rule:
+    # same verdicts fold either way, and the pair the guard exists for is the only one that changes.
+    def rows_of(needle):
+        return next(e for e in annex if needle.lower() in ((e.get("text") or {}).get("en", "")).lower())
+
+    ok = True
+    try:
+        pair = [("Vatican condemns Israeli settler attacks on West Bank churches",
+                 "Israeli settlers attack Catholic churches, Orthodox monastery in West Bank")]
+        a_txt, b_txt = pair[0]
+        ra, rb = rows_of(a_txt), rows_of(b_txt)
+        gate, words = P.ARCHIVE_GATE_SIM, P.ARCHIVE_GATE_WORDS
+        P.ARCHIVE_GATE_SIM, P.ARCHIVE_GATE_WORDS = 0.40, 2
+        cases = [("initiative", "initiative"), ("initiative", "context"), ("context", "context")]
+        seen = {}
+        for ta, tb in cases:
+            for guard in (True, False):
+                P.ARCHIVE_GATE_TIERS = guard
+                n = len(P._dedupe_events([dict(ra, tier=ta), dict(rb, tier=tb)],
+                                         kw_terms=kw.get("israeli-annexation-of-the-west-bank"))[0])
+                seen[(ta, tb, guard)] = n
+        P.ARCHIVE_GATE_SIM, P.ARCHIVE_GATE_WORDS = gate, words
+        for ta, tb in cases:
+            print(f"        {ta} + {tb}: {seen[(ta, tb, True)]} row with the guard, "
+                  f"{seen[(ta, tb, False)]} without")
+        ok = (seen[("initiative", "context", True)] == 2
+              and seen[("initiative", "context", False)] == 1
+              and seen[("initiative", "initiative", True)] == seen[("initiative", "initiative", False)] == 1
+              and seen[("context", "context", True)] == 1)
+        print(f"  [{'OK  ' if ok else 'FAIL'}] the lower tier refuses to fold a process step with its "
+              "background, and only that: the cross-verdict pair stays two rows with the guard and "
+              "becomes one without it, same-verdict pairs fold either way")
+    except StopIteration:
+        print("  [SKIP] the two fixture rows this guard needs are not in this fixture")
+    fails += 0 if ok else 1
+    print(f"  note  in the full tracker, {len(merged)} of the {len(named)} named pairs no longer both "
+          "survive as rows once the tier is on. Which swallowed which is not something this test can "
+          "say — a third row may absorb either half — so the claim about *what* merges is made two "
+          "rows at a time, below. That is the trade the default refuses, and why the tier ships off.")
     ok = len(named) >= 3 and len(merged) >= 1
     print(f"  [{'OK  ' if ok else 'FAIL'}] the trade is pinned to named pairs in this fixture "
           f"({len(named)} pairs, {len(merged)} of them merge with the tier on)")
