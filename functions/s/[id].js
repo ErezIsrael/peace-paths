@@ -8,16 +8,72 @@
 // crawler-visible timeline.
 //
 // Contract, in one place:
-//   GET /s/<id>?lang=he|en|ar   (default he, the site's default)
+//   GET /s/<id>?lang=<a language this site publishes>
+//        the languages and the default come from the payload's `meta` block, written by the
+//        pipeline from site.json; an unknown ?lang= is not an error, it is the site's default
 //   200  HTML for a solution that exists in the published data.json
 //   404  the site's own 404 body, noindex, for an unknown id or a bad id
-//   503  nothing published at all — same "X-Peace-Paths-Data: none" answer as /data.json
+//   503  nothing published at all — same "X-Peace-Paths-Data: none" answer as /data.json,
+//        or a deployment whose KV binding is missing (named per site: peace_data, site_data)
 // Headers: the same CSP the static pages get from _headers (a Function response does not
 // inherit _headers), and a 5-minute CDN life because the pipeline republishes every ~2 h.
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
-const LANGS = ["he", "en", "ar"];
-const RTL = new Set(["he", "ar"]);
-const SITE = "https://peace-paths.pages.dev";
+
+// Which languages this site publishes in, and what its readers call it, is the deployment's answer,
+// and it is read out of the published payload (`meta`, which the pipeline writes from site.json).
+// With no meta the page stays English and points at the address it was served from: a renderer that
+// invents a domain publishes a canonical URL for a site that may not answer there.
+const NO_META = { languages: ["en"], defaultLanguage: "en" };
+
+// Direction is a property of the language, not of the site: whatever right-to-left language a site
+// lists gets rtl. A language's switcher label is written the way its speakers write it, and a code
+// that is not in the table is shown as itself rather than silently turned into English.
+const RTL_LANGS = new Set(["ar", "dv", "fa", "he", "ku", "ps", "sd", "ug", "ur", "yi"]);
+const LANGUAGE_NAMES = {
+  ar: "\u0627\u0644\u0639\u0631\u0628\u064a\u0629",
+  de: "Deutsch",
+  en: "English",
+  es: "Espa\u00f1ol",
+  fr: "Fran\u00e7ais",
+  he: "\u05e2\u05d1\u05e8\u05d9\u05ea",
+  it: "Italiano",
+  pl: "Polski",
+  pt: "Portugu\u00eas",
+  ru: "\u0420\u0443\u0441\u0441\u043a\u0438\u0439",
+  tr: "T\u00fcrk\u00e7e",
+  uk: "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430",
+};
+
+function siteFromPayload(data, requestUrl) {
+  const meta = (data && typeof data.meta === "object" && data.meta) || {};
+  const langs = (Array.isArray(meta.languages) ? meta.languages : [])
+    .filter((l) => typeof l === "string" && l).map((l) => l.toLowerCase());
+  const base = typeof meta.baseUrl === "string" ? meta.baseUrl.replace(/\/+$/, "") : "";
+  const name = typeof meta.name === "string" ? { en: meta.name } : (meta.name || {});
+  const tagline = typeof meta.tagline === "string" ? { en: meta.tagline } : (meta.tagline || {});
+  const declared = String(meta.defaultLanguage || "").toLowerCase();
+  const list = langs.length ? langs : NO_META.languages.slice();
+  return {
+    langs: list,
+    defaultLanguage: list.includes(declared) ? declared : list[0],
+    baseUrl: /^https?:\/\//.test(base) ? base : new URL(requestUrl).origin,
+    name,
+    tagline,
+    slug: typeof meta.slug === "string" ? meta.slug : "",
+  };
+}
+
+function kvBinding(env) {
+  // The KV binding is named per deployment (`peace_data` here, `site_data` in the engine template).
+  // A Function should not fail because a site called its namespace something else.
+  return env.peace_data || env.site_data || env.DATA || null;
+}
+
+function brandOf(site, lang, t) {
+  // The name from the payload, then the UI word a site already ships for its own title, then
+  // nothing: a title tag with a dangling separator is worse than a page that does not name itself.
+  return pickName(site.name, lang) || pickName(t && t.siteTitle, lang) || "";
+}
 
 const HTML_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
@@ -35,10 +91,8 @@ const HTML_HEADERS = {
 // asserts that every key named below is present in that file, so the two cannot drift apart.
 const FALLBACK = {
   he: {
-    siteTitle: "Peace Paths — נתיבי השלום",
     timelineHeading: "ציר זמן",
     weeklyReview: "סיכום שבועי",
-    allDevelopments: "כל ההתפתחויות",
     initiativeWord: "ביוזמה",
     contextWord: "בהקשר",
     contextBadge: "הקשר",
@@ -46,9 +100,6 @@ const FALLBACK = {
     sourceMixAttested: "אושר בידי מערכה נוספת",
     reporting: "דיווח", analysis: "ניתוח", opinion: "דעה",
     signalLevels: { major: "מכריע", notable: "משמעותי", minor: "שולי" },
-    backToGrid: "חזרו למסך הראשי",
-    updatedOn: "עודכן",
-    pageOf: "ציר הזמן של",
     pageOf: "ציר הזמן של",
     allDevelopments: "כל ההתפתעויות",
     backToGrid: "חזרה למסכ הראשי",
@@ -56,10 +107,8 @@ const FALLBACK = {
     archiveNote: "התפתעויות הנוגעות ליוזמה עצמה מסומנות; יתר הדיווחים הם ההקשר שסביבה.",
   },
   en: {
-    siteTitle: "Peace Paths — tracking Middle East peace initiatives",
     timelineHeading: "Timeline",
     weeklyReview: "Weekly review",
-    allDevelopments: "All developments",
     initiativeWord: "of the initiative",
     contextWord: "context",
     contextBadge: "context",
@@ -67,9 +116,6 @@ const FALLBACK = {
     sourceMixAttested: "confirmed by another outlet",
     reporting: "reporting", analysis: "analysis", opinion: "opinion",
     signalLevels: { major: "major", notable: "notable", minor: "minor" },
-    backToGrid: "Back to the main screen",
-    updatedOn: "updated",
-    pageOf: "Timeline of",
     pageOf: "Timeline of",
     allDevelopments: "All developments",
     backToGrid: "Back to the main screen",
@@ -77,10 +123,8 @@ const FALLBACK = {
     archiveNote: "Developments about the initiative itself are marked; the rest is the context around it.",
   },
   ar: {
-    siteTitle: "Peace Paths — متابعة مبادرات السلام في الشرق الأوسط",
     timelineHeading: "الخط الزمني",
     weeklyReview: "مراجعة أسبوعية",
-    allDevelopments: "كل التطورات",
     initiativeWord: "من المبادرة",
     contextWord: "سياق",
     contextBadge: "سياق",
@@ -88,15 +132,13 @@ const FALLBACK = {
     sourceMixAttested: "أكّدتها وسيلة أخرى",
     reporting: "خبر", analysis: "تحليل", opinion: "رأي",
     signalLevels: { major: "حاسم", notable: "مهم", minor: "هامشي" },
-    backToGrid: "العودة إلى الشاشة الرئيسية",
-    updatedOn: "آخر تحديث",
-    pageOf: "الخط الزمني لـ",
     pageOf: "الخط الزمني لـ",
     allDevelopments: "كل التطورات",
     backToGrid: "العودة إلى الشاشة الرئيسية",
     updatedOn: "حُدّث",
     archiveNote: "التطورات المتعلقة بالمبادرة نفسها معلّمة؛ وسائر التقارير هي السياق الذي يدور حولها.",
   },
+
 };
 
 function esc(v) {
@@ -118,7 +160,7 @@ function pickName(value, lang) {
   return value[lang] || value.en || value.he || value.ar || "";
 }
 
-async function loadStrings(request, env) {
+async function loadStrings(request, env, langs) {
   // One source of truth for UI words: the same translations.json the frontend reads.
   // The fallback exists so a KV/static hiccup never produces an untranslated page.
   try {
@@ -127,7 +169,7 @@ async function loadStrings(request, env) {
     if (res.ok) {
       const all = await res.json();
       const merged = {};
-      for (const lang of LANGS) {
+      for (const lang of langs) {
         merged[lang] = { ...FALLBACK[lang], ...(all[lang] || {}) };
       }
       return merged;
@@ -171,9 +213,13 @@ function notFound(context, lang) {
     .catch(() => new Response("<!doctype html><title>404</title><p>404</p>", { status: 404, headers: HTML_HEADERS }));
 }
 
-function solutionPage(sol, archive, strings, lang, canonical, updated) {
-  const t = strings[lang];
-  const dir = RTL.has(lang) ? "rtl" : "ltr";
+function solutionPage(sol, archive, strings, lang, canonical, updated, site) {
+  const t = strings[lang] || strings[site.defaultLanguage] || {};
+  const dir = RTL_LANGS.has(lang) ? "rtl" : "ltr";
+  const brand = brandOf(site, lang, t);
+  // A page title reads "Geneva Initiative — whatever the site calls itself". With no brand in the
+  // payload the dash is not left hanging at the end of a title tag.
+  const brandSuffix = brand ? ` — ${brand}` : "";
   const name = pickName(sol.name, lang);
   const phases = Array.isArray(sol.phases) ? sol.phases : [];
   const phase = phases[sol.phaseIndex] || "";
@@ -191,7 +237,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated) {
   const desc = pickText((sol.narrative || {}).weeklyHighlight, lang)
     || pickText((sol.narrative || {}).longTerm, lang)
     || pickText(sol.summary, lang)
-    || `${t.pageOf} ${name} — Peace Paths`;
+    || `${t.pageOf} ${name}${brandSuffix}`;
 
   const msIds = (() => { const used = new Set(); return milestones.map((m, i) => milestoneId(m, i, used)); })();
 
@@ -247,55 +293,58 @@ function solutionPage(sol, archive, strings, lang, canonical, updated) {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Peace Paths", item: `${SITE}/` },
-      { "@type": "ListItem", position: 2, name, item: `${SITE}${canonical}` },
+      { "@type": "ListItem", position: 1, name: brand || "Home", item: `${site.baseUrl}/` },
+      { "@type": "ListItem", position: 2, name, item: `${site.baseUrl}${canonical}` },
     ],
   };
   const items = milestones.slice(0, 10).map((m, i) => ({
     "@type": "ListItem", position: i + 1, name: pickText(m, lang),
-    url: `${SITE}${canonical}#${msIds[i]}`,
+    url: `${site.baseUrl}${canonical}#${msIds[i]}`,
   }));
   const itemList = items.length ? {
     "@context": "https://schema.org", "@type": "ItemList", name: `${t.timelineHeading}: ${name}`,
     numberOfItems: items.length, itemListElement: items,
   } : null;
 
-  const alternates = LANGS.map((l) =>
-    `<link rel="alternate" hreflang="${l}" href="${SITE}${canonical}${l === "he" ? "" : `?lang=${l}`}">`).join("\n    ");
+  // One alternate per language this site actually publishes. An entry for a language the payload
+  // does not carry would send a crawler to a page it cannot read.
+  const alternates = site.langs.map((l) =>
+    `<link rel="alternate" hreflang="${l}" href="${site.baseUrl}${canonical}` +
+    `${l === site.defaultLanguage ? "" : `?lang=${l}`}">`).join("\n    ");
 
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${esc(name)} — Peace Paths</title>
+    <title>${esc(name)}${esc(brandSuffix)}</title>
     <meta name="description" content="${esc(desc).slice(0, 300)}">
     <meta name="robots" content="index, follow">
-    <link rel="canonical" href="${SITE}${canonical}">
+    <link rel="canonical" href="${site.baseUrl}${canonical}">
     ${alternates}
-    <link rel="alternate" hreflang="x-default" href="${SITE}${canonical}">
+    <link rel="alternate" hreflang="x-default" href="${site.baseUrl}${canonical}">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛤</text></svg>">
     <meta property="og:type" content="article">
-    <meta property="og:site_name" content="Peace Paths">
-    <meta property="og:title" content="${esc(name)} — Peace Paths">
+    <meta property="og:site_name" content="${esc(brand)}">
+    <meta property="og:title" content="${esc(name)}${esc(brandSuffix)}">
     <meta property="og:description" content="${esc(desc).slice(0, 200)}">
-    <meta property="og:url" content="${SITE}${canonical}">
-    <meta property="og:image" content="${SITE}/og.png">
+    <meta property="og:url" content="${site.baseUrl}${canonical}">
+    <meta property="og:image" content="${site.baseUrl}/og.png">
     <meta property="og:locale" content="${lang === "he" ? "he_IL" : lang === "ar" ? "ar_AR" : "en_US"}">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="${esc(name)} — Peace Paths">
+    <meta name="twitter:title" content="${esc(name)}${esc(brandSuffix)}">
     <meta name="twitter:description" content="${esc(desc).slice(0, 200)}">
-    <meta name="twitter:image" content="${SITE}/og.png">
+    <meta name="twitter:image" content="${site.baseUrl}/og.png">
     <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
     ${itemList ? `<script type="application/ld+json">${JSON.stringify(itemList)}</script>` : ""}
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-    <div class="app" role="main" aria-label="Peace Paths">
+    <div class="app" role="main" aria-label="${esc(brand || name)}">
         <header class="header">
             <div>
-                <h1 class="logo"><a href="/">🕊 Peace Paths</a></h1>
-                <div class="tagline">${esc(t.pageOf)}: ${esc(name)}</div>
+                <h1 class="logo"><a href="/">🕊 ${esc(brand)}</a></h1>
+                <div class="tagline">${esc(pickText(site.tagline, lang) || t.pageOf)}${esc(name ? `: ${name}` : "")}</div>
             </div>
             <div class="header-right">
                 <span class="last-updated">${esc(t.updatedOn)}: ${esc(fmtDate(updated, lang))}</span>
@@ -303,7 +352,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated) {
         </header>
 
         <nav class="lang-switcher" aria-label="Language">
-            ${LANGS.map((l) => `<a class="lang-btn${l === lang ? " active" : ""}" hreflang="${l}" href="?lang=${l}">${l === "he" ? "עברית" : l === "ar" ? "العربية" : "English"}</a>`).join("\n            ")}
+            ${site.langs.map((l) => `<a class="lang-btn${l === lang ? " active" : ""}" hreflang="${l}" href="?lang=${l}">${esc(LANGUAGE_NAMES[l] || l)}</a>`).join("\n            ")}
         </nav>
 
         <article class="layered-card ${esc(sol.direction || "stable")}">
@@ -328,7 +377,7 @@ ${rows}
 
         <footer class="footer">
             <a href="/" class="footer-link">← ${esc(t.backToGrid)}</a>
-            <span class="footer-link">Peace Paths</span>
+            <span class="footer-link">${esc(brand)}</span>
         </footer>
     </div>
 </body>
@@ -337,12 +386,16 @@ ${rows}
 
 export async function onRequest(context) {
   const id = context.params.id || "";
-  if (!ID_RE.test(id)) return notFound(context, "he");
+  const kv = kvBinding(context.env);
+  if (!kv) {
+    // A missing binding is a broken deployment, not an empty site: name the thing that is missing
+    // instead of answering 503 with no trace of the cause.
+    return new Response("<!doctype html><title>503</title><p>KV binding missing (expected site_data)</p>",
+      { status: 503, headers: { ...HTML_HEADERS, "Cache-Control": "no-store" } });
+  }
+  if (!ID_RE.test(id)) return notFound(context, NO_META.defaultLanguage);
 
-  const langParam = new URL(context.request.url).searchParams.get("lang");
-  const lang = LANGS.includes(langParam) ? langParam : "he";
-
-  const raw = await context.env.peace_data.get("data.json", { cacheTtl: 60 });
+  const raw = await kv.get("data.json", { cacheTtl: 60 });
   if (!raw || raw.charCodeAt(0) !== 123 || raw.indexOf('"solutions"') === -1) {
     return new Response("<!doctype html><title>503</title><p>no data published yet</p>", {
       status: 503,
@@ -351,19 +404,26 @@ export async function onRequest(context) {
   }
 
   let data;
-  try { data = JSON.parse(raw); } catch (e) { return notFound(context, lang); }
+  try { data = JSON.parse(raw); } catch (e) { return notFound(context, NO_META.defaultLanguage); }
+
+  // The payload has to be read before the language is settled: only it says which languages this
+  // site publishes, and a ?lang= the site does not speak is not a page worth serving.
+  const site = siteFromPayload(data, context.request.url);
+  const langParam = (new URL(context.request.url).searchParams.get("lang") || "").toLowerCase();
+  const lang = site.langs.includes(langParam) ? langParam : site.defaultLanguage;
 
   const sol = (data.solutions || []).find((s) => s.id === id);
   if (!sol) return notFound(context, lang);
 
   let archive = null;
-  const arcRaw = await context.env.peace_data.get(`events/${id}.json`, { cacheTtl: 60 });
+  const arcRaw = await kv.get(`events/${id}.json`, { cacheTtl: 60 });
   if (arcRaw) {
     try { archive = JSON.parse(arcRaw); } catch (e) { archive = null; }
   }
 
-  const strings = await loadStrings(context.request, context.env);
+  const strings = await loadStrings(context.request, context.env, site.langs);
   const canonical = `/s/${id}`;
-  const html = solutionPage(sol, archive, strings, lang, canonical, data.lastUpdated || data.generatedAt);
+  const html = solutionPage(sol, archive, strings, lang, canonical,
+    data.lastUpdated || data.generatedAt, site);
   return new Response(html, { headers: HTML_HEADERS });
 }

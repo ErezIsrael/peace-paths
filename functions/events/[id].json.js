@@ -26,7 +26,9 @@ export async function onRequest(context) {
     return answer(400, JSON.stringify({ error: "bad solution id" }));
   }
 
-  const data = await context.env.peace_data.get(`events/${id}.json`, { cacheTtl: 60 });
+  // Binding named per deployment, read the same way the other Functions read it.
+  const kv = context.env.peace_data || context.env.site_data || context.env.DATA;
+  const data = kv ? await kv.get(`events/${id}.json`, { cacheTtl: 60 }) : null;
   if (!data) {
     // Short-lived on purpose: the next pipeline run may well create this file.
     return answer(404, JSON.stringify({ error: "no event archive for this solution", solutionId: id }),

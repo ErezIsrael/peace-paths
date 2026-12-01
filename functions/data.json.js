@@ -46,7 +46,15 @@ function unusable(value) {
 }
 
 export async function onRequest(context) {
-  const kv = context.env.peace_data;
+  // The KV binding is named per deployment (`peace_data` on this site, `site_data` in the engine
+  // template). Reading whichever one exists keeps one set of Functions deployable to either.
+  const kv = context.env.peace_data || context.env.site_data || context.env.DATA;
+  if (!kv) {
+    return new Response("Data not available", {
+      status: 503,
+      headers: { "Cache-Control": "no-store", "X-Peace-Paths-Data": "none" },
+    });
+  }
   let body = await kv.get("data.json", { cacheTtl: 60 });
   let source = "kv";
 

@@ -13,7 +13,10 @@ const JSON_HEADERS = {
 };
 
 export async function onRequest(context) {
-  const health = await context.env.peace_data.get("health.json", { cacheTtl: 60 });
+  // Same binding tolerance as /data.json (`peace_data` here, `site_data` in the engine template):
+  // a missing binding is reported as "no health report published", not as an exception.
+  const kv = context.env.peace_data || context.env.site_data || context.env.DATA;
+  const health = kv ? await kv.get("health.json", { cacheTtl: 60 }) : null;
   if (!health) {
     // 404 rather than a synthetic "healthy" answer: the frontend treats a missing
     // report as "no evidence", not as good news.

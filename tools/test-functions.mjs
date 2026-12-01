@@ -28,7 +28,7 @@ const events = await load("functions/events/[id].json.js", "f_events");
 const solutionPage = await load("functions/s/[id].js", "f_solution");
 const sitemap = await load("functions/sitemap.xml.js", "f_sitemap");
 
-const kv = (store) => ({ env: { peace_data: { get: async (k) => store[k] ?? null } } });
+const kv = (store, binding = "peace_data") => ({ env: { [binding]: { get: async (k) => store[k] ?? null } } });
 
 // Dense payloads: padding *outside* the JSON would make "truncation" fake (the object
 // would still parse and simply be followed by spaces) — the first version of this test
@@ -107,9 +107,9 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   const translations = JSON.parse(readFileSync(join(ROOT, "app", "translations.json"), "utf8"));
   const notFoundHtml = "<!doctype html><html lang=\"he\"><head><title>404</title>" +
     "<meta name=\"robots\" content=\"noindex\"></head><body>404</body></html>";
-  const pageCtx = (id, query, store) => ({
+  const pageCtx = (id, query, store, origin = "https://peace-paths.pages.dev") => ({
     params: { id },
-    request: new Request(`https://peace-paths.pages.dev/s/${id}${query || ""}`),
+    request: new Request(`${origin}/s/${id}${query || ""}`),
     env: {
       peace_data: { get: async (k) => store[k] ?? null },
       ASSETS: {
@@ -123,6 +123,19 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
     },
   });
 
+  // The identity block the pipeline writes into every payload from site.json. Every expectation
+  // below reads its brand and address out of this object, so a renderer that went back to a
+  // hard-coded string cannot pass by agreeing with the string it happened to be written with.
+  const META = {
+    slug: "peace",
+    name: { en: "Peace Paths", he: "\u05e0\u05ea\u05d9\u05d1\u05d9 \u05d4\u05e9\u05dc\u05d5\u05dd",
+            ar: "\u0645\u0633\u0627\u0631\u0627\u062a \u0627\u0644\u0633\u0644\u0627\u0645" },
+    tagline: { en: "Where the peace efforts are headed",
+               he: "\u05dc\u05d0\u05df \u05de\u05db\u05d5\u05d5\u05e0\u05d5\u05ea \u05de\u05d0\u05de\u05e6\u05d9 \u05d4\u05e9\u05dc\u05d5\u05dd" },
+    baseUrl: "https://peace-paths.pages.dev",
+    languages: ["he", "en", "ar"],
+    defaultLanguage: "he",
+  };
   const sol = {
     id: "geneva-initiative",
     name: { en: "Two-State Solution", he: "פתרון שתי מדינות", ar: "حل الدولتين" },
@@ -135,6 +148,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
                signal_level: "major", type: "reporting", attestations: [{ source: "AP" }] }],
   };
   const payload = JSON.stringify({
+    meta: META,
     lastUpdated: "2026-11-30T05:00:00+00:00",
     solutions: [sol, { id: "abraham-accords", name: { en: "Abraham Accords" }, events: [] }],
   });
@@ -159,7 +173,8 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   check("/s/<id> renders", good.status === 200 &&
         (good.headers.get("Content-Type") || "").startsWith("text/html") &&
         html.includes('<html lang="he" dir="rtl">') &&
-        html.includes("<title>פתרון שתי מדינות — Peace Paths</title>"),
+        html.includes(`<title>${sol.name.he} — ${META.name.he}</title>`) &&
+        html.includes(`<a href="/">🕊 ${META.name.he}</a>`),
         `status=${good.status} title=${/\<title>([^<]*)/.exec(html)?.[1]?.slice(0, 40)}`);
   check("/s/<id> head tags", html.includes('property="og:title"') && html.includes('name="twitter:card"') &&
         html.includes('rel="canonical" href="https://peace-paths.pages.dev/s/geneva-initiative"') &&
@@ -218,16 +233,135 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   check("/s/<id> survives a missing archive", noArchive.status === 200 &&
         (await noArchive.text()).includes("Abraham Accords"), "renders from inline events");
 
+
+  // ── the identity, address and language set come from the payload, not from the renderer ──
+  {
+    // A site answers on more than one address. Every absolute URL in the document must be the one
+    // the payload declares: a renderer that copies the request host publishes a canonical URL that
+    // tells crawlers to index a domain the site may not own.
+    const store2 = { ...store, "data.json": JSON.stringify({ ...JSON.parse(payload),
+      meta: { ...META, baseUrl: "https://mirror.example" } }) };
+    const res = await solutionPage(pageCtx("geneva-initiative", "", store2));
+    const html = await res.text();
+    const staleHost = /https:\/\/peace-paths\.pages\.dev/.test(html);
+    check("a payload naming another address wins over the request host",
+          res.status === 200 && !staleHost &&
+          html.includes('<link rel="canonical" href="https://mirror.example/s/geneva-initiative">') &&
+          html.includes('href="https://mirror.example/s/geneva-initiative?lang=en"') &&
+          html.includes('"url":"https://mirror.example/s/geneva-initiative#'),
+          `the old host still appears: ${staleHost}`);
+  }
+
+  {
+    // A site publishing two languages must not advertise a third: hreflang to a language the
+    // payload cannot serve sends a reader to a page that quietly changes language.
+    const two = JSON.stringify({ ...JSON.parse(payload),
+      meta: { ...META, languages: ["he", "en"], defaultLanguage: "he" } });
+    const store3 = { "data.json": two };
+    const page = await solutionPage(pageCtx("geneva-initiative", "", store3));
+    const html = await page.text();
+    check("hreflang and the switcher list only the languages meta declares",
+          html.includes('hreflang="en"') && !html.includes('hreflang="ar"') &&
+          !html.includes('href="?lang=ar"'),
+          `hreflang: ${(html.match(/hreflang="([a-z]{2})"/g) || []).join(" ")}`);
+    const asked = await solutionPage(pageCtx("geneva-initiative", "?lang=ar", store3));
+    const askedHtml = await asked.text();
+    check("?lang= a site does not publish is answered in the site's own default",
+          askedHtml.includes(`<html lang="${META.defaultLanguage}"`),
+          `lang=${(askedHtml.match(/<html lang="([a-z]{2})"/) || [])[1]}`);
+    check("the tagline a reader sees under the logo is meta's, in the page's language",
+          html.includes(`>${META.tagline.he}:`),
+          (html.match(/class="tagline">([^<]*)</) || [])[1]);
+  }
+
+  {
+    // No meta at all: a payload written before identity existed. The page still renders, in one
+    // language it can be sure of, pointing at the address it was actually served from.
+    // No meta at all: a payload written before identity existed. The page still renders, in one
+    // language it can be sure of, pointing at the address it was actually served from, and it calls
+    // itself by the word the site's own UI strings use for its title.
+    const store4 = { ...store, "data.json": JSON.stringify({ lastUpdated: "2026-11-30T05:00:00+00:00",
+                                                             solutions: [sol] }) };
+    const res = await solutionPage(pageCtx("geneva-initiative", "", store4));
+    const html = await res.text();
+    check("a payload with no meta renders, in English, at its own address",
+          res.status === 200 && html.includes('<html lang="en"') &&
+          html.includes('<link rel="canonical" href="https://peace-paths.pages.dev/s/geneva-initiative">') &&
+          !html.includes('hreflang="he"') && !html.includes('hreflang="ar"') &&
+          html.includes('hreflang="en"'),
+          `status=${res.status} lang=${(html.match(/<html lang="([a-z]{2})"/) || [])[1]}`);
+    check("with no meta the page calls itself by the site's own UI word, not by an invented one",
+          html.includes(`<title>${sol.name.en} \u2014 ${translations["en"].siteTitle}</title>`),
+          (html.match(/<title>([^<]*)<\/title>/) || [])[1]);
+  }
+
+  {
+    // A deployment whose KV binding is named differently (the engine template calls it site_data)
+    // must either work or say what is missing.
+    const renamed = await solutionPage({
+      params: { id: "geneva-initiative" },
+      request: new Request("https://peace-paths.pages.dev/s/geneva-initiative"),
+      env: { site_data: { get: async (k) => (k === "data.json" ? payload : null) },
+             ASSETS: pageCtx("geneva-initiative").env.ASSETS },
+    });
+    const unbound = await solutionPage({
+      params: { id: "geneva-initiative" },
+      request: new Request("https://peace-paths.pages.dev/s/geneva-initiative"),
+      env: { ASSETS: pageCtx("geneva-initiative").env.ASSETS },
+    });
+    check("the KV binding name belongs to the deployment, not to the Function",
+          renamed.status === 200 && unbound.status === 503,
+          `site_data=${renamed.status} no-binding=${unbound.status}`);
+  }
   // ── /sitemap.xml ────────────────────────────────────────────────────────
-  const sm = await sitemap(kv(store));
+  const smCtx = (store, url = "https://peace-paths.pages.dev/sitemap.xml") => ({
+    request: new Request(url),
+    env: { peace_data: { get: async (k) => store[k] ?? null } },
+  });
+  const sm = await sitemap(smCtx(store));
   const xml = await sm.text();
   const urls = (xml.match(/<loc>/g) || []).length;
-  check("sitemap lists every published page", sm.status === 200 && urls === 1 + 2 * 3,
-        `${urls} urls (home + 2 solutions x 3 languages)`);
+  check("sitemap lists every published page, once per language the site publishes",
+        sm.status === 200 && urls === 1 + 2 * META.languages.length,
+        `${urls} urls (home + 2 solutions x ${META.languages.length} languages)`);
+  check("sitemap urls sit on the address meta declares, and only the default language is bare",
+        (xml.match(/<loc>https:\/\/peace-paths\.pages\.dev/g) || []).length === urls &&
+        xml.includes("<loc>https://peace-paths.pages.dev/</loc>") &&
+        xml.includes(`<loc>${META.baseUrl}/s/geneva-initiative?lang=en</loc>`) &&
+        !xml.includes(`?lang=${META.defaultLanguage}<`),
+        `${urls} locs, default=${META.defaultLanguage}`);
+  {
+    // The page and the sitemap parse meta separately. Two functions that disagree tell a crawler to
+    // index a URL that does not answer, so the agreement is asserted rather than assumed.
+    const mirrored = JSON.stringify({ ...JSON.parse(payload), solutions: [{ id: "s1" }],
+      meta: { ...META, baseUrl: "https://mirror.example" } });
+    const pageRes = await solutionPage(pageCtx("s1", "", { ...store, "data.json": mirrored },
+      "https://mirror.example"));
+    const canonical = (((await pageRes.text()).match(/<link rel="canonical" href="([^"]+)"/)) || [])[1] || "";
+    const xmlRes = await sitemap(smCtx({ "data.json": mirrored }, "https://mirror.example/sitemap.xml"));
+    const mirrorXml = await xmlRes.text();
+    check("the page and the sitemap agree on where the site lives",
+          canonical.startsWith("https://mirror.example/s/s1") &&
+          mirrorXml.includes("<loc>https://mirror.example/</loc>") &&
+          !mirrorXml.includes("peace-paths.pages.dev"),
+          `canonical=${canonical}`);
+  }
+  {
+    // No meta: the sitemap uses the address it was served from and lists only the one language it
+    // can be sure of, instead of publishing a domain nobody owns in three languages it may not have.
+    const naked = JSON.stringify({ lastUpdated: "2026-11-30T05:00:00+00:00", solutions: [{ id: "s1" }] });
+    const res = await sitemap(smCtx({ "data.json": naked }, "https://whatever.example/sitemap.xml"));
+    const text = await res.text();
+    check("a payload with no meta still yields a truthful sitemap",
+          res.status === 200 && (text.match(/<loc>/g) || []).length === 1 + 1 &&
+          text.includes("<loc>https://whatever.example/</loc>") &&
+          !text.includes("peace-paths.pages.dev"),
+          `urls=${(text.match(/<loc>/g) || []).length}`);
+  }
   check("sitemap carries alternates and lastmod",
         xml.includes('hreflang="x-default"') === false && xml.includes("hreflang=\"ar\"") &&
         xml.includes("<lastmod>2026-11-30</lastmod>"), "xhtml alternates + lastmod");
-  const smEmpty = await sitemap(kv({}));
+  const smEmpty = await sitemap(smCtx({}));
   check("sitemap refuses to invent pages", smEmpty.status === 503 && (await smEmpty.text()).indexOf("<loc>") === -1,
         `status=${smEmpty.status}`);
 
@@ -241,6 +375,20 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   const missing = ["en", "he", "ar"].flatMap((l) => pageKeys.filter((k) => !(k in translations[l])).map((k) => `${l}.${k}`));
   check("translations: all three languages carry the same keys", keySetsEqual && missing.length === 0,
         missing.length ? `missing ${missing.slice(0, 4).join(" ")}` : `${Object.keys(translations.en).length} keys x 3`);
+  // Every word the frontend asks for has to exist in every language it can switch to. The three
+  // welcomeText variants used to be picked by direction and filled with counts the browser had
+  // counted itself; when the measured sentence moved to the payload, a key renamed in app.js and
+  // left in translations.json (or the reverse) would have shown up as a raw key name on the page.
+  const appJs = readFileSync(join(ROOT, "app", "app.js"), "utf8");
+  const usedKeys = new Set();
+  for (const m of appJs.matchAll(/\bt\(\s*['"]([A-Za-z0-9_]+)['"]/g)) usedKeys.add(m[1]);
+  const untranslated = [...usedKeys].flatMap((k) =>
+    Object.keys(translations).filter((l) => !(k in translations[l])).map((l) => `${l}.${k}`));
+  check("translations: every word app.js asks for exists in every language",
+        untranslated.length === 0,
+        untranslated.length ? `missing ${untranslated.slice(0, 5).join(" ")}`
+                            : `${usedKeys.size} keys used, ${Object.keys(translations.en).length} shipped x ${Object.keys(translations).length}`);
+
   check("translations: the page's signalLevels exist in every language",
         ["en", "he", "ar"].every((l) => translations[l].signalLevels &&
           ["major", "notable", "minor"].every((k) => typeof translations[l].signalLevels[k] === "string")),
