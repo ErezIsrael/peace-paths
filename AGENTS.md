@@ -121,7 +121,7 @@ peace-paths/
 | Classification | Two-pass hybrid: keyword filter + batch LLM (size 25) |
 | LLM | any OpenAI-compatible server — `LLAMA_CPP_URL` env var, server root, no address in git |
 | AI model | `AI_MODEL` env var; if empty, `_resolve_model()` asks the server (`/v1/models`) and prints its choice. No model name is baked into the code |
-| Translation | LLM-based; the Hebrew/Arabic term lists are `prompts.json → translation.he_glossary` / `.ar_glossary` (local only) |
+| Translation | LLM-based; the whole ask is local config — `prompts.json → translation.system` / `.rules` / `.he_glossary` / `.ar_glossary`, optional `.user`; terms the site also repairs live in `vocabulary.json → calque_repairs` |
 | Categories | `categories.json` (local only) — see `categories.example.json` |
 | KV namespace | `peace-data`; the id is local config — `CLOUDFLARE_KV_NAMESPACE_ID` in `.env`, and `wrangler.toml` (gitignored) |
 | Default language | Hebrew (RTL) |
