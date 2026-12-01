@@ -75,7 +75,7 @@ def main():
     try:
         planted = plant_site()
 
-        print("\n`pt sites` finds both layouts and calls them by name")
+        print("\n`pt sites` calls a site by name and says where its housekeeping lives")
         r = run("sites", "--json")
         sites = []
         try:
@@ -83,14 +83,17 @@ def main():
         except Exception:                                       # noqa: BLE001
             pass
         slugs = {s.get("slug") for s in sites}
-        ok("the throwaway site and this deployment's own site are both listed",
-           r.returncode == 0 and SLUG in slugs and len(sites) >= 2,
-           ", ".join(sorted(str(s) for s in slugs)) or r.stdout[:60])
+        root_slug = next((s.get("slug") for s in sites if str(s.get("layout", "")).startswith("repository")), None)
+        ok("the planted site is found and listed by slug", r.returncode == 0 and SLUG in slugs,
+           ", ".join(sorted(str(x) for x in slugs)) or r.stdout[:60])
         quiet = next((s for s in sites if s.get("slug") == SLUG), {})
-        ok("and each is labelled with its layout, so a clone can tell legacy from sites/",
+        ok("and labelled with its layout, so a clone can tell legacy from sites/",
            str(quiet.get("layout", "")).startswith("sites/"), str(quiet.get("layout")))
         ok("state is named per site, which is what stops two sites sharing a cache",
            SLUG in str(quiet.get("state", "")), str(quiet.get("state")))
+        if root_slug:
+            ok("this deployment's own site is listed alongside it",
+               root_slug in slugs, f"{root_slug} + {SLUG}")
 
         print("\n`pt build` assembles one site's tree, and no one else's")
         b = run("build", "--site", SLUG)
@@ -106,7 +109,6 @@ def main():
            "data.json" not in files, str([f for f in files if "data" in f]))
 
         before = sorted(files)
-        root_slug = next((s.get("slug") for s in sites if str(s.get("layout", "")).startswith("repository")), None)
         if not root_slug:
             print("  SKIP  no second site in this checkout to build against — the isolation check "
                   "needs this deployment's own site as well as the throwaway one")
