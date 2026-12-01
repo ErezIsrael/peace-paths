@@ -157,6 +157,21 @@ Not intentions — numbers that made a planned item wrong, recorded so nobody re
   so scope stays in the classifier and stays **measured** (`tools/eval-content.py`), not gated after
   the fact. The evaluator itself had to be fixed first: it was scoring ~15% higher than a second pass
   agreed with, because unanswered rows counted as on-topic.
+- **Asking the model twice does not make a tier label publishable** (2026-12-02, `tools/tier-reask.py`).
+  22 anchors, three framings: the site's batch ask, the same ask with the batch order reversed, and a
+  one-row confirm ask quoting the same definition. Self-consistency: 20 of 22 (so batch-order
+  instability is real but accounts for ~3 rows). Agreement with the operator's intended tier: first
+  ask **12**, second ask **11**, confirm ask **14**, consensus-with-context-on-disagreement **11**.
+  Cost measured too: the confirm ask moves **28%** of published `initiative` rows to `context`.
+  Rejected: an agreement gate buys ~0 accuracy (the ±2 spread is inside the control's own run-to-run
+  spread, audit 31) while silently moving a quarter of the initiative rows — the one thing the
+  initiativeCount constraint forbids gaming.
+  What the failure looks like is the useful part: the four anchors every framing reads as `context`
+  (the Yellow Line barrier, PA-funded control of a junction, blocking aid) are *facts on the ground
+  that change the process's terms*. Two independent wordings now fail to move those same rows — audit
+  31's variant B and this confirm ask — so the wording lever is exhausted. The remaining candidates
+  are not wording: the classifier sees a 300-character snippet, and a per-tracker statement of what
+  counts as a step in that tracker (which is what `taxonomy.json` already models) is config, not prose.
 - **The archive flood was a labelling gap, not a resolution gap** (2026-12-02, audit 33). 42 of 77
   annexation rows about one story are forty-one outlets' *reactions*. Text similarity cannot separate
   report from reaction — "churches set on fire" vs "bishop condemns the arson" score 0.62, while the
