@@ -6,11 +6,15 @@
 Three things are pinned here, all of them cheap to lose:
 
 1. **Shape.** vocabulary.json carries the site's exclusion terms, its subject terms (the ones that
-   rescue an otherwise-excluded item) and outlet aliases used to clean headlines. A term that is
-   not a lowercase string silently stops matching, because pass 1 lowercases the text.
-2. **The engine is clean.** Every term in the config must be absent from ai-analyze-prod.py. When
-   the site's vocabulary leaked back into the code, a second subject inherited it — that is how
-   `_EXPANDED_KEYWORDS`, `EXCLUDE_KW`, `ME_OVERRIDE` and `_EXTRA_OUTLETS` came to exist.
+   rescue an otherwise-excluded item), outlet aliases used to clean headlines, and the `ui` word
+   sets — the phase ladder, the direction words, and the sentence templates that describe a change
+   in one. A term that is not a lowercase string silently stops matching, because pass 1 lowercases
+   the text; a template with a typo in its placeholder silently loses a whole sentence.
+2. **The engine is clean.** Every term in the config must be absent from ai-analyze-prod.py, and so
+   must any reader-facing sentence in a language other than English. When the site's vocabulary
+   leaked back into the code, a second subject inherited it — that is how `_EXPANDED_KEYWORDS`,
+   `EXCLUDE_KW`, `ME_OVERRIDE` and `_EXTRA_OUTLETS` came to exist, and the same drift gave the engine
+   its own Hebrew and Arabic sentences. The Hebrew/Arabic scan is a ratchet: it only shrinks.
 3. **Pass 1 does not drift.** 266 real fetched articles (tests/fixtures/articles-2026-11-27.json)
    go through pre-filter and keyword prior; the outcome counts and the per-category hint counts are
    asserted. Editing keywords is allowed — it just has to be a decision, not a surprise.
@@ -22,7 +26,12 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
+
+# The assertions quote trilingual output; a cp1252 console would crash on them.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -129,6 +138,120 @@ def main():
         rescued = any(k in text for k in voc["subject_terms"])
         got = "prefilter" if (excluded and not rescued) else "kept"
         check(f"{title[:46]!r} → {want}", got == want, f"got {got}")
+
+    print("ui vocabulary (the sentences a reader sees)")
+    ui = raw.get("ui") or {}
+    # one source of truth for what the engine asks for: its own fallback table
+    need_sets = sorted(P._UI_FALLBACK)
+    missing = [k for k in need_sets if k not in ui]
+    check("every word set the engine asks for is configured", not missing, str(missing))
+    eq("direction words cover the three directions",
+       sorted(k for k in (ui.get("direction_words") or {})),
+       ["advancing", "stable", "stalling"])
+    for key in ("phase_change", "direction_improved", "direction_worsened"):
+        tmpl = ui.get(key) or {}
+        langs = set(tmpl)
+        check(f"{key}: same languages as the phase words",
+              {"en", "he", "ar"} <= langs or langs == {"en"}, str(sorted(langs)))
+        for lang, text in tmpl.items():
+            try:
+                text.format(**{"from": "A", "to": "B"})
+                ok = True
+            except Exception as e:
+                ok = False
+                print(f"        {key}.{lang} cannot render: {e}")
+            check(f"{key}.{lang} renders with from/to", ok)
+    check("default_phases is a ladder of 5 names, same languages in every rung",
+          len(ui.get("default_phases", [])) == 5
+          and len({frozenset(p) for p in ui.get("default_phases", [])}) == 1
+          and all("en" in p for p in ui.get("default_phases", [])))
+
+    print("pinned renderings (what the reader actually gets)")
+    # The trilingual pins describe the live site's own words; on the generic English example they
+    # would be vacuous. A wrong letter in one of these words is invisible everywhere else.
+    real_site = os.path.basename(vocab_path) == "vocabulary.json"
+    cnt = {"advancing": 3, "stable": 1, "stalling": 3}
+    _d, _lab, summ = P._momentum(cnt, active=6)
+    want = {"en": "3 advancing, 1 stable, 3 stalling (6 active)."}
+    if real_site:
+        want["he"] = "3 \u05de\u05ea\u05e7\u05d3\u05dd, 1 \u05d9\u05e6\u05d9\u05d1, 3 \u05de\u05ea\u05e2\u05db\u05d1 (6 \u05e4\u05e2\u05d9\u05dc)."
+        want["ar"] = "3 \u0645\u062a\u0642\u062f\u0645\u060c 1 \u0645\u0633\u062a\u0642\u0631\u060c 3 \u0645\u062a\u0648\u0642\u0641 (6 \u0646\u0634\u0637)."
+    eq("momentum summary, active form", summ, want)
+    if real_site:
+        eq("phase change sentence, he",
+           P._connect("phase_change", {"he": "\u05e0\u05d5\u05d4\u05dc \u05de\u05e9\u05d0 \u05d5\u05de\u05ea\u05df"}, {"he": "\u05e0\u05d7\u05ea\u05dd"}),
+           {"he": "\u05e9\u05d9\u05e0\u05d5\u05d9 \u05e9\u05dc\u05d1: \u05e0\u05d5\u05d4\u05dc \u05de\u05e9\u05d0 \u05d5\u05de\u05ea\u05df \u05d0\u05dc \u05e0\u05d7\u05ea\u05dd"})
+        eq("phase change sentence, ar",
+           P._connect("phase_change", {"ar": "\u062a\u0641\u0627\u0648\u0636"}, {"ar": "\u0648\u064f\u0642\u0651\u0639"}),
+           {"ar": "\u062a\u063a\u064a\u0651\u0631\u062a \u0627\u0644\u0645\u0631\u062d\u0644\u0629: \u0645\u0646 \u062a\u0641\u0627\u0648\u0636 \u0625\u0644\u0649 \u0648\u064f\u0642\u0651\u0639"})
+        eq("direction worsened, he",
+           P._connect("direction_worsened", {"he": "\u05de\u05ea\u05e7\u05d3\u05dd"}, {"he": "\u05de\u05ea\u05e2\u05db\u05d1"}),
+           {"he": "\u05d4\u05de\u05e6\u05d1 \u05d4\u05d7\u05de\u05d9\u05e8: \u05de\u05ea\u05e7\u05d3\u05dd \u05d0\u05dc \u05de\u05ea\u05e2\u05db\u05d1"})
+        eq("keyMetric label", P._developments_metric([1, 2, 3])["label"],
+           {"en": "developments", "he": "\u05d4\u05ea\u05e4\u05ea\u05d7\u05d5\u05d9\u05d5\u05ea", "ar": "\u062a\u0637\u0648\u0631\u0627\u062a"})
+    else:
+        eq("keyMetric label", P._developments_metric([1, 2, 3])["label"], {"en": "developments"})
+
+    print("calque repairs (the site's word, enforced after translation)")
+    rep = voc["calque_repairs"]
+    for lang, pairs in sorted(rep.items()):
+        check(f"calque_repairs.{lang}: every pair is [word, replacement]",
+              all(isinstance(p, list) and len(p) == 2 and all(isinstance(x, str) and x for x in p)
+                  for p in pairs))
+        lo, hi = (0x590, 0x5ff) if lang == "he" else (0x600, 0x6ff)
+        check(f"calque_repairs.{lang}: the replacement is written in {lang}",
+              all(any(lo <= ord(c) <= hi for c in p[1]) for p in pairs))
+    if real_site:
+        eq("the live site's repairs are the three it has always applied", rep,
+           {"he": [["\u05d0\u05e0\u05e7\u05e1\u05d9\u05d4", "\u05e1\u05d9\u05e4\u05d5\u05d7"],
+                   ["\u05d0\u05e0\u05e7\u05e1\u05d9\u05d5\u05ea", "\u05e1\u05d9\u05e4\u05d5\u05d7\u05d9\u05dd"]],
+            "ar": [["\u0623\u0646\u0643\u0633\u064a\u0627", "\u0636\u0645"]]})
+
+    print("the engine keeps no reader-facing sentences of its own")
+    # String constants containing Hebrew or Arabic *words* are the site's voice, and it must live in
+    # config. Two exemptions are mechanism rather than voice, and both are named and countable:
+    #   - the multilingual month table, because foreign feeds date-stamp their items in many scripts
+    #   - the translation prompt, whose glossary moves to config next; this line is the debt marker
+    months = ("january", "february", "march", "april", "may", "june", "july", "august",
+              "september", "october", "november", "december")
+    doc_consts = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            first = node.body[0] if getattr(node, "body", None) else None
+            if (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+                    and isinstance(first.value.value, str)):
+                doc_consts.add(id(first.value))
+    exempt = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Tuple, ast.List)):
+            elts = [e for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+            if elts and elts[0].value.lower() in months:
+                exempt.update(e.lineno for e in elts)
+        if isinstance(node, ast.Dict):
+            for k, val in zip(node.keys, node.values):
+                if isinstance(k, ast.Constant) and k.value == "translation":
+                    exempt.update(s.lineno for s in ast.walk(val) if hasattr(s, "lineno"))
+    # The third debt: the translation rules still live in the batch translator's own prompt.
+    rules_lines = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "_batch_translate_dual":
+            for sub in ast.walk(node):
+                if (isinstance(sub, ast.Constant) and isinstance(sub.value, str)
+                        and "translate" in sub.value.lower()):
+                    rules_lines.add(sub.lineno)
+    exempt |= rules_lines
+    wordish = re.compile(r"[\u0590-\u05ff]{2,}|[\u0600-\u06ff]{2,}")
+    offenders = []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Constant) and isinstance(node.value, str)
+                and id(node) not in doc_consts and node.lineno not in exempt):
+            hits = wordish.findall(node.value)
+            if hits:
+                offenders.append((node.lineno, max(hits, key=len).encode("unicode_escape").decode()))
+    check("no Hebrew/Arabic words in engine strings, apart from the month table and translation rules",
+          not offenders, f"{len(offenders)}: {offenders[:3]}")
+    print(f"  note  {1 + len(rules_lines)} translation-rule literal(s) are exempted above: the "
+          "configured prompt plus the batch translator's own. Both move to prompts.json next.")
 
     print("determinism")
     # two categories matched with the same confidence: the winner must be the category listed first

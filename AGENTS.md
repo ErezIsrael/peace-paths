@@ -79,7 +79,7 @@ peace-paths/
 ├── CONFIG.md               # What the local-only config files are for, and their examples
 ├── *.example.json          # Mocks: categories, vocabulary, taxonomy, stakeholders, source profiles, feeds, prompts
 ├── categories.json         # which subjects this site tracks — LOCAL ONLY (gitignored)
-├── vocabulary.json         # this site's exclusion / rescue / outlet-alias word lists — LOCAL ONLY
+├── vocabulary.json         # word lists + the reader-facing sentence templates — LOCAL ONLY
 ├── rss-feeds.json          # which feeds are read — LOCAL ONLY (gitignored)
 ├── rss-feeds.retired.json  # feeds removed for silence/errors — LOCAL ONLY
 ├── prompts.json            # the editorial policy in words — LOCAL ONLY (gitignored)
@@ -302,6 +302,16 @@ Rules that keep this working:
   `python tools/check-vocabulary.py` pins the list shape, pins pass-1 counts over the 266-article
   fixture (82 hints / 20 pre-filtered), fails if a term list of three or more config words appears
   inside the pipeline, and asserts the tie-break.
+- **The engine owns no sentence a reader reads.** The phase ladder, the direction words
+  (advancing/stable/stalling), the phase-change and direction-change sentences, the momentum summary
+  and the `developments` metric label all come from the `ui` block of `vocabulary.json`; a loanword
+  the model writes instead of the site's term is repaired by `calque_repairs`. They used to be
+  literals inside `detect_shifts` and the publish path — in English, Hebrew and Arabic — which meant
+  a second subject inherited this site's phrasing, and the two momentum summaries had drifted apart
+  (one counted active trackers, the other did not). Both now go through one `_momentum()` helper and
+  `_connect()`; `tools/check-vocabulary.py` pins the exact wording a reader gets and fails if a
+  Hebrew or Arabic word reappears in the code outside two named exemptions (the multilingual month
+  table, and the translation rules still sitting in the batch translator's prompt).
 - **`events[]` is the archive; `summary` is derived.** Never pop the newest event out of
   `events[]` to build `summary` — the frontend does not render `solution.summary`, and doing that
   deleted one event per solution per run (see AUDIT §12.1). Compare per-solution `eventCount`

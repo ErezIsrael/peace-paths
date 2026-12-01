@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.2.0-vocabulary-config"
+SCRIPT_VERSION = "3.3.0-ui-vocabulary"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -278,18 +278,106 @@ def load_vocabulary():
     if not os.path.exists(VOCAB_FILE):
         print(f"  ⚠ {VOCAB_FILE} not found — no exclusion or outlet-alias policy. "
               "Copy vocabulary.example.json to vocabulary.json.")
-        _VOCAB = {"exclude_terms": [], "subject_terms": [], "outlet_names": []}
+        _VOCAB = {"exclude_terms": [], "subject_terms": [], "outlet_names": [],
+                  "calque_repairs": {}, "ui": {}}
         return _VOCAB
     with open(VOCAB_FILE, "r", encoding="utf-8") as f:
         raw = json.load(f)
+    raw_repairs = raw.get("calque_repairs") or {}
+    repairs = {}
+    for lang, pairs in raw_repairs.items():
+        good = []
+        for pair in (pairs or []):
+            if (isinstance(pair, (list, tuple)) and len(pair) == 2
+                    and all(isinstance(x, str) and x for x in pair)):
+                good.append([pair[0], pair[1]])
+            else:
+                print(f"  ⚠ calque_repairs.{lang}: skipping {pair!r} — a repair is [word, replacement]")
+        if good:
+            repairs[lang] = good
     _VOCAB = {
         "exclude_terms": [str(t).lower() for t in raw.get("exclude_terms", [])],
         "subject_terms": [str(t).lower() for t in raw.get("subject_terms", [])],
         "outlet_names": [str(t).lower() for t in raw.get("outlet_names", [])],
+        "calque_repairs": repairs,
+        "ui": raw.get("ui") or {},
     }
+    ui = len(_VOCAB["ui"])
+    nrep = sum(len(v) for v in _VOCAB["calque_repairs"].values())
     print(f"  📖 Vocabulary: {len(_VOCAB['exclude_terms'])} exclude terms, "
-          f"{len(_VOCAB['subject_terms'])} subject terms, {len(_VOCAB['outlet_names'])} outlet aliases")
+          f"{len(_VOCAB['subject_terms'])} subject terms, {len(_VOCAB['outlet_names'])} outlet aliases"
+          + (f", {nrep} calque repairs" if nrep else "")
+          + (f", {ui} ui word sets" if ui else ""))
+    if not ui:
+        print('  ⚠ vocabulary.json has no "ui" block — the sentences a reader sees will be '
+              "English-only. See vocabulary.example.json.")
+    else:
+        gaps = [k for k in _UI_FALLBACK if k not in _VOCAB["ui"]]
+        if gaps:
+            print(f"  ⚠ vocabulary.json ui is missing {', '.join(sorted(gaps))} — those sentences "
+                  "fall back to English while the rest of the site may not be")
     return _VOCAB
+
+
+# Fallbacks are English and subject-neutral on purpose: a clone with no vocabulary.json still
+# runs, and the warning above tells the operator the reader will get English. No site's words here.
+_UI_FALLBACK = {
+    "direction_words": {"advancing": {"en": "advancing"}, "stable": {"en": "stable"},
+                        "stalling": {"en": "stalling"}},
+    "phase_change": {"en": "Phase changed: {from} to {to}"},
+    "direction_improved": {"en": "Direction improved: {from} to {to}"},
+    "direction_worsened": {"en": "Direction worsened: {from} to {to}"},
+    "momentum_summary": {"en": "{advancing} advancing, {stable} stable, {stalling} stalling."},
+    "momentum_summary_active": {"en": "{advancing} advancing, {stable} stable, {stalling} stalling "
+                                      "({active} active)."},
+    "developments_label": {"en": "developments"},
+    "default_phases": [{"en": "Announced"}, {"en": "Negotiated"}, {"en": "Agreed"},
+                       {"en": "Implemented"}, {"en": "Completed"}],
+}
+
+
+def _ui_words(key):
+    """A word set from vocabulary.json → ui (direction words, phase names, a metric label)."""
+    return (load_vocabulary().get("ui") or {}).get(key) or _UI_FALLBACK[key]
+
+
+def _ui_text(key, **fields):
+    """One sentence, in every language this site has words for."""
+    tmpl = (load_vocabulary().get("ui") or {}).get(key) or _UI_FALLBACK[key]
+    out = {}
+    for lang, text in tmpl.items():
+        try:
+            out[lang] = text.format(**fields)
+        except (KeyError, IndexError):
+            out[lang] = text
+            print(f"  ⚠ ui.{key}.{lang} could not be rendered with {sorted(fields)}")
+    return out
+
+
+def _connect(key, a, b):
+    """Join two trilingual word sets into one sentence per language. The template carries the
+    connective words ("X אל Y" in Hebrew, "من X إلى Y" in Arabic) because that is the only way
+    the sentence reads as written rather than assembled."""
+    out = {}
+    for lang in sorted(set(a) & set(b)):
+        out[lang] = _ui_text(key, **{"from": a[lang], "to": b[lang]})[lang]
+    return out
+
+
+def _momentum(counts, active=None):
+    """Direction, label and the summary sentence, in one place. This used to be written twice and
+    the two copies had drifted: one counted active trackers, the other did not."""
+    if counts["advancing"] > counts["stalling"]:
+        m_dir, m_label = "advancing", "Net Positive"
+    elif counts["stalling"] > counts["advancing"]:
+        m_dir, m_label = "stalling", "Net Negative"
+    else:
+        m_dir, m_label = "stable", "Mixed Signals"
+    fields = dict(counts)
+    if active is None:
+        return m_dir, m_label, _ui_text("momentum_summary", **fields)
+    fields["active"] = active
+    return m_dir, m_label, _ui_text("momentum_summary_active", **fields)
 
 
 def load_categories():
@@ -671,7 +759,7 @@ def inject_category(cat_map, cat_id, name, description, icon=None):
     else:
         cat_map[cat_id] = {
             "id": cat_id, "icon": icon or "📌", "name": name,
-            "phases": [{"en": "Emerged", "he": "התגלה", "ar": "ظهر"}, {"en": "Developing", "he": "בפיתוח", "ar": "تتطور"}, {"en": "Gaining Traction", "he": "רוכז תאוצה", "ar": "تكتسب زخمًا"}, {"en": "Maturing", "he": "בהבשלה", "ar": "تتبلور"}, {"en": "Resolved", "he": "התפתר", "ar": "تم حله"}],
+            "phases": _ui_words("default_phases"),
             "description": description, "keywords": [], "core": False,
         }
 
@@ -2859,11 +2947,7 @@ def detect_shifts(current_solutions, previous_solutions):
         if cur.get("phaseIndex") != prev.get("phaseIndex"):
             cp = _phase_trilingual(cur["phases"], cur["phaseIndex"])
             pp = _phase_trilingual(prev["phases"], prev["phaseIndex"])
-            shift_desc = {
-                "en": f"Phase changed: {pp['en']} to {cp['en']}",
-                "he": f"שינוי שלב: {pp['he']} אל {cp['he']}",
-                "ar": f"تغيّرت المرحلة: من {pp['ar']} إلى {cp['ar']}",
-            }
+            shift_desc = _connect("phase_change", pp, cp)
             shifts.append({
                 "solutionId": cur["id"],
                 # Structured fields: the UI renders this as a phase chip in its own
@@ -2883,16 +2967,12 @@ def detect_shifts(current_solutions, previous_solutions):
         
         # Direction flipped
         if cur.get("direction") != prev.get("direction"):
-            dir_words = {"advancing": {"en": "advancing", "he": "מתקדם", "ar": "يتقدم"},
-                         "stable": {"en": "stable", "he": "יציב", "ar": "مستقر"},
-                         "stalling": {"en": "stalling", "he": "מתעכב", "ar": "متوقف"}}
+            dir_words = _ui_words("direction_words")
             if cur["direction"] == "advancing" and prev["direction"] in ("stalling", "stable"):
                 p, c = dir_words[prev["direction"]], dir_words["advancing"]
                 shifts.append({
                     "solutionId": cur["id"],
-                    "desc": {"en": f"Direction improved: {p['en']} to {c['en']}",
-                             "he": f"המצב השתפר: {p['he']} אל {c['he']}",
-                             "ar": f"تحسّن الاتجاه: من {p['ar']} إلى {c['ar']}"},
+                    "desc": _connect("direction_improved", p, c),
                     "direction": "positive",
                     "date": now,
                 })
@@ -2900,9 +2980,7 @@ def detect_shifts(current_solutions, previous_solutions):
                 p, c = dir_words[prev["direction"]], dir_words["stalling"]
                 shifts.append({
                     "solutionId": cur["id"],
-                    "desc": {"en": f"Direction worsened: {p['en']} to {c['en']}",
-                             "he": f"המצב החמיר: {p['he']} אל {c['he']}",
-                             "ar": f"تدهور الاتجاه: من {p['ar']} إلى {c['ar']}"},
+                    "desc": _connect("direction_worsened", p, c),
                     "direction": "negative",
                     "date": now,
                 })
@@ -3057,11 +3135,8 @@ def _source_mix(events, top_n=5, lean_n=6):
     }
 
 
-_DEVELOPMENTS_LABEL = {"en": "developments", "he": "התפתחויות", "ar": "تطورات"}
-
-
 def _developments_metric(events):
-    return {"label": dict(_DEVELOPMENTS_LABEL), "value": str(len(events))}
+    return {"label": dict(_ui_words("developments_label")), "value": str(len(events))}
 
 
 def _resolve_model():
@@ -3486,12 +3561,13 @@ def _validate_and_fix_data(data):
         for key in ['en', 'he', 'ar']:
             if key in obj and isinstance(obj[key], str):
                 obj[key] = _fix_json_array(obj[key])
-        # Fix common Hebrew translation errors
-        if obj.get('he'):
-            obj['he'] = obj['he'].replace('אנקסיה', 'סיפוח').replace('אנקסיות', 'סיפוחים')
-        # Fix common Arabic translation errors
-        if obj.get('ar'):
-            obj['ar'] = obj['ar'].replace('أنكسيا', 'ضم')
+        # Term enforcement. The model reaches for a loanword calque instead of the site's own word;
+        # the glossary asks it not to, and this is the enforcement half. Both live in vocabulary.json
+        # because which word is correct in which language is the site's call, not the engine's.
+        for lang in ("he", "ar"):
+            if obj.get(lang):
+                for src, dst in load_vocabulary()["calque_repairs"].get(lang, []):
+                    obj[lang] = obj[lang].replace(src, dst)
         # If he is empty but en exists, copy en as fallback (frontend guard will handle)
         if not obj.get('he', '').strip() and obj.get('en', '').strip():
             obj['he'] = obj['en']
@@ -3885,7 +3961,7 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
             "id": sol_id,
             "icon": cat.get("icon", "📌"),
             "name": cat["name"],
-            "phases": cat.get("phases", ["Emerged", "Developing", "Maturing", "Resolved"]),
+            "phases": cat.get("phases") or _ui_words("default_phases"),
             "phaseIndex": min(phase_index, len(cat.get("phases", [])) - 1),
             "direction": direction,
             "keyMetric": _developments_metric(events),
@@ -3922,23 +3998,14 @@ def build_output(clustered_events, cat_map, narratives, ai_phases=None, stakehol
     active_solutions = [sid for sid in active_solutions if sid in active_ids]
     
     # Overall momentum
-    if counts["advancing"] > counts["stalling"]:
-        m_dir, m_label = "advancing", "Net Positive"
-    elif counts["stalling"] > counts["advancing"]:
-        m_dir, m_label = "stalling", "Net Negative"
-    else:
-        m_dir, m_label = "stable", "Mixed Signals"
-    
-    en_summary = f"{counts['advancing']} advancing, {counts['stable']} stable, {counts['stalling']} stalling ({len(active_solutions)} active)."
-    he_summary = f"{counts['advancing']} מתקדם, {counts['stable']} יציב, {counts['stalling']} מתעכב ({len(active_solutions)} פעיל)."
-    ar_summary = f"{counts['advancing']} متقدم، {counts['stable']} مستقر، {counts['stalling']} متوقف ({len(active_solutions)} نشط)."
+    m_dir, m_label, momentum_summary = _momentum(counts, active=len(active_solutions))
     return {
         "solutions": solutions,
         "activeSolutions": active_solutions,
         "overallMomentum": {
             "direction": m_dir,
             "label": m_label,
-            "summary": {"en": en_summary, "he": he_summary, "ar": ar_summary},
+            "summary": momentum_summary,
         },
         "lastUpdated": now.isoformat(),
         "source": "ai-analyzer-prod",
@@ -4436,19 +4503,10 @@ def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeh
     existing["solutions"] = active_sols[:8] + inactive_sols
     existing["activeSolutions"] = [s["id"] for s in active_sols[:8]]
     
-    if counts["advancing"] > counts["stalling"]:
-        m_dir, m_label = "advancing", "Net Positive"
-    elif counts["stalling"] > counts["advancing"]:
-        m_dir, m_label = "stalling", "Net Negative"
-    else:
-        m_dir, m_label = "stable", "Mixed Signals"
-    
-    en_s = f"{counts['advancing']} advancing, {counts['stable']} stable, {counts['stalling']} stalling."
-    he_s = f"{counts['advancing']} מתקדם, {counts['stable']} יציב, {counts['stalling']} מתעכב."
-    ar_s = f"{counts['advancing']} متقدم، {counts['stable']} مستقر، {counts['stalling']} متوقف."
+    m_dir, m_label, momentum_summary = _momentum(counts)
     existing["overallMomentum"] = {
         "direction": m_dir, "label": m_label,
-        "summary": {"en": en_s, "he": he_s, "ar": ar_s},
+        "summary": momentum_summary,
     }
     existing["lastUpdated"] = datetime.now(timezone.utc).isoformat()
     existing["source"] = "ai-analyzer-prod"

@@ -17,5 +17,67 @@
     "example wire",
     "the example times",
     "example broadcast"
-  ]
+  ],
+  "calque_repairs": {
+    "he": [
+      [
+        "אקלוגון",
+        "כלידה"
+      ]
+    ],
+    "ar": [
+      [
+        "موقع",
+        "موقع إلكتروني"
+      ]
+    ]
+  },
+  "ui": {
+    "default_phases": [
+      {
+        "en": "Announced"
+      },
+      {
+        "en": "Negotiated"
+      },
+      {
+        "en": "Agreed"
+      },
+      {
+        "en": "Implemented"
+      },
+      {
+        "en": "Completed"
+      }
+    ],
+    "direction_words": {
+      "advancing": {
+        "en": "advancing"
+      },
+      "stable": {
+        "en": "stable"
+      },
+      "stalling": {
+        "en": "stalling"
+      }
+    },
+    "phase_change": {
+      "en": "Phase changed: {from} to {to}"
+    },
+    "direction_improved": {
+      "en": "Direction improved: {from} to {to}"
+    },
+    "direction_worsened": {
+      "en": "Direction worsened: {from} to {to}"
+    },
+    "momentum_summary": {
+      "en": "{advancing} advancing, {stable} stable, {stalling} stalling."
+    },
+    "momentum_summary_active": {
+      "en": "{advancing} advancing, {stable} stable, {stalling} stalling ({active} active)."
+    },
+    "developments_label": {
+      "en": "developments"
+    }
+  }
 }
