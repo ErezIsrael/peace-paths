@@ -27,10 +27,15 @@ AI-powered tracker of concrete peace initiatives across the Middle East.
 
 | Environment | Port | Data Source | Purpose |
 |-------------|------|-------------|---------|
-| **dev-environment** | 8769 | `dev-environment/app/data.json` | Active development. |
-| **test** | 8766 | `app/data.json` (AI output) | Verify rendering before committing. |
+| **local** | 8766 | `app/data.json` (AI output), serving `app/` directly | Verify rendering before committing. |
 
-**Data flow:** AI writes `app/data.json` → test server reads it → verified → commit `app/` to Git → push → Cloudflare auto-deploy. Data uploaded to KV separately.
+**Data flow:** AI writes `app/data.json` → local server reads it → verified → commit `app/` to Git → push → Cloudflare auto-deploy. Data uploaded to KV separately.
+
+**One frontend, one truth.** The local server serves the tracked `app/` directory — there is no
+private copy of the frontend anywhere in the tree. A copied mirror existed until 2026-11-30 and had
+silently drifted in all four core files (`app.js`, `index.html`, `styles.css`, `translations.json`),
+which made every verification run against it meaningless. Point it elsewhere with `PP_SERVE_DIR` /
+`PP_DATA_FILE` when you need fixtures.
 
 ---
 
@@ -87,16 +92,8 @@ peace-paths/
 │   ├── 404.html            # Real 404 (Pages SPA fallback otherwise serves index.html)
 │   ├── _headers            # Asset caching rules
 │   └── data.json           # Generated (gitignored, uploaded to KV)
-├── test/                   # TEST — mirrors app/
-│   ├── app/                # Copy of app/ for local verification
-│   └── dev-serve.py        # Serves on :8766, proxies /data.json from app/
-├── dev-environment/        # DEV — active development
-│   ├── app/                # Experimental frontend
-│   ├── admin/              # Admin panel
-│   ├── ai-analyze-prod.py  # Dev pipeline
-│   ├── dev-serve.py        # Serves on :8769
-│   ├── prompts.json        # AI prompts
-│   └── source-profiles.json
+├── test/
+│   └── dev-serve.py        # Local server on :8766 — serves app/, proxies /data.json
 ├── functions/
 │   ├── data.json.js        # Pages Function — data.json from KV, snapshot fallback
 │   ├── health.json.js      # Pages Function — pipeline run report
@@ -131,11 +128,13 @@ peace-paths/
 ## Local Development
 
 ```bash
-# DEV — active development (port 8769)
-cd dev-environment && python dev-serve.py
-
-# TEST — verify against real AI data (port 8766)
+# Local verification — serves the tracked app/ against the pipeline's data.json (port 8766)
 cd test && python dev-serve.py
+
+# Fixtures instead of live output:
+PP_SERVE_DIR=../app PP_DATA_FILE=./fixtures/tiny.json python dev-serve.py
+# Force the frontend's "last good publish" banner:
+PP_SERVED_FROM=snapshot python dev-serve.py
 ```
 
 ---

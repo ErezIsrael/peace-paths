@@ -35,9 +35,13 @@ nul
 debug_*.txt
 tempfeedspot.html
 
-# Development environments — local only
-test/
+# The local server's fixtures and logs — the launcher itself (test/dev-serve.py) is tracked
+test/*
+!test/dev-serve.py
+
+# Removed local-only copies, kept as a snapshot (see AUDIT §23)
 dev-environment/
+archive/
 
 # Legacy scripts (replaced by ai-analyze-prod.py / test/dev-serve.py)
 ai-analyze.py
