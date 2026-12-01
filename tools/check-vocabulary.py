@@ -57,6 +57,9 @@ def main():
                                                  os.path.join(ROOT, "ai-analyze-prod.py"))
     P = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(P)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ptconfig  # reads the deployment's config, or the shipped examples
+    ptconfig.point_at_config(P, quiet=False)
     fails = []
 
     def eq(label, got, want):
@@ -79,6 +82,10 @@ def main():
     voc = P.load_vocabulary()
     vocab_path = P.VOCAB_FILE if os.path.exists(P.VOCAB_FILE) else os.path.join(ROOT, "vocabulary.example.json")
     raw = json.load(io.open(vocab_path, encoding="utf-8"))
+    # Some assertions describe this deployment's measured numbers — a keyword prior, a pinned
+    # sentence. They mean nothing over the example vocabulary, so they are stated as skipped rather
+    # than quietly passing over a mock.
+    real_site = os.path.basename(vocab_path) == "vocabulary.json"
     for key in ("exclude_terms", "subject_terms", "outlet_names"):
         check(f"{key} exists and is a list", isinstance(raw.get(key), list))
         bad = [t for t in raw.get(key, []) if not isinstance(t, str) or t != t.lower()]
@@ -128,16 +135,72 @@ def main():
             outcomes[a["link"]] = "no-match"
     import collections
     counts = collections.Counter(outcomes.values())
-    eq("pass-1 outcome counts", dict(counts), EXPECT)
-    eq("hints per category", hints, EXPECT_HINTS)
+    if real_site:
+        eq("pass-1 outcome counts", dict(counts), EXPECT)
+        eq("hints per category", hints, EXPECT_HINTS)
+    else:
+        print("  skip  pass-1 outcome counts and hints per category — those numbers are this "
+              "deployment's keyword prior measured over 266 real articles; over the example "
+              "vocabulary they would describe the example")
 
     print("anchors")
-    for title, want in ANCHORS:
+    if real_site:
+        for title, want in ANCHORS:
+            text = title.lower()
+            excluded = any(k in text for k in voc["exclude_terms"])
+            rescued = any(k in text for k in voc["subject_terms"])
+            got = "prefilter" if (excluded and not rescued) else "kept"
+            check(f"{title[:46]!r} → {want}", got == want, f"got {got}")
+    else:
+        print("  skip  the pinned headlines — they name this deployment's excluded subjects")
+
+    # The same mechanism, judged with whatever words this checkout configures. These run on a clone
+    # and on a deployment, and they are what makes pass 1 testable at all outside this site.
+    print("pass 1 judged with the terms this checkout configures")
+    excl = [t for t in (voc.get("exclude_terms") or []) if len(t) >= 4]
+    subj = [t for t in (voc.get("subject_terms") or []) if len(t) >= 4]
+    shared = {t.lower() for t in excl} & {t.lower() for t in subj}
+    if excl:
+        title = f"A long read on {excl[0]}, and nothing of ours anywhere in it"
         text = title.lower()
         excluded = any(k in text for k in voc["exclude_terms"])
         rescued = any(k in text for k in voc["subject_terms"])
-        got = "prefilter" if (excluded and not rescued) else "kept"
-        check(f"{title[:46]!r} → {want}", got == want, f"got {got}")
+        check("an excluded subject with none of ours in it is prefiltered",
+              excluded and not rescued, f"title: {title!r}")
+    if subj and not shared:
+        widest = max(subj, key=len)
+        title = f"A long read on {widest}, which is one of ours"
+        text = title.lower()
+        excluded = any(k in text for k in voc["exclude_terms"])
+        rescued = any(k in text for k in voc["subject_terms"])
+        check("a subject this site calls central survives an unrelated excluded word",
+              rescued, f"title: {title!r}, excluded={excluded}")
+    elif shared:
+        print(f"  skip  the rescue anchor — {sorted(shared)[:3]} is configured both excluded and "
+              "central, which contradicts itself")
+
+    hinted = 0
+    for cid in ids:
+        # all_kws is each tracker's own `keywords` list from categories.json; `kw` is the inverted
+        # term -> tracker map this pass works from.
+        kws = [k for k in (all_kws.get(cid) or []) if len(str(k)) >= 4]
+        if len(kws) < 2:
+            continue
+        pair = f"{kws[0]} and {kws[1]}"
+        owners = {c for c in ids
+                  if any(str(k).lower() in pair.lower() for k in (all_kws.get(c) or []))}
+        got, conf = P._keyword_classify_one(f"{pair} back on the table", "", kw, order=ids)
+        label = f"{cid}: two of its own keywords hint to a tracker"
+        if owners == {cid}:
+            check(label + " and only that one", got == cid and conf >= 2, f"got {got} conf={conf}")
+        else:
+            check(label + f" (shared with {sorted(owners)})", got in owners and conf >= 2,
+                  f"got {got} conf={conf}")
+        hinted += 1
+    if not hinted:
+        print("  FAIL no tracker in this config has two keywords of four letters or more — pass 1 "
+              "cannot be exercised at all")
+        fails.append("no keywords to exercise pass 1")
 
     print("ui vocabulary (the sentences a reader sees)")
     ui = raw.get("ui") or {}
@@ -169,7 +232,6 @@ def main():
     print("pinned renderings (what the reader actually gets)")
     # The trilingual pins describe the live site's own words; on the generic English example they
     # would be vacuous. A wrong letter in one of these words is invisible everywhere else.
-    real_site = os.path.basename(vocab_path) == "vocabulary.json"
     cnt = {"advancing": 3, "stable": 1, "stalling": 3}
     _d, _lab, summ = P._momentum(cnt, active=6)
     want = {"en": "3 advancing, 1 stable, 3 stalling (6 active)."}

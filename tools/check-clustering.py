@@ -35,6 +35,9 @@ def load_pipeline():
         "peace_paths_pipeline", os.path.join(ROOT, "ai-analyze-prod.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ptconfig  # reads the deployment's config, or the shipped examples
+    ptconfig.point_at_config(mod, quiet=True)
     return mod
 
 

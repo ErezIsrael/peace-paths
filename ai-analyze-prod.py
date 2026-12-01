@@ -240,7 +240,7 @@ RSS_FEEDS_FILE = os.path.join(_PROJECT_ROOT, "rss-feeds.json")
 def load_rss_feeds():
     if not os.path.exists(RSS_FEEDS_FILE):
         print(f"❌ {RSS_FEEDS_FILE} not found — which sources to read is local config. "
-              "Copy rss-feeds.example.json to rss-feeds.json and edit it.")
+              "Copy rss-feeds.example.json to rss-feeds.json and edit it.", file=sys.stderr)
         sys.exit(1)
     with open(RSS_FEEDS_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -821,7 +821,7 @@ def _momentum(counts, active=None):
 def load_categories():
     if not os.path.exists(CATEGORIES_FILE):
         print(f"❌ {CATEGORIES_FILE} not found — which subjects this site tracks is local config. "
-              "Copy categories.example.json to categories.json and edit it.")
+              "Copy categories.example.json to categories.json and edit it.", file=sys.stderr)
         sys.exit(1)
     with open(CATEGORIES_FILE, "r", encoding="utf-8") as f:
         cats = json.load(f)

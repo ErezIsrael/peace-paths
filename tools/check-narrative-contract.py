@@ -11,12 +11,14 @@ timeline stops growing, and the page still looks fine.
 
 Exit code 0 means every contract still holds.
 """
+import contextlib
 import importlib.util
 import io
 import json
 import os
 import re
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -28,6 +30,27 @@ def load_pipeline():
         "pipeline", os.path.join(ROOT, "ai-analyze-prod.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ptconfig  # reads the deployment's config, or the shipped examples
+    ptconfig.point_at_config(mod, quiet=True)
+    return mod
+
+
+def speak_in(mod, langs):
+    """Give the engine under test a language list of its own.
+
+    Everything below asks about text maps with more than one language in them — a shift description
+    carrying `en`, `he` and `ar`, a marker scrubbed in each. What a site that publishes one language
+    does is `tools/check-languages.py`'s business. Pinning the site here rather than reading the
+    checkout's own means this checker says the same thing on a clone as on a deployment.
+    """
+    path = os.path.join(tempfile.mkdtemp(), "site.json")
+    io.open(path, "w", encoding="utf-8").write(json.dumps(
+        {"slug": "narrative-check", "name": "Narrative Check", "base_url": "https://example.test",
+         "languages": langs, "default_language": langs[0]}))
+    mod.SITE_FILE = path
+    mod._SITE = None
+    mod.load_site()
     return mod
 
 
@@ -41,6 +64,8 @@ FEAT = [
 
 def main():
     P = load_pipeline()
+    with contextlib.redirect_stdout(io.StringIO()):
+        speak_in(P, ["en", "he", "ar"])
     fails = []
 
     def check(name, got, want):
@@ -183,9 +208,9 @@ def main():
     sources = [("built-in defaults", P._DEFAULT_PROMPTS)]
     local_prompts = P.load_prompts()
     if local_prompts is not P._DEFAULT_PROMPTS:
-        sources.append(("prompts.json", local_prompts))
+        sources.append((os.path.basename(P.PROMPTS_FILE), local_prompts))
     example_path = os.path.join(ROOT, "prompts.example.json")
-    if os.path.exists(example_path):
+    if os.path.exists(example_path) and os.path.abspath(example_path) != os.path.abspath(P.PROMPTS_FILE):
         with io.open(example_path, encoding="utf-8") as f:
             sources.append(("prompts.example.json", json.load(f)))
     for label, prompts in sources:

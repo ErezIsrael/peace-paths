@@ -19,6 +19,9 @@ sys.path.insert(0, ROOT)
 spec = importlib.util.spec_from_file_location("pipeline", os.path.join(ROOT, "ai-analyze-prod.py"))
 P = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(P)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ptconfig  # reads the deployment's config, or the shipped examples
+ptconfig.point_at_config(P, quiet=False)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_FIXTURE = os.path.join(ROOT, "tests", "fixtures", "archive-2026-11-30.json")

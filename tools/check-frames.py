@@ -46,6 +46,9 @@ def load_pipeline():
     spec = importlib.util.spec_from_file_location("pt_engine", os.path.join(ROOT, "ai-analyze-prod.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ptconfig  # reads the deployment's config, or the shipped examples
+    ptconfig.point_at_config(mod, quiet=True)
     with contextlib.redirect_stdout(io.StringIO()):
         mod.PROMPTS = mod.load_prompts()      # the engine's main() does this; the checker must too
         mod.load_site()

@@ -27,6 +27,9 @@ ROOT = os.path.dirname(HERE)
 spec = importlib.util.spec_from_file_location("pipeline", os.path.join(ROOT, "ai-analyze-prod.py"))
 P = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(P)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ptconfig  # reads the deployment's config, or the shipped examples
+ptconfig.point_at_config(P, quiet=False)
 
 # (title, source, expected tier, expected level) — real headline shapes the site has published.
 # `expected` is an editor's answer, not the model's; the point of the two directions is that a

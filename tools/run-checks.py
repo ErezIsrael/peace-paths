@@ -60,6 +60,12 @@ def main():
     ap.add_argument("--live", action="store_true", help="include checks that call the model or the site")
     args = ap.parse_args()
 
+    # Say what this checkout is configured with before any verdict is printed: nine green rows over
+    # example mocks and nine green rows over a live deployment are different claims.
+    sys.path.insert(0, HERE)
+    import ptconfig
+    print(ptconfig.mode_line())
+
     failures, skipped, rows = 0, 0, []
     for name, cmd, kind in CHECKS:
         if args.only and args.only != name:
