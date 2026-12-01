@@ -8,6 +8,7 @@ or Cloudflare account is in git.
 | Local file (gitignored) | Example in git | What it decides |
 |---|---|---|
 | `.env` | `.env.example` | AI server URL and model, Cloudflare token/account, KV namespace id |
+| `site.json` | `site.example.json` | who the site is for its readers: `slug`, `name` and `tagline` (one string, or one per language), `base_url` (the address it answers on), `languages` and `default_language`. The pipeline publishes this into the payload as `meta`, and the pages read it from there |
 | `categories.json` | `categories.example.json` | which subjects the site tracks, their stages, and their `keywords` — the keyword *prior* handed to the classifier comes only from here, never from the code |
 | `vocabulary.json` | `vocabulary.example.json` | the words and sentences the engine cannot know: `exclude_terms` (what this site never wants — sports, celebrity, product spam), `subject_terms` (what rescues an otherwise-excluded item), `outlet_names` (publishers that appear as headline suffixes without being feeds we read), `calque_repairs` (a loanword the model writes instead of the site's term, and what to replace it with), and `ui` — the phase ladder, the direction words, and the sentence templates that state a change of phase or direction, in each language the site speaks |
 | `rss-feeds.json` | `rss-feeds.example.json` | which feeds are read. Rows are `[feed name, url, tag]`, optionally `[name, url, tag, publisher]` — the 4th element names the real publisher when the feed is a section of a larger outlet or an aggregator link |
@@ -18,7 +19,7 @@ or Cloudflare account is in git.
 | `prompts.json` | `prompts.example.json` | the editorial policy in words: what counts as relevant, what counts as progress, and the translation ask — `translation.he_glossary` / `.ar_glossary` (the terms your site insists on), `translation.rules` (how a sentence must read, including the calques your readers stumble over) and `translation.system`; an optional `translation.user` replaces the whole ask |
 | `wrangler.toml` | `wrangler.example.toml` | KV namespace id for local `wrangler` use; a git-integrated Pages project takes its binding from the dashboard |
 
-Two rules the code enforces rather than assumes:
+Three rules the code enforces rather than assumes:
 
 - **Missing input fails loudly.** A missing `rss-feeds.json` or `categories.json` stops the run
   and names the example to copy. A missing `prompts.json` prints that the run is using the
@@ -38,6 +39,31 @@ Two rules the code enforces rather than assumes:
   the translation rules used to be exempt too, and are not any more —
   pass-1 outcomes over 266 real fetched articles, and the fact that a
   keyword tie is settled by category order rather than by dictionary order.
+- **Identity is configuration too, and it travels with the data.** `site.json` says who the site is
+  for its readers; the pipeline publishes it into the payload as `meta`, and everything that has to
+  name or address the site reads it from there — the server-rendered history page, the sitemap, the
+  language switcher in the browser. A missing `site.json` publishes the site with no name of its own
+  and says so; a `base_url` that is not an absolute URL, a `slug` with anything but lowercase letters,
+  digits and hyphens in it, and a `default_language` that is not one of `languages` are each reported
+  and then ignored, because the alternative is publishing a canonical URL, a storage key or a language
+  default that is quietly wrong. `python tools/test-functions.mjs` pins what the pages do with it: a
+  page titled with the name the payload carries, alternates only for the languages the payload
+  declares, and a sitemap and a page that cannot disagree about where the site lives.
+
+## The identity the payload carries
+
+| field | who reads it |
+|---|---|
+| `meta.slug` | the browser, as the prefix of the storage key holding the reader's chosen language |
+| `meta.name` | the tab title, `og:site_name`, the JSON-LD brand, and the wordmark — each in the language the reader is being served |
+| `meta.tagline` | the strapline under the title, and the history page's one-line description |
+| `meta.baseUrl` | every `rel=canonical`, `og:url` and `hreflang` on a server-rendered page, and every `<loc>` in the sitemap. When it is set it wins over the request host, so a custom domain and the `pages.dev` mirror cannot disagree |
+| `meta.languages` | the language buttons a reader is offered, in the order the site lists them, and the alternates in the sitemap — always intersected with the languages `translations.json` can label |
+| `meta.defaultLanguage` | what a first-time visitor is served, in the browser and at `/s/<id>` with no `?lang=` |
+
+The site's **name in git is not its name in the world**: the Pages project, the KV namespace and the
+server directory keep whatever they were created with, while the reader-facing name lives only in
+`site.json`.
 
 ## The translation ask, and the two lists behind it
 

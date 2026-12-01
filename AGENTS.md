@@ -18,7 +18,10 @@ RSS feeds (72 here; the list is local config) → ai-analyze-prod.py (two-pass: 
 
 - **AI Pipeline** (`ai-analyze-prod.py`): Fetches the configured RSS feeds → keyword prior + batch LLM classifies articles → groups by solution → generates narratives, phases, momentum → writes `app/data.json` → uploads to Cloudflare KV. All text is trilingual (`{en, he, ar}`).
 - **Pages Function** (`functions/data.json.js`): Serves `data.json` from KV at `/data.json`, falling back to the `data.json.prev` snapshot. `functions/health.json.js` serves the pipeline run report at `/health.json`; `functions/events/[id].json.js` serves per-solution archives.
-- **Frontend** (`app/`): Static HTML/JS/CSS. Default language is Hebrew (RTL). Deployed via GitHub → Cloudflare Pages auto-deploy.
+- **Frontend** (`app/`): Static HTML/JS/CSS. The language a first-time reader gets, the languages
+  offered, the site's name and its address all come from the payload's `meta` (built from
+  `site.json`), not from the code. Default language for this deployment is Hebrew (RTL).
+  Deployed via GitHub → Cloudflare Pages auto-deploy.
 - **Admin Panel** (`admin/`): Local-only UI to manage categories, run analysis, and deploy data.
 
 ---
@@ -124,7 +127,8 @@ peace-paths/
 | Translation | LLM-based; the whole ask is local config — `prompts.json → translation.system` / `.rules` / `.he_glossary` / `.ar_glossary`, optional `.user`; terms the site also repairs live in `vocabulary.json → calque_repairs` |
 | Categories | `categories.json` (local only) — see `categories.example.json` |
 | KV namespace | `peace-data`; the id is local config — `CLOUDFLARE_KV_NAMESPACE_ID` in `.env`, and `wrangler.toml` (gitignored) |
-| Default language | Hebrew (RTL) |
+| Default language | `he` (RTL) — set in `site.json`, published as `meta.defaultLanguage` |
+| Site identity | `site.json` (gitignored, example `site.example.json`): `slug`, `name`, `tagline`, `base_url`, `languages`, `default_language` — published as `data.json → meta` and read by `app/app.js`, `functions/s/[id].js` and `functions/sitemap.xml.js`. **No name, address or language list is hardcoded in the engine or the functions** |
 | Env vars | `LLAMA_CPP_URL`, `AI_MODEL`, `LLAMA_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_KV_NAMESPACE_ID` |
 | Published payload | KV holds the **publish view** of `app/data.json` (AI 2.2.0 `_publish_view()`): compact JSON, fields the UI never reads dropped, `recentEvents` (40 newest, tagged with `solutionId`) for the activity feed, and only 2 recent events per solution inline. ~115 KB raw / ~36 KB brotli. The local file stays the long-term memory (~450 KB) and is deliberately larger. |
 | Event archives | Each solution's full event history is a separate KV key `events/<id>.json`, fetched on demand by the card's "📂 כל האירועים (N)" layer and served by `functions/events/[id].json.js` (id validated against `^[a-z0-9][a-z0-9-]{0,79}$`). The frontend only asks when `data.eventsFiles` is true, which the pipeline sets only after every file uploaded. |
@@ -631,10 +635,17 @@ decides.
    report's `translation` object (top level — the report is flat, not nested under `aiHealth`) says
    how many batches fell back to one-line translation. `python tools/ab-translate.py` A/Bs any
    reassembly of this prompt against real published text before it ships.
-4. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
-5. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
-6. **Frontend broken?** Commit + push to GitHub → auto-deploys.
-7. **`/s/<tracker>` 404s?** That id must exist in the published payload (`/data.json` →
+5. **Wrong name, address or language buttons?** The site's identity is `site.json` (gitignored; copy
+   `site.example.json`). It reaches the pages only through the published payload: after editing it,
+   the next pipeline run republishes `data.json → meta`, and only then do `/s/<id>`, `/sitemap.xml` and
+   the browser wordmark change. A `base_url` that is not absolute, a `slug` that is not lowercase
+   `[a-z0-9-]`, and a `default_language` outside `languages` are reported and ignored rather than
+   published wrong. The reader's chosen language is stored under `<slug>-lang` (the old
+   `peace-paths-lang` key is still read once).
+6. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
+7. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
+8. **Frontend broken?** Commit + push to GitHub → auto-deploys.
+9. **`/s/<tracker>` 404s?** That id must exist in the published payload (`/data.json` →
    `solutions[].id`). Check `/data.json` is served (`X-Peace-Paths-Data: kv`), that `_routes.json`
    still includes `/s/*`, then run `node tools/test-functions.mjs` and
    `node tools/render-pages.mjs` to see the page locally.
