@@ -191,6 +191,18 @@ def check_folding_tiers():
     arch = json.load(io.open(FULL_FIXTURE, encoding="utf-8"))
     kw = categories_keywords()
     fails = 0
+    # The tier is defined against each tracker's own vocabulary, which is local config. A checkout
+    # with only the shipped example mocks has different trackers, so the measurement cannot be made
+    # here — skipping says so instead of passing vacuously or failing a stranger's clone.
+    if not os.path.exists(os.path.join(ROOT, "categories.json")):
+        print("  SKIP  the folding tier is measured against this deployment's trackers and the words "
+              "they track; this checkout has no categories.json, only the example mocks")
+        return 0
+    unknown = [sid for sid in arch if sid not in kw]
+    if unknown:
+        print(f"  SKIP  {len(unknown)} trackers in the archive fixture are absent from "
+              f"categories.json ({', '.join(unknown[:3])}…) — nothing to measure their vocabulary against")
+        return 0
 
     def sweep(words):
         old = P.ARCHIVE_GATE_WORDS

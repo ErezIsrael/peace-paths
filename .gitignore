@@ -14,6 +14,9 @@ data.json
 app/solutions.json
 app/data.json
 
+# Built deploy trees (pt build output; the deploy happens on GitHub)
+build/
+
 # Logs
 *.log
 deploy-log.txt

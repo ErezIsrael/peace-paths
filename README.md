@@ -88,6 +88,36 @@ cp wrangler.example.toml wrangler.toml            # your KV namespace id
 python test/dev-serve.py
 ```
 
+### The front door: `pt`
+
+One engine can hold more than one site. `pt.py` is the door: it resolves which directory is a site
+(`sites/<slug>/site.json`, or `site.json` at the repository root for the single-site layout this
+deployment still uses), and it owns the questions the pipeline used to answer implicitly.
+
+```bash
+python pt.py sites                     # what this checkout holds, and where each site's state is
+python pt.py doctor --site peace       # can this machine run it: config, endpoint, locks, state
+python pt.py check                     # the whole offline battery
+python pt.py build  --site peace       # assemble the deploy tree, without deploying anything
+python pt.py serve  --site peace       # local preview of the built tree on :8766
+python pt.py run    --site peace --fast|--daily
+python pt.py publish --site peace --dry-run    # what a publish would write, key by key
+```
+
+Three guarantees this file keeps, each pinned by `tools/check-pt.py`:
+
+- **`build` never deploys and never copies runtime state.** A site's `data.json` is memory that
+  lives in KV; a deploy tree that contained one would serve a snapshot of whenever the tree was
+  built. The built tree is checked for the files a Pages project needs (`_headers`, `_routes.json`,
+  `robots.txt`, `functions/`) and for the absence of state.
+- **`publish` does not write to Cloudflare.** The pipeline publishes, because it holds the lock,
+  snapshots the previous payload and writes health last. `pt publish` only reports.
+- **`doctor` never prints the value of a secret**, only whether it is set; and it reports a site
+  with no subject config as a blocking problem rather than a green light.
+
+Building one site does not touch another site's tree, state or lock — measured in
+`tools/check-pt.py`, which plants a throwaway second site, builds both, and compares.
+
 The pipeline reads and writes `app/data.json`, so running the pipeline and then this server shows
 the current data with the current frontend. `PP_DATA_FILE`, `PP_SERVE_DIR` and `PP_SERVED_FROM=snapshot`
 are there to test the stale/snapshot banner against a fixture.

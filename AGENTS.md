@@ -56,9 +56,10 @@ which made every verification run against it meaningless. Point it elsewhere wit
 
 **Before pushing any pipeline change, run the whole battery:** `python tools/run-checks.py` (add
 `--live` for the checks that call the model or the published site). It runs every checker in this
-repo, prints the verdict of each, and exits with the number of failures — so "all green" is one
-command and one number rather than eight commands and a memory of which ones read real config, which
-read example config, and which read a fixture.
+repo — ten offline today, and a fresh clone of this repository must run all ten against the shipped
+`.example` mocks — prints the verdict of each, and exits with the number of failures, so "all green"
+is one command and one number rather than ten commands and a memory of which ones read real config,
+which read example config, and which read a fixture.
 
 **Rules:**
 - **NEVER commit `app/data.json`** to Git — served from KV.
