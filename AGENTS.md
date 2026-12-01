@@ -128,7 +128,8 @@ peace-paths/
 | Categories | `categories.json` (local only) — see `categories.example.json` |
 | KV namespace | `peace-data`; the id is local config — `CLOUDFLARE_KV_NAMESPACE_ID` in `.env`, and `wrangler.toml` (gitignored) |
 | Default language | `he` (RTL) — set in `site.json`, published as `meta.defaultLanguage` |
-| Site identity | `site.json` (gitignored, example `site.example.json`): `slug`, `name`, `tagline`, `base_url`, `languages`, `default_language` — published as `data.json → meta` and read by `app/app.js`, `functions/s/[id].js` and `functions/sitemap.xml.js`. **No name, address or language list is hardcoded in the engine or the functions** |
+| Site identity | `site.json` (gitignored, example `site.example.json`): `slug`, `name`, `tagline`, `base_url`, `languages`, `default_language`, optional `language_names` — published as `data.json → meta` and read by `app/app.js`, `functions/s/[id].js` and `functions/sitemap.xml.js`. **No name, address or language list is hardcoded in the engine or the functions** |
+| Languages | `site.json → languages` drives everything language-shaped: the fields a text carries, the translator's ask and answer shape, the term lists it reads (`prompts.json → translation.<lang>_glossary`), and which scripts count as contamination. The engine writes in English (`WORK_LANG`) and keeps that field internally, even on a site that publishes no English. `python tools/check-languages.py` pins it; `tools/check-vocabulary.py` fails on a language-code literal anywhere in the engine except four named tables |
 | Env vars | `LLAMA_CPP_URL`, `AI_MODEL`, `LLAMA_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_KV_NAMESPACE_ID` |
 | Published payload | KV holds the **publish view** of `app/data.json` (AI 2.2.0 `_publish_view()`): compact JSON, fields the UI never reads dropped, `recentEvents` (40 newest, tagged with `solutionId`) for the activity feed, and only 2 recent events per solution inline. ~115 KB raw / ~36 KB brotli. The local file stays the long-term memory (~450 KB) and is deliberately larger. |
 | Event archives | Each solution's full event history is a separate KV key `events/<id>.json`, fetched on demand by the card's "📂 כל האירועים (N)" layer and served by `functions/events/[id].json.js` (id validated against `^[a-z0-9][a-z0-9-]{0,79}$`). The frontend only asks when `data.eventsFiles` is true, which the pipeline sets only after every file uploaded. |
@@ -642,10 +643,16 @@ decides.
    `[a-z0-9-]`, and a `default_language` outside `languages` are reported and ignored rather than
    published wrong. The reader's chosen language is stored under `<slug>-lang` (the old
    `peace-paths-lang` key is still read once).
-6. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
-7. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
-8. **Frontend broken?** Commit + push to GitHub → auto-deploys.
-9. **`/s/<tracker>` 404s?** That id must exist in the published payload (`/data.json` →
+6. **Translations missing, or happening when they should not?** Both are driven by `site.json → languages`.
+   A language the site lists has a field in every reader-facing text and a `translation.<lang>_glossary`
+   term list; a site listing one language runs no translation stage at all (the health report's
+   `translation.batches` stays 0, and that is correct). The run prints what it decided:
+   `🏷 Site: <slug> · languages he, en, ar · translates into he, ar`, or `one language, nothing to
+   translate`. A published language with no term list is reported by name.
+7. **Wrong categories?** Edit `categories.json` directly or use `/admin/`.
+8. **Missing feeds?** Copy `rss-feeds.example.json` → `rss-feeds.json`.
+9. **Frontend broken?** Commit + push to GitHub → auto-deploys.
+10. **`/s/<tracker>` 404s?** That id must exist in the published payload (`/data.json` →
    `solutions[].id`). Check `/data.json` is served (`X-Peace-Paths-Data: kv`), that `_routes.json`
    still includes `/s/*`, then run `node tools/test-functions.mjs` and
    `node tools/render-pages.mjs` to see the page locally.

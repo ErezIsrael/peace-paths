@@ -65,6 +65,32 @@ The site's **name in git is not its name in the world**: the Pages project, the 
 server directory keep whatever they were created with, while the reader-facing name lives only in
 `site.json`.
 
+### The languages a site publishes
+
+`site.json → languages` is not a display preference; it is what the pipeline is allowed to produce.
+It decides:
+
+- **which languages exist in the payload.** A reader-facing text carries one field per published
+  language (plus the engine's own working-language field, English, which the archive and the event
+  resolution compare — even on a site that publishes no English).
+- **what the translator is asked for.** One LLM call per chunk answers for every published language
+  at once; the answer shape, the count in its wording and the languages it names are built from this
+  list. A site publishing `en` alone runs **no translation stage at all**: no ask, no cache read,
+  no batch counter, no foreign-language field.
+- **which term lists are read**: `prompts.json → translation.<lang>_glossary`, one per target
+  language. A language the site publishes but names no terms for is reported, not left silent.
+- **what counts as a real translation.** The batch validator rejects a line that copies the source or
+  is written in a script no language of this site's is written in. Which scripts those are comes from
+  the site's own languages, so a site publishing Russian has its Cyrillic accepted and its stray
+  CJK rejected, while a Hebrew site is protected exactly as it always was.
+
+`language_names` is optional and only tells the model what to call a language ("Russian", not "ru");
+an unnamed code reaches the model as itself.
+
+`python tools/check-languages.py` pins all of the above by pointing the engine at throwaway
+`site.json` files and watching what it does — including that an English-only site makes **zero** LLM
+calls in the translation stages, which is the measurable half of PLAN.md milestone M0 0-4.
+
 ## The translation ask, and the two lists behind it
 
 `prompts.json → translation` holds the whole ask, assembled by the mechanism out of four parts:
