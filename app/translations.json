@@ -146,7 +146,9 @@
     "updatedOn": "updated",
     "pageOf": "Timeline of",
     "archiveNote": "Developments about the initiative itself are marked; the rest is the context around it.",
-    "historyPageTitle": "Full timeline of {name}"
+    "historyPageTitle": "Full timeline of {name}",
+    "alsoInHeading": "Developments shared with",
+    "alsoInTip": "The development belongs to this tracker and is read through another as well — it is never counted twice"
   },
   "he": {
     "siteTitle": "נתיבי השלום",
@@ -295,7 +297,9 @@
     "updatedOn": "עודכן",
     "pageOf": "ציר הזמן של",
     "archiveNote": "התפתעויות הנוגעות ליוזמה עצמה מסומנות; יתר הדיווחים הם ההקשר שסביבה.",
-    "historyPageTitle": "ציר הזמן המלא של {name}"
+    "historyPageTitle": "ציר הזמן המלא של {name}",
+    "alsoInHeading": "התפתעויות משותפות עם",
+    "alsoInTip": "ההתפתחות שייכת לנושא הזה ונקראת גם דרך נושא אחר — היא אינה נספרת פעמיים"
   },
   "ar": {
     "siteTitle": "مسارات السلام",
@@ -444,6 +448,8 @@
     "updatedOn": "حُدّث",
     "pageOf": "الخط الزمني لـ",
     "archiveNote": "التطورات المتعلقة بالمبادرة نفسها معلّمة؛ وسائر التقارير هي السياق الذي يدور حولها.",
-    "historyPageTitle": "الخط الزمني الكامل لـ {name}"
+    "historyPageTitle": "الخط الزمني الكامل لـ {name}",
+    "alsoInHeading": "تطورات مشتركة مع",
+    "alsoInTip": "التطوّر يخصّ هذا المتتبِّع ويُقرأ عبر متتبِّع آخر أيضاً — ولا يُحسب مرّتين"
   }
 }

@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.9.0';
+const APP_VERSION = 'v0.9.1';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -690,7 +690,7 @@ async function fetchEventArchive(solutionId) {
   }
 }
 
-function archiveEventRow(ev) {
+function archiveEventRow(ev, names) {
   const title = getLangText(ev.text, '') || (ev.text && ev.text.en ? sanitizeText(ev.text.en) : '');
   if (!title) return '';
   const when = ev.date ? formatTime(ev.date) : '';
@@ -702,9 +702,37 @@ function archiveEventRow(ev) {
     ${ev.tier === 'context' ? `<span class="lc-tier-chip">${esc(t('contextBadge'))}</span>` : ''}
     ${ev.link ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener" class="lc-event-title">${esc(title)}</a>` : `<span class="lc-event-title">${esc(title)}</span>`}
     ${attN ? `<span class="lc-attestations" title="${esc(t('attestedBy'))}">+${attN}</span>` : ''}
+    ${alsoInChip(ev, names || trackerNames())}
     <span class="lc-source">${esc(ev.source || '')}</span>
   `;
   return `<div class="lc-event-item">${inner}</div>`;
+}
+
+/* The site's own trackers, named in the language the reader is reading in. Cross-listing is
+   expressed by id in the payload and by name on the screen, so this is the only translation it needs. */
+function trackerNames() {
+  const names = {};
+  (data.solutions || []).forEach(s => { if (s && s.id) names[s.id] = getLangText(s.name, ''); });
+  return names;
+}
+
+/* A development another facet also reads. The chip says where else it can be read; it does not say
+   the development belongs to two trackers, because it does not: the row is counted once, here. */
+function alsoInChip(ev, names) {
+  const ids = (ev.also_in || []).filter(id => id && id !== ev.solutionId && names[id]);
+  if (!ids.length) return '';
+  return ids.map(id => `<span class="lc-also" title="${esc(t('alsoInTip'))}">⧉ ${esc(names[id])}</span>`).join('');
+}
+
+/* The other side of the same fact, above the list it describes: which of these rows another facet
+   reads too, and how many. Named with a count because a reader deciding what to open next wants the
+   number, and because a bare list of names looks like a recommendation. */
+function archiveSharedLine(solution, names) {
+  const shared = (solution.sharedWith || []).filter(x => x && x.id && x.id !== solution.id && names[x.id]);
+  if (!shared.length) return '';
+  return `<div class="lc-archive-shared">${esc(t('alsoInHeading'))}: ` +
+    shared.map(x => `${esc(names[x.id])} (<bdi>${Number(x.count) || 0}</bdi>)`).join(' · ') +
+    `</div>`;
 }
 
 // The archive mixes the initiative's own developments with the war around it; the split
@@ -744,8 +772,9 @@ function archiveTimeline(arc) {
 
 function archiveHtml(solution, arc) {
   const list = arc.events || [];
-  return archiveTimeline(arc) + archiveTierNote(list) +
-    list.map(ev => archiveEventRow({ ...ev, solutionId: solution.id })).join('');
+  const names = trackerNames();
+  return archiveTimeline(arc) + archiveTierNote(list) + archiveSharedLine(solution, names) +
+    list.map(ev => archiveEventRow({ ...ev, solutionId: solution.id }, names)).join('');
 }
 
 function buildArchiveLayer(solution) {
