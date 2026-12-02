@@ -319,17 +319,31 @@ def main():
     doc = subprocess.run([sys.executable, os.path.join(ROOT, "pt.py"), "doctor"],
                          capture_output=True, text=True, encoding="utf-8", errors="replace",
                          cwd=ROOT, timeout=180)
-    ok("doctor states the queue state, in the same place it states the endpoint",
-       "Endpoint queue" in doc.stdout,
-       next((l.strip() for l in doc.stdout.splitlines() if "Endpoint queue" in l), "not stated")[:140])
-    # Doctor resolves the endpoint itself (.env beats the environment, on purpose), so the lock to
-    # plant is keyed by whatever doctor says it is using — not by what this check wished it used.
-    section = doc.stdout.split("AI endpoint", 1)[1].split("\nstate", 1)[0] if "AI endpoint" in doc.stdout else ""
-    seen_url = re.search(r"https?://[^\s,]+", section)
-    if not seen_url:
-        print("  [skip] no AI endpoint configured in this checkout, so doctor has no queue to name "
-              "a holder in — this assertion needs an endpoint")
+    # Doctor sends "no site.json anywhere" to stderr and exits 2, which is right for a fatal answer and
+    # wrong for a check that reads only stdout. Read both.
+    doc_out = (doc.stdout or "") + (doc.stderr or "")
+    seen_url, skip_reason = None, None
+    if "no site.json" in doc_out:
+        # Nothing to doctor yet: a bare clone stops at "no site.json — pt wizard asks six questions and
+        # builds one", which is the right answer for a newcomer, and a queue with no site behind it is
+        # not information. The queue itself is still asserted above, straight from --status.
+        skip_reason = ("this checkout has no site, so doctor never reaches its endpoint section — the "
+                       "queue state above came from --status, which does run here")
     else:
+        ok("doctor states the queue state, in the same place it states the endpoint",
+           "Endpoint queue" in doc_out,
+           next((l.strip() for l in doc_out.splitlines() if "Endpoint queue" in l), "not stated")[:140])
+        # Doctor resolves the endpoint itself (.env beats the environment, on purpose), so the lock to
+        # plant is keyed by whatever doctor says it is using — not by what this check wished it used.
+        section = (doc_out.split("AI endpoint", 1)[1].split("\nstate", 1)[0]
+                   if "AI endpoint" in doc_out else "")
+        seen_url = re.search(r"https?://[^\s,]+", section)
+        if not seen_url:
+            skip_reason = ("no AI endpoint configured in this checkout, so doctor has no queue to name "
+                           "a holder in — this assertion needs an endpoint")
+    if skip_reason:
+        print("  [skip] " + skip_reason)
+    elif seen_url:
         host = seen_url.group(0).split("//", 1)[1].split("/", 1)[0].lower()
         import hashlib
         planted_path = os.path.join(mod._SCRIPT_DIR, ".locks",
@@ -347,9 +361,9 @@ def main():
                                    capture_output=True, text=True, encoding="utf-8",
                                    errors="replace", cwd=ROOT, timeout=180)
             ok("and when a neighbour is at the model, doctor says so by name",
-               "neighbour-site" in again.stdout,
-               next((l.strip() for l in again.stdout.splitlines() if "neighbour-site" in l),
-                    "not stated")[:150])
+               "neighbour-site" in again.stdout + (again.stderr or ""),
+               next((l.strip() for l in (again.stdout + "\n" + (again.stderr or "")).splitlines()
+                     if "neighbour-site" in l), "not stated")[:150])
         finally:
             try:
                 os.remove(planted_path)
