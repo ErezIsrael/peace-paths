@@ -23,6 +23,7 @@ is the decision, looking more often is not.
 Run: python tools/check-endpoint-lock.py
 """
 import ast
+import hashlib
 import io
 import json
 import os
@@ -389,7 +390,6 @@ def main():
         print("  [skip] " + skip_reason)
     elif seen_url:
         host = seen_url.group(0).split("//", 1)[1].split("/", 1)[0].lower()
-        import hashlib
         # Plant where doctor itself says the queue is. That directory is a fact about the .env files in
         # play, and pt.py loads .env into its own process before shelling out to the pipeline, so a
         # checker that guessed the folder (or set its own switches) planted where nothing would look.
