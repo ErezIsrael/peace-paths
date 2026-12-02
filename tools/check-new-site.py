@@ -81,6 +81,14 @@ class Wire(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.startswith("/v1/models"):
+            body = json.dumps({"data": [{"id": "fixture-model"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if not self.path.startswith("/feed"):
             self.send_error(404)
             return
@@ -306,11 +314,24 @@ def main():
             logfile.close()
 
         print("\nthe doctor's answer for a scaffolded site")
+        # The endpoint question is a property of the machine, not of the scaffold, so the fixture
+        # serves one: a scaffolded site on a machine with an answering endpoint has to be reported as
+        # runnable, and its unfinished config as unfinished.
+        endpoint = free_port()
+        api = ThreadingHTTPServer(("127.0.0.1", endpoint), Wire)
+        threading.Thread(target=api.serve_forever, daemon=True).start()
+        envp = os.path.join(SITE, ".env")
+        lines = [l for l in io.open(envp, encoding="utf-8").read().splitlines()
+                 if not l.startswith("LLAMA_CPP_URL=")]
+        lines.insert(0, f"LLAMA_CPP_URL=http://127.0.0.1:{endpoint}")
+        io.open(envp, "w", encoding="utf-8").write("\n".join(lines) + "\n")
         doc = run("doctor", "--site", SLUG)
-        ok("a scaffolded site is not reported as broken", doc.returncode == 0,
+        ok("a scaffolded site on a machine with an endpoint is not reported as broken",
+           doc.returncode == 0,
            " ".join((doc.stdout + doc.stderr).strip().splitlines()[-1:])[:110])
         ok("and it is reported as unfinished", "only the shipped example" in
            (doc.stdout + doc.stderr), "the config files it has not written yet are named")
+        api.shutdown()
 
         print("\nwhat the front door refuses")
         r = run("new", "Bad Slug!", "--name", "x", "--feeds", feeds, "--no-probe")
