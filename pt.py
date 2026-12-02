@@ -870,6 +870,26 @@ def _wizard_answers(path):
 
     return data
 
+# The two scripts this engine can tell apart, and which of a site's languages covers them.
+
+SCRIPT_RANGES = {"Hebrew": ("֐", "׿"),
+
+                 "Arabic": ("؀", "ۿ")}
+
+LANG_SCRIPT = {"he": "Hebrew", "ar": "Arabic"}
+
+def _wizard_script_of(text):
+
+    """Which of those scripts a headline is written in; None means a script the wizard cannot name."""
+
+    for name, (lo, hi) in SCRIPT_RANGES.items():
+
+        if any(lo <= ch <= hi for ch in text):
+
+            return name
+
+    return None
+
 def _wizard_relevance(row, words):
 
     """What share of what this source published carried the subject that was asked for.
@@ -1590,6 +1610,58 @@ def cmd_wizard(args):
               ensure_ascii=False, indent=1)
 
     print(f"   ✓ {len(keep_rows)} source(s) selected")
+
+    # A source whose script the site does not publish is not a matter of taste. The engine translates
+
+    # out of English into the published languages; it never translates a source's own language into
+
+    # English, and every word-based measure above is blind to a script it does not cover. Such a site
+
+    # would read headlines it cannot show its readers, and the trackers it is handed would not match
+
+    # them. This is said after the choice, because the choice is what makes it true.
+
+    published_scripts = {LANG_SCRIPT.get(x, "Latin") for x in langs}
+
+    foreign = {}
+
+    for row in keep_rows:
+
+        if row["items"] > 0:
+
+            samples = (by_name.get(row["name"], {}) or {}).get("samples") or []
+
+            for script in {x for x in (_wizard_script_of(str(sp)) for sp in samples)
+
+                           if x and x not in published_scripts}:
+
+                foreign.setdefault(script, []).append(row["name"])
+
+    if foreign:
+
+        print()
+
+        for script, who in sorted(foreign.items()):
+
+            print(f"   ⚠ {len(who)} of the sources this site will read publish in {script}, and this")
+
+            print("   site does not publish that language. Two mechanical consequences, not an opinion")
+
+            print("   about quality: the subject measure above cannot see those headlines, and neither")
+
+            print("   can a tracker's keywords; and the engine translates out of English into your")
+
+            print("   languages, not from a source's language into English. Either add")
+
+            print(f"   {script.lower()} to the languages this site publishes, or read sources that write in a")
+
+            print("   language it does:")
+
+            for name in who[:4]:
+
+                print(f"        · {name}")
+
+            print("   (now is cheaper than later: the payload starts accumulating at the first run)")
 
     # ── 3. the trackers, proposed from the headlines the probe just fetched ──
 

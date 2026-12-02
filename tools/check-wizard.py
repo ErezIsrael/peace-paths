@@ -533,6 +533,10 @@ def main():
     check("and the wizard says out loud that its own measure cannot see it",
           "it is blindness" in out_j and "the language its press writes in" in out_j,
           [ln.strip() for ln in out_j.splitlines() if "blindness" in ln][:1])
+    check("and it warns that the site cannot read its own sources, before scaffolding",
+          "publish in Hebrew, and this" in out_j
+          and "translates out of English into your" in out_j,
+          [ln.strip() for ln in out_j.splitlines() if "publish in Hebrew" in ln][:1])
 
     print("\nG. the questions, asked and answered the way a person at a keyboard answers them")
     g = answer_file("g", {"urls": [f"{root}/rss.xml", f"{root}/press"], "queries": ["corridor"]})
