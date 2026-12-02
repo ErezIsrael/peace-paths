@@ -181,6 +181,8 @@ them.
 |---|---|---|---|
 | `archive_max_passes` | `4` | 1…10 | the merge keeps looking for pairs, one pass at a time |
 | `archive_chain_floor` | `0.6` | 0…1 | a row must resemble every member of a group, not just its combined wording, before it joins — 0 allows folding through a bridging headline |
+| `archive_retention_days` | `45` | 7…365 | how long an event row stays in the pipeline's memory. `--daily` fetches a window; before this knob the window *was* the archive, and the published history lost everything older than it every night |
+| `archive_publish_rows` | `200` | 20…2000 | how many newest rows per tracker are published to `events/<id>.json` and rendered on `/s/<id>`. The file carries the true total beside them and the page says "newest N of M" — a capped list that reads as the whole subject is a lie by layout |
 | `archive_gate_sim` | `0.4` | 0.05…1 | how far below `archive_sim_threshold` a pair may go and still fold, once `archive_gate_words` is turned on |
 | `archive_gate_words` | `0` (off) | 0…12 | shared words that are **not** this tracker's own vocabulary needed for that lower tier. Turned on for this site's archive it folds 31 of 427 published rows, and reading those folds: five are re-phrasings of one attack, three are a statement *about* an event merged into the event, or one state's statement merged into another's. The archive stores who reported an event, not who did it, so words alone cannot separate them — which is why the default is off. See `tools/check-archive-dedupe.py`. |
 | `archive_sim_threshold` | `0.55` | 0.05…1.0 | rows merge into one development more easily — and a false merge deletes an event |

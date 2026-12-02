@@ -229,9 +229,20 @@ def main():
        "'tuning' is not an object" in out10 and P10.FAST_AGE_HOURS == 6, P10.FAST_AGE_HOURS)
 
     print("\nno knob can be captured as a function default, where it would freeze at import")
-    bad = [knob["const"] for knob in knobs.values()
-           if f"={knob['const']}" in code or f"={knob['const']}," in code]
-    ok("no tunable constant appears as a default parameter value", not bad, ", ".join(bad))
+    # Read with the AST, not as text. `timedelta(days=ARCHIVE_RETENTION_DAYS)` is a call, and a call
+    # reads whatever the global holds when it runs — that is the behaviour we want. Only a default
+    # *argument* is evaluated once, at import, and is the trap this rule exists for.
+    import ast as _ast
+    frozen = set()
+    for _n in _ast.walk(_ast.parse(code)):
+        if isinstance(_n, (_ast.FunctionDef, _ast.AsyncFunctionDef)):
+            for _d in list(_n.args.defaults) + [x for x in _n.args.kw_defaults if x]:
+                for _x in _ast.walk(_d):
+                    if isinstance(_x, _ast.Name):
+                        frozen.add(_x.id)
+    bad = [knob["const"] for knob in knobs.values() if knob["const"] in frozen]
+    ok("no tunable constant appears as a function's default argument, where it would freeze at import",
+       not bad, f"{len(knobs)} knobs, none captured at import")
 
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     for f in fails:

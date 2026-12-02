@@ -98,6 +98,7 @@ const FALLBACK = {
     archiveNoSteps: "אף אחד מן הדיווחים כאן אינו צעד ביוזמה עצמה — אלה האירועים שסביבה.",
     archiveDayReports: "דיווחים באותו יום",
     archiveSpan: "הדיווחים כאן מכסים את {range}",
+    archiveShowing: "מוצגים {shown} הדיווחים האחרונים מתוך {total}",
     contextBadge: "הקשר",
     sourceMixPublishers: "מערכות דיווח",
     sourceMixAttested: "אושר בידי מערכה נוספת",
@@ -119,6 +120,7 @@ const FALLBACK = {
     archiveNoSteps: "None of these reports is a step in the initiative itself — they are the events around it.",
     archiveDayReports: "reports that day",
     archiveSpan: "These reports cover {range}",
+    archiveShowing: "showing the newest {shown} of {total}",
     contextBadge: "context",
     sourceMixPublishers: "reporting outlets",
     sourceMixAttested: "confirmed by another outlet",
@@ -140,6 +142,7 @@ const FALLBACK = {
     archiveNoSteps: "لا شيء من التقارير هنا خطوة في المبادرة ذاتها — إنها الأحداث المحيطة بها.",
     archiveDayReports: "تقارير في ذلك اليوم",
     archiveSpan: "هذه التقارير تغطي الفترة {range}",
+    archiveShowing: "يُعرض {shown} من أحدث التقارير من أصل {total}",
     contextBadge: "سياق",
     sourceMixPublishers: "وسائل نقل",
     sourceMixAttested: "أكّدتها وسيلة أخرى",
@@ -306,6 +309,15 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
         .replace("{range}", `${fmtDate(spanDays[0], lang)} – ${fmtDate(spanDays[spanDays.length - 1], lang)}`))}</span>`
     : "";
 
+  // The published file may hold fewer rows than the tracker has (ARCHIVE_PUBLISH_ROWS). Say so
+  // rather than letting a capped list read as the whole subject.
+  // `archive` is null when the KV file is missing and the rows came off the payload instead.
+  const published = (archive && archive.total) || 0;
+  const shownNote = published > events.length
+    ? ` <span class="lc-archive-span">${esc((t.archiveShowing || "").replace("{shown}", String(events.length))
+        .replace("{total}", String(published)))}</span>`
+    : "";
+
   const rows = events.map((ev) => {
     const dayKey = String(ev.date || "").slice(0, 10);
     const crowding = (dayCount[dayKey] || 0) >= DAY_SPLIT && dayKey && !seenDay[dayKey]
@@ -424,7 +436,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
                 ${timeline}
                 ${weekly}
                 ${alsoIn}
-                <h2 class="lc-page-heading">${esc(t.allDevelopments)} <bdi>(${events.length})</bdi>${span}</h2>
+                <h2 class="lc-page-heading">${esc(t.allDevelopments)} <bdi>(${events.length})</bdi>${span}${shownNote}</h2>
                 <ol class="lc-timeline lc-history-list">
 ${rows}
                 </ol>

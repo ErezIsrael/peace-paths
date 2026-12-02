@@ -314,6 +314,123 @@ def check_folding_tiers():
     return fails
 
 
+def _pair_report(fails, name, cond, detail=""):
+    print(f"  [{'OK  ' if cond else 'FAIL'}] {name}{' — ' + str(detail) if detail else ''}")
+    return fails + (0 if cond else 1)
+
+
+def check_daily_memory():
+    """--daily must remember, not replace.
+
+    Measured on the live deployment in the early hours of 2026-12-02: the daily published 151
+    archive rows where the same site had carried 427 twelve hours earlier, because the 7-day fetch
+    window was also the archive. One tracker's history went from eight days of dates to six, and
+    `functions/s/<id>` — the page a crawler indexes by date — lost rows overnight. A fetch window is
+    a fetch; the archive is the memory. `engine/docs/invariants.md`: `events[]` is the archive and
+    the payload is a view of it.
+
+    A pinned clock, so the dates cannot drift out of the test.
+    """
+    from datetime import datetime, timedelta, timezone
+    now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+    fails = 0
+
+    def day(n, title, tier="context", snippet="", source="Example Wire"):
+        return {"date": (now - timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "text": {"en": title}, "tier": tier, "source": source, "snippet": snippet,
+                "source_domain": "example.test"}
+
+    # Rows carry a snippet, because published rows do; the archive rule reads title and snippet
+    # together and asking it about bare titles asks a harder question than production asks.
+    ARSON = ("Settler attackers set fire to three churches in the West Bank overnight, "
+             "breaking windows and burning pews")
+    window_row = day(3, "Three churches set ablaze in the West Bank by settlers", snippet=ARSON)
+    older = day(10, "Vatican condemns the attacks on the churches")
+    much_older = day(40, "Settler violence in the West Bank rose through the autumn")
+    ancient = day(80, "A ceasefire that held for a week")
+
+    existing = {"solutions": [{"id": "annex", "events": [ancient, much_older, older, dict(window_row)],
+                               "initiativeCount": 0, "contextCount": 4, "phases": [], "frame": "process"}]}
+    # A daily re-fetches part of its own window: the same attack, another outlet's phrasing.
+    refetch = day(3, "Settlers torch three West Bank churches overnight",
+                  snippet="Settler attackers set fire to three churches in the West Bank, breaking "
+                          "windows and burning pews, in the second such attack this month",
+                  source="Other Wire")
+    newest = day(1, "A church mural is restored in the same town", tier="initiative")
+    data = {"solutions": [{"id": "annex", "events": [newest, refetch]}]}
+
+    keep = P.ARCHIVE_RETENTION_DAYS
+    P.ARCHIVE_RETENTION_DAYS = 45
+    try:
+        out = P._merge_daily_archive(data, existing,
+                                     kw_terms={"annex": ["church", "churches", "settler", "west", "bank"]})
+        rows = out["solutions"][0]["events"]
+        titles = [r["text"]["en"] for r in rows]
+        fails = _pair_report(fails, "rows older than the fetch window survive the daily",
+                             "Vatican condemns the attacks on the churches" in titles
+                             and "Settler violence in the West Bank rose through the autumn" in titles,
+                             f"{len(rows)} rows")
+        arson = [t for t in titles if "church" in t.lower()
+                 and ("ablaze" in t.lower() or "torch" in t.lower())]
+        fails = _pair_report(fails, "the same development re-fetched days later, another outlet, "
+                                    "is one row", len(arson) == 1, arson)
+        fails = _pair_report(fails, "and the condemnation of that attack is not folded into it",
+                             "Vatican condemns the attacks on the churches" in titles,
+                             "a statement about an event keeps its own row at the shipped settings")
+        fails = _pair_report(fails, "and the fold is reported rather than assumed",
+                             P._ARCHIVE_MERGE.get("folded", 0) >= 1, P._ARCHIVE_MERGE)
+        fails = _pair_report(fails, "older than ARCHIVE_RETENTION_DAYS is dropped, and the drop is counted",
+                             "A ceasefire that held for a week" not in titles
+                             and P._ARCHIVE_MERGE.get("expired") == 1, P._ARCHIVE_MERGE)
+        fails = _pair_report(fails, "newest first",
+                             [r["date"] for r in rows] == sorted([r["date"] for r in rows], reverse=True))
+        sol = out["solutions"][0]
+        fails = _pair_report(fails, "the published counts match the rows that survived",
+                             sol["initiativeCount"] == 1 and sol["contextCount"] == len(rows) - 1,
+                             f"initiative {sol['initiativeCount']}, context {sol['contextCount']}, "
+                             f"rows {len(rows)}")
+
+        P.ARCHIVE_RETENTION_DAYS = 5
+        again = P._merge_daily_archive({"solutions": [{"id": "annex", "events": [newest]}]},
+                                       {"solutions": [{"id": "annex", "events": [older, much_older]}]},
+                                       kw_terms={"annex": ["church"]})
+        left = [r["text"]["en"] for r in again["solutions"][0]["events"]]
+        # Horizon 5 days from the pinned clock: the 10-day and 40-day rows are both out, the
+        # 1-day row is in. That is the knob deciding, not a variable being overwritten.
+        fails = _pair_report(fails, "archive_retention_days decides which rows outlive the run",
+                             left == ["A church mural is restored in the same town"]
+                             and P._ARCHIVE_MERGE.get("expired") == 2,
+                             f"horizon 5 days kept {left}, dropped {P._ARCHIVE_MERGE.get('expired')}")
+    finally:
+        P.ARCHIVE_RETENTION_DAYS = keep
+    return fails
+
+
+def check_publish_cap():
+    """The published archive file carries a cap, and says it does."""
+    fails = 0
+    keep = P.ARCHIVE_PUBLISH_ROWS
+    P.ARCHIVE_PUBLISH_ROWS = 3
+    try:
+        evs = [{"date": f"2026-11-2{n}T10:00:00Z", "text": {"en": f"Development {n}"},
+                "tier": "initiative", "source": "Example Wire"} for n in range(6, 0, -1)]
+        data = {"solutions": [{"id": "cap", "name": "Cap", "events": list(evs), "phases": [],
+                               "narrative": {}, "frame": "process", "direction": "stable",
+                               "keyMetric": {}}]}
+        _payload, archives = P._publish_view(data)
+        arc = archives.get("cap") or {}
+        shown = len(arc.get("events") or [])
+        fails = _pair_report(fails, "the archive file holds the newest rows only", shown == 3,
+                             f"{shown} of 6 published")
+        fails = _pair_report(fails, "and carries the true total beside them, so the page can say so",
+                             arc.get("total") == 6, f"total={arc.get('total')}")
+        fails = _pair_report(fails, "the card still reports every development the tracker has",
+                             (_payload.get("solutions") or [{}])[0].get("eventCount") == 6,
+                             f"eventCount {(_payload.get('solutions') or [{}])[0].get('eventCount')}")
+    finally:
+        P.ARCHIVE_PUBLISH_ROWS = keep
+    return fails
+
 def categories_keywords():
     """Each tracker's own keyword list, from the config this checkout has (or the example mocks)."""
     try:
@@ -393,6 +510,13 @@ def main():
     print()
     print("the lower folding tier, measured over the whole published archive")
     fails += check_folding_tiers()
+
+    print()
+    print("the daily run's memory: a window is a fetch, not an archive")
+    fails += check_daily_memory()
+    print()
+    print("the published archive file: a cap that announces itself")
+    fails += check_publish_cap()
     print(f"\n{'all checks passed' if not fails else str(fails) + ' CHECK(S) FAILED'}"
           f"  (rule: title tokens vs title+snippet tokens, whichever matches better)")
     return 1 if fails else 0

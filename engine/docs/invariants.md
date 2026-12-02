@@ -27,6 +27,15 @@ implied.
 
 ## Judgement
 
+- **A fetch window is a fetch, not a memory.** `--daily` classifies `daily_window_days` of news and
+  used to publish exactly what that window found, so every night the archive lost everything older
+  than it: measured on 2026-12-02, 427 published rows became 151, and a tracker's history went from
+  eight days of dates to six. The window's rows are now merged into what is published, resolved by
+  the same rule, and expire only at `archive_retention_days`. Enforced:
+  `tools/check-archive-dedupe.py` (`check_daily_memory`).
+- **A published cap announces itself.** `archive_publish_rows` bounds the file a reader downloads and
+  the HTML a crawler is served; the file carries `total` beside `shown`, health counts the trackers it
+  trimmed, and the page says so. Never a silent truncation.
 - **The lower archive folding tier never crosses a verdict.** Raising `archive_gate_sim` / `archive_gate_words` makes the archive fold paraphrases the plain rule misses; it is turned up at the site's own risk, but not past this: a `process` step and its `context` stay two rows. Measured two rows at a time in `tools/check-archive-dedupe.py` — the cross-verdict pair is 2 rows with the guard and 1 without, same-verdict pairs fold either way.
 - **A `context` verdict can never be `major`.** Importance is three levels — `major`, `notable`,
   `minor` — never a 1–10 grade, in the prompt or in the UI. `signal_score` survives only as a derived

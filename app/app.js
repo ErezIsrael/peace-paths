@@ -777,6 +777,15 @@ function archiveRows(solution, list, names) {
 // pipeline's window (8 days today), the milestones a few weeks, the weekly review as far back as the
 // site has been running. A reader shown "87 developments" reads that as the subject's whole life, so
 // the report list says how far it reaches.
+// When the published file holds fewer rows than the tracker has, the page says so: an archive
+// that quietly stops at 200 rows reads as "this subject happened 200 times".
+function archiveShownLine(arc) {
+  const total = Number(arc && arc.total) || 0, shown = Number(arc && arc.shown) || ((arc && arc.events) || []).length;
+  if (!total || total <= shown) return '';
+  const line = t('archiveShowing') || '';
+  return line ? `<div class="lc-archive-span">${esc(line.replace('{shown}', shown).replace('{total}', total))}</div>` : '';
+}
+
 function archiveSpanLine(list) {
   const days = [...new Set(list.map(ev => (ev.date || '').slice(0, 10)).filter(Boolean))].sort();
   if (days.length < 2) return '';
@@ -815,7 +824,7 @@ function archiveTimeline(arc) {
 function archiveHtml(solution, arc) {
   const list = arc.events || [];
   const names = trackerNames();
-  return archiveTimeline(arc) + archiveTierNote(list) + archiveSpanLine(list) +
+  return archiveTimeline(arc) + archiveTierNote(list) + archiveSpanLine(list) + archiveShownLine(arc) +
     archiveSharedLine(solution, names) + archiveRows(solution, list, names).join('');
 }
 

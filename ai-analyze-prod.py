@@ -58,7 +58,7 @@ import hashlib
 import signal
 import collections
 import concurrent.futures
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.request import urlopen, Request
 from urllib.error import URLError
@@ -105,7 +105,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.7.3-fold-tier-verdict-guard"
+SCRIPT_VERSION = "3.8.0-daily-keeps-its-archive"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -288,6 +288,12 @@ TUNABLES = {
                                   "kind": int, "up": "rows further apart in time can still be recognised as one development"},
     "archive_max_passes":        {"const": "ARCHIVE_DEDUP_MAX_PASSES", "default": 4, "range": (1, 10), "kind": int,
                                   "up": "the merge keeps looking for pairs, one pass at a time"},
+    "archive_retention_days":    {"const": "ARCHIVE_RETENTION_DAYS", "default": 45, "range": (7, 365), "kind": int,
+                                  "up": "how long an event row stays in the pipeline's memory — this is the "
+                                        "site's history, so a short value is a short memory, not a smaller page"},
+    "archive_publish_rows":      {"const": "ARCHIVE_PUBLISH_ROWS", "default": 200, "range": (20, 2000), "kind": int,
+                                  "up": "how many newest rows per tracker are published to events/<id>.json and "
+                                        "rendered on /s/<id>; the local memory keeps whatever retention allows"},
     "archive_chain_floor":       {"const": "ARCHIVE_CHAIN_FLOOR", "default": 0.6, "range": (0.0, 1.0), "kind": float,
                                   "up": "a row must resemble every member of a group, not just its combined wording, "
                                         "before it joins — 0 allows folding through a bridging headline"},
@@ -3857,6 +3863,8 @@ def _translate_map(text):
 # but it made the model write Hebrew abbreviations with a double quote (ארצ"הב, כטב"ם)
 # instead of the geresh the prompt asks for — so json_mode is deliberately NOT used here.
 # The counters exist so a regression in any of that is visible in /health.json.
+_ARCHIVE_MERGE = {}
+_ARCHIVE_PUBLISH = {}
 _TRANSLATION_STATS = {"batches": 0, "pairs": 0, "batchShort": 0,
                       "lineRejected": 0, "singleFallbacks": 0}
 
@@ -4698,12 +4706,18 @@ def _publish_view(data, cat_map=None):
         sig = _signal_counts(evs)
         for ev in evs:
             ev["solutionId"] = sol["id"]     # the feed labels each item by solution
+        sol["eventCount"] = len(evs)
         if evs:
+            # What a reader downloads, and what functions/s/[id].js turns into HTML, is capped —
+            # ARCHIVE_RETENTION_DAYS keeps more in the pipeline's memory than any page should carry.
+            # The cap is never silent: the file says how many rows it holds and how many it shows,
+            # health counts the trackers it trimmed, and the page says "newest N of M".
+            shown = evs[:max(1, ARCHIVE_PUBLISH_ROWS)]
             mem = memory.get(sol["id"]) or {}
-            archives[sol["id"]] = {"events": evs,
+            archives[sol["id"]] = {"events": shown,
+                                   "total": len(evs),
                                    "milestones": mem.get("milestones", []),
                                    "weeklyHistory": mem.get("weeklyHistory", [])}
-        sol["eventCount"] = len(evs)
         initiative = sum(1 for ev in evs if ev.get("tier") == "initiative")
         sol["initiativeCount"] = initiative
         sol["contextCount"] = len(evs) - initiative
@@ -4803,15 +4817,23 @@ def upload_to_cloudflare(data, health=None, cat_map=None):
             health.setdefault("warnings", []).append("no-kv-snapshot")
 
     ok, arch_bytes = 0, 0
+    trimmed = 0
     for sid, arc in archives.items():
         evs = arc["events"] if isinstance(arc, dict) else arc
-        body = json.dumps({"solutionId": sid, "total": len(evs), "events": evs,
+        total = arc.get("total", len(evs)) if isinstance(arc, dict) else len(evs)
+        if total > len(evs):
+            trimmed += 1
+        body = json.dumps({"solutionId": sid, "total": total, "shown": len(evs), "events": evs,
                            "milestones": (arc.get("milestones") if isinstance(arc, dict) else []) or [],
                            "weeklyHistory": (arc.get("weeklyHistory") if isinstance(arc, dict) else []) or []},
                           ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         arch_bytes += len(body)
         if _kv_put(f"events/{sid}.json", body):
             ok += 1
+    global _ARCHIVE_PUBLISH
+    _ARCHIVE_PUBLISH = {"trackers": len(archives), "rows": sum(len(a["events"]) for a in archives.values()),
+                        "capRows": ARCHIVE_PUBLISH_ROWS, "trimmed": trimmed,
+                        "retentionDays": ARCHIVE_RETENTION_DAYS}
     payload["eventsFiles"] = ok == len(archives)
     if not payload["eventsFiles"]:
         print(f"  ⚠ {len(archives) - ok} event file(s) failed — the UI hides archive layers for this publish")
@@ -4985,6 +5007,16 @@ ARCHIVE_GATE_WORDS = 0
 # the process and what counts as its background is decided once, in the classifier, and a site
 # turning up a folding threshold is not re-deciding it.
 ARCHIVE_GATE_TIERS = True
+# How long the pipeline keeps an event row in its own memory, and how many rows per tracker it
+# publishes. --daily classifies a MAX_AGE_DAYS window; before these existed, that window was also
+# the archive, so every night the published history lost everything older than it. Measured on the
+# 2026-12-02 daily: 427 published rows became 151, and one tracker's history went from eight days
+# to six. A fetch window is a fetch, not a memory — see engine/docs/invariants.md.
+ARCHIVE_RETENTION_DAYS = 45
+# The published archive is what a reader's browser downloads and what functions/s/[id].js renders
+# into HTML, so it is capped even though the local memory keeps more. 200 newest rows per tracker is
+# roughly today's largest archive times four; the cap is reported in health, never silent.
+ARCHIVE_PUBLISH_ROWS = 200
 # A row may only join a group if it also resembles every row already in it, as a fraction of the
 # similarity threshold. 0 turns the guard off and returns to comparing merged token bags alone.
 ARCHIVE_CHAIN_FLOOR = 0.6
@@ -5191,6 +5223,69 @@ def _carry_quiet_solutions(data, existing, cat_map=None):
         data["solutions"].append(row)
         carried.append(old_sol["id"])
     return carried
+
+
+def _merge_daily_archive(data, existing, kw_terms=None, source_profiles=None, now=None):
+    """Put the archive back into a daily run.
+
+    --daily fetches a MAX_AGE_DAYS window, classifies it and writes what it found. That made the
+    window the archive: every night the published history lost every row older than seven days.
+    Measured on the 2026-12-02 run, the seven trackers went 427 rows -> 151, and the annexation
+    tracker's history went from six days of dates to five. Readers open an archive page and find
+    yesterday's news gone, and `functions/s/<id>` — which a crawler indexes by date — loses rows
+    overnight. `engine/docs/invariants.md` says `events[]` is the archive and the payload is a view
+    of it; a fetch window is not a memory.
+
+    So the window's rows are merged into what is already published, resolved by the same rule the
+    archive uses (the same development re-fetched on a later day must not become two rows), and
+    then anything older than ARCHIVE_RETENTION_DAYS is dropped. Bounded growth, not amnesia.
+    """
+    if not existing or not existing.get("solutions"):
+        return data
+    by_id = {s.get("id"): s for s in existing.get("solutions", []) if s.get("id")}
+    stats = {"carried": 0, "folded": 0, "expired": 0, "solutions": 0}
+    for sol in data.get("solutions", []):
+        prev = by_id.get(sol.get("id"))
+        if not prev:
+            continue
+        carry = [e for e in (prev.get("events") or []) if isinstance(e, dict)]
+        if not carry:
+            continue
+        before = len(sol.get("events") or [])
+        sol["events"] = list(sol.get("events") or []) + carry
+        sol["events"], folded = _dedupe_events(sol["events"], source_profiles,
+                                               kw_terms=(kw_terms or {}).get(sol.get("id")))
+        stats["carried"] += len(sol["events"]) - before + folded
+        stats["folded"] += folded
+        stats["solutions"] += 1
+        sol["initiativeCount"] = sum(1 for ev in sol["events"] if ev.get("tier") == "initiative")
+        sol["contextCount"] = len(sol["events"]) - sol["initiativeCount"]
+
+    # Expiry, across every solution in the payload — including a quiet tracker that
+    # _carry_quiet_solutions copied whole, whose rows are by definition older.
+    now = now or datetime.now(timezone.utc)
+    cutoff = (now - timedelta(days=ARCHIVE_RETENTION_DAYS)).strftime("%Y-%m-%d")
+    for sol in data.get("solutions", []):
+        keep = []
+        for ev in sol.get("events") or []:
+            if (ev.get("date") or "")[:10] >= cutoff:
+                keep.append(ev)
+            else:
+                stats["expired"] += 1
+        sol["events"] = sorted(keep, key=lambda e: e.get("date", ""), reverse=True)
+        sol["keyMetric"] = _developments_metric(sol["events"])
+        # Recomputed after expiry, not before: a card that says "12 developments" over 9 rows is a
+        # card nobody trusts, and the counts used to be written while the doomed rows were still in
+        # the list.
+        sol["initiativeCount"] = sum(1 for ev in sol["events"] if ev.get("tier") == "initiative")
+        sol["contextCount"] = len(sol["events"]) - sol["initiativeCount"]
+    if stats["carried"] or stats["expired"]:
+        print(f"  \u231b archive merged back into the daily payload: {stats['carried']} row(s) carried "
+              f"from the published archive ({stats['folded']} folded as re-reports), "
+              f"{stats['expired']} older than ARCHIVE_RETENTION_DAYS = {ARCHIVE_RETENTION_DAYS} dropped")
+    global _ARCHIVE_MERGE
+    _ARCHIVE_MERGE = stats
+    return data
 
 
 def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeholders=None,
@@ -5566,6 +5661,8 @@ def main():
     # weekly overwrite. They stay out of activeSolutions (hidden from the UI).
     if mode == "daily" and existing_data:
         _carry_quiet_solutions(data, existing_data, cat_map)
+        data = _merge_daily_archive(data, existing_data, kw_terms=all_kws,
+                                    source_profiles=source_profiles)
     
     # 8. Shift Detection (daily only)
     if mode == "daily" and existing_data:
@@ -5686,6 +5783,7 @@ def main():
         "narratives": dict(_NARRATIVE_STATS),
         "phases": dict(_PHASE_STATS),
         "translation": dict(_TRANSLATION_STATS),
+        "archive": {**{k: v for k, v in _ARCHIVE_MERGE.items()}, **_ARCHIVE_PUBLISH},
         "frames": _frame_stats(data),
         "staleAfterHours": STALE_AFTER_HOURS,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
