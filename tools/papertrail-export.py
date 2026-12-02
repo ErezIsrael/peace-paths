@@ -24,6 +24,7 @@ import stat
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+CR, NL = chr(13), chr(10)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -42,6 +43,7 @@ ENGINE_FILES = [
 ENGINE_LOOSE = ["test/dev-serve.py"]
 ENGINE_DIRS = ["functions", "tools"]           # minus the EXCLUDE entries below
 EXCLUDE = {
+    ".gitattributes": "generated into the engine tree, never copied from a deployment",
     "tools/papertrail-export.py": "it builds an engine tree out of a deployment repository; inside the engine repository it would have nothing to export",
     "tools/build-og.py": "draws this site's social card: its brand, its colours, its source count",
     "tools/build-fonts.py": "subsets the fonts this site chose; a site picks its own typefaces",
@@ -218,6 +220,53 @@ def wipe_except_history(path):
                 pass
 
 
+# A deployment repository on Windows holds CRLF. An engine repository gets cloned on Linux and
+# macOS too, and a pinned copy that alternates endings between machines turns every review diff
+# into noise (one export of this tree showed 1,372 added and 1,372 removed lines that were
+# nothing but carriage returns). So the export normalises, and ships a .gitattributes that keeps
+# it that way.
+TEXT_SUFFIXES = (".py", ".mjs", ".js", ".json", ".md", ".html", ".css", ".toml", ".txt",
+                 ".sh", ".svg", ".gitignore")
+
+
+def normalise_line_endings(path):
+    """CRLF -> LF for the text files the engine ships. Binary (fonts, images) is left alone."""
+    changed = 0
+    for base, _dirs, names in os.walk(path):
+        if ".git" in base.split(os.sep):
+            continue
+        for n in names:
+            if not n.endswith(TEXT_SUFFIXES) and ".example" not in n:
+                continue
+            f = os.path.join(base, n)
+            try:
+                with io.open(f, encoding="utf-8", newline="") as fh:
+                    text = fh.read()
+            except (UnicodeDecodeError, OSError):
+                continue
+            flat = text.replace(CR + NL, NL)
+            if flat != text:
+                with io.open(f, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(flat)
+                changed += 1
+    return changed
+
+
+def write_gitattributes(path):
+    lines = [
+        "# The engine repository is LF everywhere: it is cloned on Linux and macOS as well, and a"
+        "# pinned copy that flips endings between machines makes every diff unreadable.",
+        "* text=auto eol=lf",
+        "*.woff2 binary",
+        "*.png binary",
+        "*.ttf binary",
+        "*.zip binary",
+    ]
+    with io.open(path, "w", encoding="utf-8", newline="") as fh:
+        for line in lines:
+            fh.write(line + chr(10))
+
+
 def copy_to(src_rel, dest_root):
     target = os.path.join(dest_root, src_rel)
     os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -385,6 +434,11 @@ def main():
               "checkers skip loudly when they are absent, so nothing passes that has not been measured.\n")
         skipped.append("tests/fixtures/*")
 
+    fixed = normalise_line_endings(dest)
+    write_gitattributes(os.path.join(dest, ".gitattributes"))
+    if fixed:
+        changed.append(f"{fixed} file(s) rewritten with LF endings (the deployment repository holds CRLF)")
+    copied.append(".gitattributes")
     print(f"engine tree at {dest}")
     if kept:
         print("  kept the checkout's own local files: " + ", ".join(kept))
