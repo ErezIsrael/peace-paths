@@ -4834,6 +4834,13 @@ def upload_to_cloudflare(data, health=None, cat_map=None):
     _ARCHIVE_PUBLISH = {"trackers": len(archives), "rows": sum(len(a["events"]) for a in archives.values()),
                         "capRows": ARCHIVE_PUBLISH_ROWS, "trimmed": trimmed,
                         "retentionDays": ARCHIVE_RETENTION_DAYS}
+    if health is not None:
+        # The report is built before anything is published, so these numbers — which only exist
+        # once the archive files are actually assembled — have to be written back into it. Health is
+        # the last thing published, so there is still time: this is the one stat that arrives late
+        # on purpose. (Measured: without this line health.archive was {} on a fast run, because the
+        # daily-only merge stats were the only ones present when the report was built.)
+        health["archive"] = {**_ARCHIVE_MERGE, **_ARCHIVE_PUBLISH}
     payload["eventsFiles"] = ok == len(archives)
     if not payload["eventsFiles"]:
         print(f"  ⚠ {len(archives) - ok} event file(s) failed — the UI hides archive layers for this publish")
