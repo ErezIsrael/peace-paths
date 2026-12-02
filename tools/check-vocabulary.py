@@ -115,33 +115,40 @@ def main():
     check("no term list of three or more config/keyword strings inside the pipeline", not offenders,
           str(offenders[:3]))
 
-    print("pass 1 over 266 real fetched articles")
-    arts = json.load(io.open(FIXTURE, encoding="utf-8"))
-    check("fixture is the pinned one", len(arts) == 266, f"{len(arts)} articles")
-    outcomes, hints = {}, {}
-    for a in arts:
-        text = f"{a.get('title', '')} {a.get('snippet', '')}".lower()
-        if (any(k in text for k in voc["exclude_terms"])
-                and not any(k in text for k in voc["subject_terms"])):
-            outcomes[a["link"]] = "prefilter"
-            continue
-        cid, conf = P._keyword_classify_one(a.get("title", ""), a.get("snippet", ""), kw, order=ids)
-        if cid and conf >= 2:
-            outcomes[a["link"]] = "hint"
-            hints[cid] = hints.get(cid, 0) + 1
-        elif cid:
-            outcomes[a["link"]] = "conf1"
-        else:
-            outcomes[a["link"]] = "no-match"
-    import collections
-    counts = collections.Counter(outcomes.values())
-    if real_site:
-        eq("pass-1 outcome counts", dict(counts), EXPECT)
-        eq("hints per category", hints, EXPECT_HINTS)
+    print("pass 1 over the fetched articles of a real run")
+    if not os.path.exists(FIXTURE):
+        # A checkout with no fetch fixture cannot measure the keyword prior on real input.
+        # That is a skip naming what to bring, not a pass and not a traceback.
+        print("  skip  pass 1 — this checkout has no fetched-articles fixture (a site keeps "
+              "its own: tests/fixtures/articles-*.json). The contract checks above ran on "
+              "the configured vocabulary alone.")
     else:
-        print("  skip  pass-1 outcome counts and hints per category — those numbers are this "
-              "deployment's keyword prior measured over 266 real articles; over the example "
-              "vocabulary they would describe the example")
+        arts = json.load(io.open(FIXTURE, encoding="utf-8"))
+        check("fixture is the pinned one", len(arts) == 266, f"{len(arts)} articles")
+        outcomes, hints = {}, {}
+        for a in arts:
+            text = f"{a.get('title', '')} {a.get('snippet', '')}".lower()
+            if (any(k in text for k in voc["exclude_terms"])
+                    and not any(k in text for k in voc["subject_terms"])):
+                outcomes[a["link"]] = "prefilter"
+                continue
+            cid, conf = P._keyword_classify_one(a.get("title", ""), a.get("snippet", ""), kw, order=ids)
+            if cid and conf >= 2:
+                outcomes[a["link"]] = "hint"
+                hints[cid] = hints.get(cid, 0) + 1
+            elif cid:
+                outcomes[a["link"]] = "conf1"
+            else:
+                outcomes[a["link"]] = "no-match"
+        import collections
+        counts = collections.Counter(outcomes.values())
+        if real_site:
+            eq("pass-1 outcome counts", dict(counts), EXPECT)
+            eq("hints per category", hints, EXPECT_HINTS)
+        else:
+            print("  skip  pass-1 outcome counts and hints per category — those numbers are this "
+                  "deployment's keyword prior measured over 266 real articles; over the example "
+                  "vocabulary they would describe the example")
 
     print("anchors")
     if real_site:

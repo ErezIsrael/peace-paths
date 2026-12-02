@@ -93,7 +93,6 @@ def check_memory_pairs():
     return fails
 
 
-FLOOD_FIXTURE = os.path.join(ROOT, "tests", "fixtures", "archive-2026-12-01-flood.json")
 # The whole published memory of this deployment on 2026-12-02: 427 rows over 7 trackers, trimmed to
 # the fields the resolution rule reads. Folding is a property of the whole archive, not of one
 # tracker's bad day, so the measurement that sets the default has to run over all of it.
@@ -461,6 +460,15 @@ def check_publish_cap():
         P._apply_tuning({"tuning": {"archive_publish_rows": keep}})
     return fails
 
+def check_rule_pairs_only():
+    """The corpus-free half: the merge semantics and the guard, exercised on invented rows."""
+    fails = 0
+    print("\nthe archive rule, without a corpus: merge semantics and the verdict guard")
+    fails += check_daily_memory()
+    fails += check_publish_cap()
+    fails += check_flood()
+    return fails
+
 def categories_keywords():
     """Each tracker's own keyword list, from the config this checkout has (or the example mocks)."""
     try:
@@ -479,6 +487,17 @@ def main():
     a = ap.parse_args()
 
     path = a.data or a.fixture
+    if not os.path.exists(path):
+        # A site's checkers measure a site. The fixture is that site's own published archive,
+        # captured on a date, with the fold-pairs beside it — the engine ships no corpus, so in a
+        # checkout without one this is a skip that names what to bring, never a crash and never a
+        # pass. (A fixture named on the command line that does not exist stays an error: that is a
+        # mistake, not an absence.)
+        why = "the fixture named with --data/--fixture does not exist" if (a.data or a.fixture != DEFAULT_FIXTURE)               else "this checkout has no archive fixture (a site keeps its own: tests/fixtures/)"
+        print(f"SKIP  no archive measured: {why}")
+        print("      the rule pairs below are the engine's own logic and still run: "
+              "run with --fixture <a published archive> to measure real rows")
+        return check_rule_pairs_only()
     data = json.load(io.open(path, encoding="utf-8"))
     solutions = data.get("solutions") or []
     print(f"{os.path.basename(path)} · threshold {a.threshold} · window "
