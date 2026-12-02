@@ -182,9 +182,8 @@ def resolve_site(args):
 
     if not sites:
 
-        _die("no site.json anywhere in this checkout. `pt new <slug>` (not yet implemented) or "
-
-             "copy site.example.json to site.json")
+        _die("no site.json anywhere in this checkout. `pt wizard` asks six questions and builds one; "
+             "`pt new <slug>` writes one from flags you already know; or copy site.example.json to site.json")
 
     if args.site:
 

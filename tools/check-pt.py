@@ -86,6 +86,12 @@ def main():
     try:
         planted = plant_site()
 
+        src = io.open(os.path.join(ROOT, "pt.py"), encoding="utf-8").read()
+
+        ok("the front door never tells a reader about a command this engine does not have",
+           "not yet implemented" not in src,
+           [ln.strip() for ln in src.splitlines() if "not yet implemented" in ln][:1])
+
         print("\n`pt sites` calls a site by name and says where its housekeeping lives")
         r = run("sites", "--json")
         sites = []
