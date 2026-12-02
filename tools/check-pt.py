@@ -293,7 +293,7 @@ def main():
 
         # `p = sub.add_parser("build")` binds a name; the add_argument calls that follow use it.
         # Walk the assignments in source order so each parser's options land on the right subcommand.
-        declared, var_of, inherited = {}, {}, set()
+        declared, var_of, inherited, had_parents = {}, {}, set(), set()
         flat = []
         for n in ast.walk(tree):
             if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call):
@@ -312,6 +312,7 @@ def main():
                 var_of[node.targets[0].id] = name
                 declared.setdefault(name, set())
                 if any(k.arg == "parents" for k in node.value.keywords):
+                    had_parents.add(name)
                     declared[name] |= inherited
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
                     and node.func.attr == "add_parser" \
@@ -319,6 +320,7 @@ def main():
                 name = node.args[0].value
                 declared.setdefault(name, set())
                 if any(k.arg == "parents" for k in node.keywords):
+                    had_parents.add(name)
                     declared[name] |= inherited
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
                     and node.func.attr == "add_argument" \
@@ -331,8 +333,12 @@ def main():
                         declared[name] |= d
                 elif ident in var_of:
                     declared[var_of[ident]] |= d
+        # A shared `--json` parser only reaches a subcommand that declares `parents=[common]`. The
+        # first version of this check handed the inherited options to every subcommand, which is how
+        # it approved `cmd_new` reading args.json on a subcommand that never declared --json.
         for name in list(declared):
-            declared[name] |= inherited
+            if name in had_parents:
+                declared[name] |= inherited
 
         handlers = {}
         for node in ast.walk(tree):
@@ -350,6 +356,30 @@ def main():
             ok(f"pt {name}: everything its handler reads is something argparse declares",
                not missing, "undeclared: " + ", ".join(sorted(missing)) if missing else
                "%d argument(s)" % len(declared[name]))
+
+        # A subcommand that parses but has no entry in the dispatch dict dies with a KeyError after
+        # doing its work — `pt new` reached the end of scaffolding and then crashed on the way out.
+        # So the three lists (parsers, dispatch keys, handlers) are compared, not just two of them.
+        wired = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Dict) and node.keys and all(
+                    isinstance(k, ast.Constant) and isinstance(k.value, str) for k in node.keys) \
+                    and all(isinstance(v, ast.Name) and v.id.startswith("cmd_") for v in node.values):
+                wired |= {k.value for k in node.keys}
+        print("\nthe front door's wiring")
+        unwired = set(declared) - wired
+        ok("every subcommand argparse declares is wired to a handler",
+           bool(wired) and not unwired,
+           "no dispatch table found" if not wired else
+           "not wired: " + ", ".join(sorted(unwired)) if unwired else
+           "%d subcommand(s) wired" % len(wired))
+        ok("the dispatch table names no subcommand argparse does not declare",
+           not (wired - set(declared)), "unknown: " + ", ".join(sorted(wired - set(declared)))
+           if wired - set(declared) else "every key has a parser")
+        dangling = wired - set(handlers)
+        ok("every dispatch key points at a handler that exists", not dangling,
+           "missing handler: " + ", ".join(sorted(dangling)) if dangling else
+           "every key has a function")
 
         # ── and serve, which that bug hid: start it on a port of its own and ask it a question.
         built = run("build", "--site", SLUG)

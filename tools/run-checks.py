@@ -35,6 +35,7 @@ CHECKS = [
     ("check-signal-levels", [PY, "tools/check-signal-levels.py"], "offline"),
     ("check-archive-dedupe", [PY, "tools/check-archive-dedupe.py"], "offline"),
     ("check-pt", [PY, "tools/check-pt.py"], "offline"),
+    ("check-new-site", [PY, "tools/check-new-site.py"], "offline"),
     ("check-tuning", [PY, "tools/check-tuning.py"], "offline"),
     ("test-functions", ["node", "tools/test-functions.mjs"], "offline"),
     ("py-compile", [PY, "-m", "py_compile", "ai-analyze-prod.py"], "offline"),

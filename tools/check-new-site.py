@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""The whole life of a new site, offline, on a machine with no model and no Cloudflare account.
+
+`pt new` is the front door a stranger walks up to, so it gets the same treatment as the rest of the
+engine: a check that drives it end to end and asserts what the operator sees.
+
+    pt new  ->  pt run --fetch-only  ->  pt build  ->  pt serve
+
+Nothing here needs an AI endpoint (`--fetch-only` is the keyword prior, which is the path a machine
+without one takes), nothing reaches Cloudflare, and the only feed is a fixture served from
+localhost. The site directory is planted under sites/ and removed afterwards.
+
+    python tools/check-new-site.py
+"""
+import io
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    except (AttributeError, ValueError):
+        pass
+
+PT = os.path.join(ROOT, "pt.py")
+SLUG = "ptnew-quiet"
+SITE = os.path.join(ROOT, "sites", SLUG)
+fails = []
+
+
+def ok(name, cond, detail=""):
+    print(f"  [{'OK  ' if cond else 'FAIL'}] {name}{' — ' + detail if detail else ''}")
+    if not cond:
+        fails.append(name)
+
+
+def run(*argv, timeout=180):
+    p = subprocess.run([sys.executable, PT] + list(argv), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", cwd=ROOT, timeout=timeout)
+    return p
+
+
+def pipeline(*argv, env=None, timeout=240):
+    e = dict(os.environ)
+    if env:
+        e.update(env)
+    return subprocess.run([sys.executable, os.path.join(ROOT, "ai-analyze-prod.py")] + list(argv),
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          cwd=ROOT, timeout=timeout, env=e)
+
+
+# ── the fixture wire: three items about the subject, one about something else ──
+ITEMS = [
+    ("Corridor council signs a freight agreement",
+     "The corridor council signed an agreement covering freight trains and customs checks."),
+    ("Customs checkpoint opens on the corridor route",
+     "A customs checkpoint opened on the corridor route, cutting crossing times."),
+    ("Rail gauge study funded for the corridor",
+     "A study on re-gauging the rail corridor was funded by three governments."),
+    ("Weather forecast for the coast",
+     "Sunny, with dust from time to time."),
+]
+
+
+class Wire(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if not self.path.startswith("/feed"):
+            self.send_error(404)
+            return
+        items = "".join(
+            f"<item><title>{t}</title><link>http://wire.example/{i}</link>"
+            f"<pubDate>{time.strftime('%a, %d %b %Y %H:%M:%S GMT', time.gmtime(time.time() - 3600 * (i + 1)))}</pubDate>"
+            f"<description>{d}</description><source>Wire Service</source></item>"
+            for i, (t, d) in enumerate(ITEMS))
+        body = ("<?xml version='1.0' encoding='UTF-8'?><rss version='2.0'><channel>"
+                f"<title>Wire Service</title><link>http://wire.example</link>{items}</channel></rss>").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/rss+xml")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def wipe():
+    if not os.path.isdir(SITE):
+        return
+    for base, dirs, names in os.walk(SITE):
+        for n in names:
+            try:
+                os.chmod(os.path.join(base, n), 0o600)
+            except OSError:
+                pass
+    shutil.rmtree(SITE, ignore_errors=True)
+
+
+def main():
+    tmp = os.path.join(tempfile.gettempdir(), "pt-new-check")
+    os.makedirs(tmp, exist_ok=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Wire)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    dead = free_port()          # nothing listens here
+
+    feeds = os.path.join(tmp, "candidates.json")
+    json.dump([["Wire Service", f"http://127.0.0.1:{port}/feed.xml", "", "Wire Service"]],
+              open(feeds, "w", encoding="utf-8"), indent=1)
+    dead_feeds = os.path.join(tmp, "dead.json")
+    json.dump([["Dead Wire", f"http://127.0.0.1:{dead}/feed.xml"]],
+              open(dead_feeds, "w", encoding="utf-8"), indent=1)
+
+    # The deployment's own memory, which a second site must never touch.
+    root_state = {}
+    for f in ("seen.json", "translation-cache.json"):
+        p = os.path.join(ROOT, ".state", f)
+        if os.path.exists(p):
+            root_state[f] = (os.path.getmtime(p), os.path.getsize(p))
+
+    wipe()
+    try:
+        base = [SLUG, "--name", "Quiet Corridor", "--tagline", "what moved along the corridor",
+                "--description", "A throwaway site the engine builds to prove it can.",
+                "--languages", "en", "--base-url", "https://quiet-corridor.example",
+                "--feeds", feeds]
+
+        print("\na new site is scaffolded only after its feeds have been fetched")
+        r = run("new", *base)
+        last = " ".join((r.stdout + r.stderr).strip().splitlines()[-1:])[:110]
+        ok("pt new scaffolds a site whose feed answers", r.returncode == 0, last)
+        shell = io.open(os.path.join(ROOT, "app", "index.html"), encoding="utf-8",
+                        errors="replace").read(4000) if os.path.exists(
+            os.path.join(ROOT, "app", "index.html")) else ""
+        if "{{SITE_NAME}}" in shell:
+            print("  [skip] this checkout's app/ is a marker template — nothing was copied that "
+                  "belonged to another site, so there is no warning to assert")
+        else:
+            ok("copying a finished page rather than a template is said out loud",
+               "not a marker template" in (r.stdout + r.stderr),
+               "the warning names what the build cannot fix")
+        for name in ("site.json", "categories.json", "rss-feeds.json", "START-HERE.md",
+                     "app/index.html", "functions/data.json.js", ".env"):
+            ok(f"the scaffold wrote {name}", os.path.exists(os.path.join(SITE, *name.split("/"))))
+        cfg = json.load(open(os.path.join(SITE, "site.json"), encoding="utf-8"))
+        ok("the identity the operator asked for is what the site carries",
+           cfg.get("slug") == SLUG and cfg.get("name", {}).get("en") == "Quiet Corridor"
+           and cfg.get("base_url") == "https://quiet-corridor.example"
+           and cfg.get("default_language") == "en",
+           f"slug={cfg.get('slug')} languages={cfg.get('languages')}")
+        env_text = io.open(os.path.join(SITE, ".env"), encoding="utf-8").read()
+        ok("the new site is told its KV namespace has to be its own",
+           "CLOUDFLARE_KV_NAMESPACE_ID=" in env_text
+           and "overwrite each other" in env_text,
+           "the .env names the key and says why it cannot be shared")
+        ok("no secret value was copied into the new site's .env",
+           "CLOUDFLARE_API_TOKEN=\n" in env_text and "github_pat" not in env_text
+           and not any(l.split("=", 1)[1].strip() for l in env_text.splitlines()
+                       if l.startswith("CLOUDFLARE_API_TOKEN")),
+           "the token line is left empty on purpose")
+        ok("the honesty note is written where the operator will read it",
+           "history starts today" in io.open(os.path.join(SITE, "START-HERE.md"),
+                                             encoding="utf-8").read())
+
+        print("\na site with nothing to read is refused before anything is written")
+        wipe()
+        r = run("new", SLUG, "--name", "Quiet Corridor", "--feeds", dead_feeds)
+        ok("every feed dead: pt new refuses", r.returncode != 0,
+           " ".join((r.stdout + r.stderr).strip().splitlines()[-2:])[:110])
+        ok("and it leaves no half-built site behind", not os.path.isdir(SITE),
+           "sites/%s exists" % SLUG if os.path.isdir(SITE) else "nothing planted")
+        created = run("new", *base)
+        ok("the same command, with a feed that answers, then succeeds", created.returncode == 0,
+           "exit %d" % created.returncode)
+        again = run("new", *base)
+        ok("a site directory is never silently overwritten",
+           again.returncode != 0 and "already holds a site" in (again.stdout + again.stderr),
+           " ".join((again.stdout + again.stderr).strip().splitlines()[-1:])[:110])
+        r = run("new", *base, "--force")
+        ok("--force rewrites the configuration files it owns", r.returncode == 0,
+           "exit %d" % r.returncode)
+
+        print("\nthe operator edits the placeholder tracker and runs the site")
+        cats = json.load(open(os.path.join(SITE, "categories.json"), encoding="utf-8"))
+        cats[0]["id"] = "trade-corridor"
+        cats[0]["name"] = {"en": "The trade corridor"}
+        cats[0]["keywords"] = ["corridor", "customs", "freight", "rail", "gauge"]
+        json.dump(cats, open(os.path.join(SITE, "categories.json"), "w", encoding="utf-8"), indent=1)
+
+        r = run("run", "--site", SLUG, "--fast", "--skip-upload", "--fetch-only")
+        ok("pt run --site drives the pipeline inside the site directory", r.returncode == 0,
+           " ".join((r.stdout + r.stderr).strip().splitlines()[-3:])[:130])
+        payload = os.path.join(SITE, "app", "data.json")
+        ok("the site's payload is its own file", os.path.exists(payload),
+           os.path.relpath(payload, ROOT) if os.path.exists(payload) else "not written")
+        if os.path.exists(payload):
+            data = json.load(open(payload, encoding="utf-8"))
+            sols = data.get("solutions", [])
+            rows = [e for s in sols for e in s.get("events", [])]
+            heads = [str((e.get("text") or {}).get("en", e.get("text", ""))) for e in rows]
+            ok("the subject's rows were kept", len(rows) >= 2, f"{len(rows)} row(s)")
+            ok("the off-topic row was not",
+               not any("Weather forecast" in h for h in heads), "; ".join(heads)[:110])
+            ok("the publisher is the one the feed declared, not the aggregator's label",
+               {e.get("source") for e in rows} == {"Wire Service"},
+               ", ".join(sorted({str(e.get("source")) for e in rows})))
+            ok("the payload says who the site is",
+               data.get("meta", {}).get("slug") == SLUG,
+               f"meta.slug={data.get('meta', {}).get('slug')}")
+        for name in (".state", ".locks"):
+            ok(f"the site keeps its own {name}", os.path.isdir(os.path.join(SITE, name)))
+        for f, stamp in root_state.items():
+            p = os.path.join(ROOT, ".state", f)
+            ok(f"the checkout's own {f} was not touched by the other site",
+               os.path.exists(p) and (os.path.getmtime(p), os.path.getsize(p)) == stamp,
+               "same mtime and size")
+        if not root_state:
+            print("  [skip] this checkout has no root .state caches yet — nothing to compare against")
+
+        print("\nthe site is built and served")
+        b = run("build", "--site", SLUG)
+        ok("pt build assembles the deploy tree", b.returncode == 0,
+           " ".join((b.stdout + b.stderr).strip().splitlines()[:2])[:130])
+        pub = os.path.join(SITE, "public")
+        html = io.open(os.path.join(pub, "index.html"), encoding="utf-8").read() \
+            if os.path.exists(os.path.join(pub, "index.html")) else ""
+        title = [l.strip() for l in html.splitlines() if "<title>" in l]
+        ok("the built page carries this site's name, not the template's",
+           "<title>Quiet Corridor" in html, title[0][:80] if title else "no title")
+        ld = " ".join(re.findall(r'(?is)<script\s+type="application/ld\+json".*?</script>', html))
+        og = re.findall(r'(?is)<meta\s+property="og:site_name"\s+content="([^"]*)"', html)
+        ok("the structured data describes this site and no other",
+           bool(ld) and "Quiet Corridor" in ld and "Peace Paths" not in ld
+           and "נתיבי השלום" not in ld,
+           f"{len(ld)} bytes of JSON-LD, site_name={og[:1]}")
+        ok("the social card names this site", og[:1] == ["Quiet Corridor"], str(og[:1]))
+        ok("no template marker survived the build", "{{" not in html, f"{html.count('{{')} left")
+        robots = io.open(os.path.join(pub, "robots.txt"), encoding="utf-8").read() \
+            if os.path.exists(os.path.join(pub, "robots.txt")) else ""
+        sitemap = [l for l in robots.splitlines() if l.startswith("Sitemap")]
+        ok("the crawler is pointed at this site's own sitemap",
+           "Sitemap: https://quiet-corridor.example/sitemap.xml" in robots,
+           sitemap[0] if sitemap else "no Sitemap line")
+        ok("the site's memory did not leak into its deploy tree",
+           not os.path.exists(os.path.join(pub, "data.json")))
+        ok("the Functions that serve the payload shipped",
+           all(os.path.exists(os.path.join(pub, "functions", *p.split("/")))
+               for p in ("data.json.js", "health.json.js", "s/[id].js", "sitemap.xml.js")))
+
+        port = free_port()
+        logpath = os.path.join(tempfile.gettempdir(), "pt-new-serve.log")
+        logfile = io.open(logpath, "w", encoding="utf-8")
+        proc = subprocess.Popen([sys.executable, PT, "serve", "--site", SLUG, "--port", str(port)],
+                                cwd=ROOT, stdout=logfile, stderr=subprocess.STDOUT)
+        status, body, dstatus = None, "", None
+        try:
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2) as resp:
+                        status, body = resp.status, resp.read().decode("utf-8", "replace")
+                    break
+                except (urllib.error.URLError, ConnectionError, OSError):
+                    time.sleep(0.5)
+            ok("pt serve answers for the site it was told to serve", status == 200,
+               f"HTTP {status}, {len(body)} bytes")
+            served = [l.strip() for l in body.splitlines() if "<title>" in l]
+            ok("what it serves is the new site's page",
+               "<title>Quiet Corridor" in body, served[0][:80] if served else "no title")
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/data.json", timeout=5) as resp:
+                    d = json.loads(resp.read().decode("utf-8", "replace"))
+                dstatus = (resp.status, d.get("meta", {}).get("slug"))
+            except Exception as e:                                # noqa: BLE001
+                dstatus = ("error", str(e)[:80])
+            ok("the payload it serves is that site's payload",
+               dstatus and dstatus[0] == 200 and dstatus[1] == SLUG, str(dstatus))
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            logfile.close()
+
+        print("\nthe doctor's answer for a scaffolded site")
+        doc = run("doctor", "--site", SLUG)
+        ok("a scaffolded site is not reported as broken", doc.returncode == 0,
+           " ".join((doc.stdout + doc.stderr).strip().splitlines()[-1:])[:110])
+        ok("and it is reported as unfinished", "only the shipped example" in
+           (doc.stdout + doc.stderr), "the config files it has not written yet are named")
+
+        print("\nwhat the front door refuses")
+        r = run("new", "Bad Slug!", "--name", "x", "--feeds", feeds, "--no-probe")
+        ok("a slug that cannot be a URL path is refused", r.returncode != 0,
+           " ".join((r.stdout + r.stderr).strip().splitlines()[-1:])[:110])
+        r = run("new", "no-name", "--feeds", feeds, "--no-probe")
+        ok("a site with no name is refused", r.returncode != 0 and "needs --name" in
+           (r.stdout + r.stderr), " ".join((r.stdout + r.stderr).strip().splitlines()[-1:])[:110])
+        for junk in ("no-name", "Bad Slug!"):
+            shutil.rmtree(os.path.join(ROOT, "sites", junk), ignore_errors=True)
+    finally:
+        srv.shutdown()
+        wipe()
+        for junk in ("no-name", "Bad Slug!"):
+            shutil.rmtree(os.path.join(ROOT, "sites", junk), ignore_errors=True)
+        for junk in ("no-name",):
+            shutil.rmtree(os.path.join(ROOT, "sites", junk), ignore_errors=True)
+
+    print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

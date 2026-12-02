@@ -17,6 +17,11 @@ app/data.json
 # Built deploy trees (pt build output; the deploy happens on GitHub)
 build/
 
+# A second site's built tree. Its configuration under sites/<slug>/ is source and is committed;
+# the deploy tree it builds is not — the Pages build command (`python pt.py build --site <slug>`)
+# or a deliberate commit of that tree produces it.
+sites/*/public/
+
 # Logs
 *.log
 deploy-log.txt

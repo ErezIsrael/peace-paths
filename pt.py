@@ -22,6 +22,8 @@ true before a site can run, and what a build will write where.
 
     pt check   [-- args]           the offline battery (tools/run-checks.py)
 
+    pt new     <slug> --name ...   create a site, after its feeds have been probed
+
     pt build   [--site SLUG]       assemble the deploy tree, without deploying
 
     pt serve   [--site SLUG]       local preview of the built tree
@@ -55,6 +57,8 @@ import io
 import json
 
 import os
+
+import re
 
 import shutil
 
@@ -96,11 +100,23 @@ def _die(msg, code=2):
 
     sys.exit(code)
 
-def load_env(quiet=False):
+def load_env(quiet=False, site_dir=None):
 
-    """.env is the visible source of deployment config; it wins over a stale shell variable."""
+    """.env is the visible source of deployment config; it wins over a stale shell variable.
+
+    A site directory's own .env is read when it has one: sites on one machine share the AI
+
+    endpoint but must not share a KV namespace, so each site names its own."""
 
     path = os.path.join(ROOT, ".env")
+
+    if site_dir:
+
+        own = os.path.join(site_dir, ".env")
+
+        if os.path.exists(own):
+
+            path = own
 
     if not os.path.exists(path):
 
@@ -222,7 +238,13 @@ def state_paths(site, cfg):
 
         return {"state": STATE_DIR, "lock": os.path.join(LOCKS_DIR, "ai-update.lock")}
 
-    return {"state": os.path.join(STATE_DIR, slug), "lock": os.path.join(LOCKS_DIR, f"{slug}.lock")}
+    # The pipeline takes its lock and keeps its caches inside the site directory (PT_SITE_DIR),
+
+    # so pt reports the ones a run of this site actually uses, not a parallel set of them.
+
+    return {"state": os.path.join(site["dir"], ".state"),
+
+            "lock": os.path.join(site["dir"], ".locks", "ai-update.lock")}
 
 def data_file(site):
 
@@ -324,7 +346,7 @@ def cmd_doctor(args):
 
     cfg = site_config(site)
 
-    load_env()
+    load_env(site_dir=site["dir"])
 
     problems, notes = [], []
 
@@ -338,15 +360,44 @@ def cmd_doctor(args):
 
         example = os.path.join(site["dir"], name.replace(".json", ".example.json"))
 
+        if not os.path.exists(example):
+
+            # The engine checkout ships the examples. A site directory sitting under it does not
+            # have to hold its own copy, and that is not a missing file — it is one command away.
+            root_example = os.path.join(ROOT, name.replace(".json", ".example.json"))
+
+            if os.path.exists(root_example):
+
+                example = root_example
+
         if os.path.exists(real):
 
             print(f"  ✓ {name}")
 
         elif os.path.exists(example):
 
-            notes.append(f"{name} is only the shipped example — copy and edit it to track your own subject")
+            # Which files a run cannot start without is measured, not assumed: the pipeline dies
+            # without categories.json and rss-feeds.json, so an example sitting in their place is a
+            # mock subject or a mock source list, and that is a blocking problem, not a note. The
+            # other files only change what the site says about sources, terms and wording.
 
-            print(f"  … {name}: example only ({os.path.relpath(example, ROOT)})")
+            if name in ("categories.json", "rss-feeds.json"):
+
+                problems.append(f"{name} is only the shipped example \u2014 a run would follow "
+
+                                f"someone else's subject from someone else's sources; copy "
+
+                                f"{os.path.relpath(example, ROOT)} and write your own")
+
+                print(f"  ✗ {name}: only the shipped example ({os.path.relpath(example, ROOT)})")
+
+            else:
+
+                notes.append(f"{name} is only the shipped example \u2014 copy and edit it to track "
+
+                             "your own subject")
+
+                print(f"  … {name}: example only ({os.path.relpath(example, ROOT)})")
 
         else:
 
@@ -616,14 +667,68 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
         import re as _re
         return _re.sub(r"\{\{T:([A-Za-z0-9_]+)\}\}", lambda m: tkey(m.group(1)), html)
 
-    touched = []
+    def rewrite_identity(html):
+        """Fill the identity of a shell that carries no markers at all.
+
+        A marker-free page is another site's finished front end — that is what a deployment
+        repository keeps in `app/`. Its crawler-visible identity still has to say who *this* site is,
+        or a built page hands every search engine and every link preview the site the template came
+        from. So the fields that carry identity are rewritten from site.json: the title, the social
+        card, the description, the canonical URL and the structured data. What this cannot fix is
+        everything else — the footer links, the UI strings, the logo — which is why the command that
+        copies such a template says so out loud.
+        """
+        changed = []
+        pairs = [
+            (r"(?is)(<title>)(.*?)(</title>)", title, "title"),
+            (r'(?is)(<meta\s+property="og:site_name"\s+content=")(.*?)("\s*/?>)', name, "og:site_name"),
+            (r'(?is)(<meta\s+property="og:title"\s+content=")(.*?)("\s*/?>)', title, "og:title"),
+            (r'(?is)(<meta\s+property="og:description"\s+content=")(.*?)("\s*/?>)', desc, "og:description"),
+            (r'(?is)(<meta\s+name="twitter:title"\s+content=")(.*?)("\s*/?>)', title, "twitter:title"),
+            (r'(?is)(<meta\s+name="twitter:description"\s+content=")(.*?)("\s*/?>)', desc,
+             "twitter:description"),
+            (r'(?is)(<meta\s+name="description"\s+content=")(.*?)("\s*/?>)', desc, "description"),
+        ]
+        for pattern, value, what in pairs:
+            def _sub(m, value=value):
+                return m.group(1) + value + m.group(3)
+            new_html, n = re.subn(pattern, _sub, html, count=1)
+            if n and new_html != html:
+                html = new_html
+                changed.append(what)
+        if base:
+            for pattern, value, what in (
+                    (r'(?is)(<link\s+rel="canonical"\s+href=")(.*?)("\s*/?>)', base + "/", "canonical"),
+                    (r'(?is)(<meta\s+property="og:url"\s+content=")(.*?)("\s*/?>)', base + "/", "og:url")):
+                new_html, n = re.subn(pattern, lambda m, v=value: m.group(1) + v + m.group(3), html,
+                                      count=1)
+                if n and new_html != html:
+                    html = new_html
+                    changed.append(what)
+        # Structured data is regenerated rather than patched: a hand-written block names its own
+        # site, and a promise about a site the page is not is worse than no block at all.
+        new_html, n = re.subn(r'(?is)<script\s+type="application/ld\+json".*?</script>',
+                              jsonld_block, html)
+        if n:
+            html = new_html
+            changed.append(f"structured data x{n}")
+        return html, changed
+
+    touched, notes = [], []
     for fname in ("index.html", "404.html"):
         path = os.path.join(out_dir, fname)
         if not os.path.exists(path):
             continue
         html = io.open(path, encoding="utf-8").read()
         if "{{" not in html:
-            continue                       # the site brings its own shell; nothing to render
+            # the site brings its own shell; its identity fields are still this site's business
+            html, changed = rewrite_identity(html)
+            if changed:
+                io.open(path, "w", encoding="utf-8", newline="").write(html)
+                touched.append(fname)
+                notes.append(f"{fname}: identity fields taken from site.json "
+                             f"({', '.join(changed)})")
+            continue
         # A checkout with no feeds configured must not publish "Data from 0 sources": the count
         # sentence is dropped rather than zeroed. app.js writes the real number from feedsStatus the
         # moment one exists, so this only affects the static page a crawler reads.
@@ -671,7 +776,411 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
                     "# Sitemap: set base_url in site.json and an absolute URL appears here")
             io.open(robots, "w", encoding="utf-8", newline="").write(text)
             touched.append("robots.txt")
+        else:
+            lines, rewrote = text.splitlines(), False
+            for i, line in enumerate(lines):
+                if not line.strip().lower().startswith("sitemap:"):
+                    continue
+                want = ("Sitemap: " + base + "/sitemap.xml") if base else \
+                    "# Sitemap: set base_url in site.json and an absolute URL appears here"
+                if line.strip() != want.strip() and (base or not line.startswith("#")):
+                    lines[i] = want
+                    rewrote = True
+            if rewrote:
+                io.open(robots, "w", encoding="utf-8", newline="").write(
+                    "\n".join(lines) + ("\n" if text.endswith("\n") else ""))
+                touched.append("robots.txt")
+                notes.append("robots.txt: the Sitemap line now names this site, not whoever wrote "
+                             "the template")
+    for note in notes:
+        print("       " + note)
     return touched
+
+def cmd_new(args):
+
+    """Scaffold a site, and refuse to scaffold one that has nothing to read.
+
+    Three things make this command exist. The first is honest ordering: a feed probe runs *before*
+
+    any file is written, with the pipeline's own fetcher, because a subject with no feedable sources
+
+    is not a site and the cheapest time to learn that is before an operator has written categories.
+
+    The second is that a new site's memory must not be a shared memory: the scaffold gets its own
+
+    .state, .locks and .env, and the .env carries an empty KV namespace id, because two sites writing
+
+    one namespace overwrite each other's history. The third is a sentence no operator learns later:
+
+    RSS does not reach back past the oldest item a feed offers, so the first run is the only backfill
+
+    a site ever gets.
+
+    Answers come as flags, never as prompts: `pt new` has to be runnable from a script, and a checker
+
+    has to be able to assert what it said.
+
+    """
+
+    slug = (args.slug or "").strip()
+
+    if not re.match(r"^[a-z0-9][a-z0-9-]{1,38}$", slug):
+
+        _die(f"{slug!r} is not a usable slug — lower case letters, digits and single hyphens, "
+
+             "2-39 characters. It becomes the /s/<id> path segment and the language-storage prefix.")
+
+    if not args.name or not args.name.strip():
+
+        _die("pt new needs --name: the page has to say who it is. "
+
+             "pt new <slug> --name \"Quiet Ledger\" --feeds candidates.json")
+
+    if not args.feeds:
+
+        _die("pt new needs --feeds FILE: a site is its sources. Write the candidate feeds as "
+
+             "rss-feeds.json rows ([name, url] or [name, url, tag, publisher]) and pass that file.")
+
+    if not os.path.exists(args.feeds):
+
+        _die(f"--feeds {args.feeds}: no such file")
+
+    try:
+
+        with open(args.feeds, encoding="utf-8") as f:
+
+            feeds = json.load(f)
+
+        if not isinstance(feeds, list) or not feeds:
+
+            raise ValueError("expected a JSON list of [name, url] rows")
+
+    except Exception as e:                                        # noqa: BLE001
+
+        _die(f"--feeds {args.feeds}: {e}")
+
+    langs = [x.strip() for x in (args.languages or "en").split(",") if x.strip()]
+
+    for lang in langs:
+
+        if not re.match(r"^[a-z]{2,3}$", lang):
+
+            _die(f"language {lang!r} is not a 2-3 letter code")
+
+    if len(set(langs)) != len(langs):
+
+        _die(f"languages repeats one of {langs} — a language list is a set of published languages")
+
+    target = os.path.join(ROOT, "sites", slug)
+
+    if os.path.isdir(target) and os.listdir(target) and not args.force:
+
+        _die(f"{os.path.relpath(target, ROOT)} already holds a site. Edit it, or pass --force to "
+
+             "overwrite the configuration files this command writes (it never deletes the site).")
+
+    probe_report = None
+
+    if not args.no_probe:
+
+        report_path = os.path.join(ROOT, ".state", f"probe-{slug}.json")
+
+        os.makedirs(os.path.dirname(report_path), exist_ok=True)
+
+        argv = [sys.executable, os.path.join(ROOT, "ai-analyze-prod.py"),
+
+                "--probe-feeds", os.path.abspath(args.feeds), "--probe-json", report_path]
+
+        rc = subprocess.call(argv)
+
+        try:
+
+            probe_report = json.load(open(report_path, encoding="utf-8"))
+
+        except Exception:                                         # noqa: BLE001
+
+            probe_report = None
+
+        if rc == 3:
+
+            _die("none of these feeds gave a single item, so there is nothing to build a site on. "
+
+                 "Fix the sources, or pass --force if you are sure they are reachable from the "
+
+                 "machine that will run this site (this probe ran from here).")
+
+        elif rc == 2:
+
+            _die("the probe could not read the feeds file — the site was not created")
+
+    else:
+
+        print("\u26a0 --no-probe: the feeds were never fetched, so nothing here proves they answer. "
+
+              "A site with no reachable source publishes nothing.")
+
+    os.makedirs(target, exist_ok=True)
+
+    written = []
+
+    def dump(name, obj):
+
+        path = os.path.join(target, name)
+
+        with open(path, "w", encoding="utf-8") as f:
+
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+
+            f.write("\n")
+
+        written.append(name)
+
+    dump("site.json", {
+
+        "schema_version": 1,
+
+        "slug": slug,
+
+        "name": {"en": args.name.strip()},
+
+        "tagline": {"en": (args.tagline or "").strip()},
+
+        "description": {"en": (args.description or args.tagline or "").strip()},
+
+        "base_url": (args.base_url or "").strip(),
+
+        "languages": langs,
+
+        "default_language": args.default_language or langs[0],
+
+    })
+
+    dump("rss-feeds.json", feeds)
+
+    starter = [{"id": slug + "-subject", "name": {"en": args.name.strip()},
+
+                "description": {"en": (args.description or args.tagline or "").strip()},
+
+                "keywords": [], "phases": ["proposals", "agreement", "implementation"]}]
+
+    dump("categories.json", starter)
+
+    tmpl_app = os.path.abspath(args.template or os.path.join(ROOT, "app"))
+
+    tmpl_fn = os.path.join(ROOT, "functions")
+
+    if not os.path.isdir(tmpl_app):
+
+        _die(f"--template {tmpl_app}: no frontend to copy")
+
+    shutil.copytree(tmpl_app, os.path.join(target, "app"), dirs_exist_ok=True,
+
+                    ignore=shutil.ignore_patterns("data.json", "solutions.json", ".wrangler"))
+
+    if os.path.isdir(tmpl_fn):
+
+        shutil.copytree(tmpl_fn, os.path.join(target, "functions"), dirs_exist_ok=True)
+
+    else:
+
+        print(f"\u26a0 {tmpl_fn} is missing — a site without Functions serves no data.json")
+
+    env_path = os.path.join(target, ".env")
+
+    if not os.path.exists(env_path):
+
+        shared = {}
+
+        root_env = os.path.join(ROOT, ".env")
+
+        if os.path.exists(root_env):
+
+            for line in open(root_env, encoding="utf-8"):
+
+                for key in ("LLAMA_CPP_URL", "AI_MODEL"):
+
+                    if line.startswith(key + "="):
+
+                        shared[key] = line.strip()
+
+        env_lines = [
+
+            "# this site's deployment config — never committed",
+
+            "# the AI endpoint is usually shared by every site on this machine:",
+
+            (shared.get("LLAMA_CPP_URL") or "LLAMA_CPP_URL=http://localhost:8080"),
+
+            (shared.get("AI_MODEL") or "# AI_MODEL=  \u2014 left unset, the pipeline asks the endpoint what it serves"),
+
+            "# a KV namespace of its own: two sites in one namespace overwrite each other's memory",
+
+            "CLOUDFLARE_KV_NAMESPACE_ID=",
+
+            "CLOUDFLARE_PAGES_PROJECT=",
+
+            "# the token and account id can be copied from the repository root's .env",
+
+            "CLOUDFLARE_API_TOKEN=",
+
+            "CLOUDFLARE_ACCOUNT_ID=",
+
+        ]
+
+        with open(env_path, "w", encoding="utf-8") as f:
+
+            f.write("\n".join(env_lines) + "\n")
+
+        try:
+
+            os.chmod(env_path, 0o600)
+
+        except OSError:
+
+            pass
+
+        written.append(".env")
+
+    start_here = "\n".join([
+
+        f"# what to do before {slug} means anything", "",
+
+        "**categories.json** is the site's editorial spine: one placeholder tracker is there because",
+
+        "the pipeline needs a file, not because that is your subject. Name the processes you intend",
+
+        "to follow, give each `keywords` (they are a prior for the classifier, not a filter), and set",
+
+        "`frame` to `facet` for a tracker that reports a state rather than a process with stages.",
+
+        "",
+
+        "**prompts.json** (optional) is where a site's terms live. Without it the pipeline runs on",
+
+        "generic prompts and warns, and the translator has no ban list for your subject's words —",
+
+        "measured once: a translation ask with no term list produced the very calques the site would",
+
+        "have to correct afterwards.",
+
+        "",
+
+        "**vocabulary.json** (optional) is the exclusion and alias list: terms that mark an article as",
+
+        "off-topic, and outlets whose several names mean one publisher.",
+
+        "",
+
+        "**your history starts today.** The probe above reported how far back these feeds reach, and",
+
+        "no feed reaches further. Run a daily pass now: it is the only backfill this site will get.",
+
+        "",
+
+        "The shipped `*.example.json` files sit beside this note: copy whichever you need ("
+        "`prompts.example.json` is the one that carries a site's terms) and edit the copy.",
+
+        "",
+
+    ])
+
+    with open(os.path.join(target, "START-HERE.md"), "w", encoding="utf-8") as f:
+
+        f.write(start_here)
+
+    written.append("START-HERE.md")
+
+    examples = [n for n in sorted(os.listdir(ROOT)) if n.endswith(".example.json")]
+
+    carried = 0
+
+    for n in examples:
+
+        dst = os.path.join(target, n)
+
+        if not os.path.exists(dst):
+
+            shutil.copyfile(os.path.join(ROOT, n), dst)
+
+            carried += 1
+
+    if carried:
+
+        print(f"  the shipped examples came along: {carried} .example.json file(s) \u2014 copy the one "
+              "you need and edit it")
+
+    static = os.path.join(target, "app", "index.html")
+
+    if os.path.exists(static):
+
+        head = io.open(static, encoding="utf-8", errors="replace").read(4000)
+
+        if "{{SITE_NAME}}" not in head:
+
+            title = ""
+
+            for line in head.split("\n"):
+
+                if "<title>" in line:
+
+                    title = line.strip()
+
+                    break
+
+            print(f"\u26a0 the frontend copied here is not a marker template: it is another site's "
+
+                  f"finished page ({title or 'no <title>'}). The build rewrites the fields that carry "
+
+                  "identity (title, social card, description, canonical, structured data, the robots "
+
+                  "Sitemap line), but the footer links, UI strings, logo and fonts are still that "
+
+                  "site's. In the engine repository `app/` is a marker template and this is not a "
+
+                  "warning.")
+
+    print(f"\n\u2728 sites/{slug} created ({len(written)} file(s) written, plus the copied frontend "
+
+          "and functions)")
+
+    print(f"   name: {args.name.strip()}   languages: {', '.join(langs)}   "
+
+          f"feeds: {len(feeds)}")
+
+    if probe_report:
+
+        print(f"   evidence: {probe_report['answered']}/{len(probe_report['feeds'])} feeds answered, "
+
+              f"{probe_report['entries']} items, oldest {probe_report['oldest']}")
+
+    print("   edit START-HERE.md before running it: categories.json is a placeholder until you "
+
+          "write your subject.")
+
+    print("\nnext:")
+
+    print(f"  1. python pt.py run --site {slug} --daily --skip-upload    # the only backfill you get")
+
+    print(f"  2. python pt.py build --site {slug} && python pt.py serve --site {slug} --port 8770")
+
+    print("  3. publish: create a KV namespace for this site, put its id in sites/"
+
+          f"{slug}/.env, and bind it to the Pages project as `site_data`;")
+
+    print(f"     the Pages project is git-integrated with output directory sites/{slug}/public "
+
+          "(a git-integrated project can never become Direct Upload).")
+
+    if args.json:
+
+        print(json.dumps({"slug": slug, "dir": os.path.relpath(target, ROOT), "written": written,
+
+                          "languages": langs, "feeds": len(feeds),
+
+                          "probe": probe_report}, ensure_ascii=False, indent=1))
+
+    return 0
 
 def cmd_build(args):
 
@@ -792,13 +1301,19 @@ def cmd_run(args):
 
     cfg = site_config(site)
 
+    env = dict(os.environ)
+
     if site["layout"].startswith("sites/"):
 
-        _die(f"the pipeline still expects one site per process; {cfg['_slug']} lives in "
+        # One process, one site: the pipeline reads its config, state, locks and local payload
 
-             f"{os.path.relpath(site['dir'], ROOT)} and running it from there is M2 work. "
+        # from this directory, while its code stays in the engine checkout. The KV namespace
 
-             "Until then: pt run --site <root slug>")
+        # comes from this site's own .env, which is what keeps two sites from writing the same
+
+        # memory.
+
+        env["PT_SITE_DIR"] = site["dir"]
 
     mode = "--daily" if args.daily else "--fast"
 
@@ -808,13 +1323,23 @@ def cmd_run(args):
 
         argv.append("--skip-upload")
 
+    if args.fetch_only:
+
+        argv.append("--fetch-only")
+
+    if site["layout"].startswith("sites/"):
+
+        print(f"site directory: {os.path.relpath(site['dir'], ROOT)} \u2014 config, state and "
+
+              "payload are read and written there")
+
     if args.dry_run:
 
         print("would run: " + " ".join(argv))
 
         return 0
 
-    return subprocess.call(argv)
+    return subprocess.call(argv, env=env)
 
 def cmd_publish(args):
 
@@ -896,6 +1421,34 @@ def main():
 
     p.add_argument("rest", nargs="*")
 
+    p = sub.add_parser("new", help="create a site, after checking its feeds answer", parents=[common])
+
+    p.add_argument("slug")
+
+    p.add_argument("--name", help="what the site is called in front of readers")
+
+    p.add_argument("--tagline")
+
+    p.add_argument("--description")
+
+    p.add_argument("--languages", help="published languages, comma separated (default: en)")
+
+    p.add_argument("--default-language")
+
+    p.add_argument("--base-url", help="where the site will be served from, absolute")
+
+    p.add_argument("--feeds", help="JSON file of candidate feeds, as rss-feeds.json rows")
+
+    p.add_argument("--no-probe", action="store_true",
+
+                   help="scaffold without fetching the feeds first (it will be stated loudly)")
+
+    p.add_argument("--template", help="which frontend to copy (default: this checkout's app/)")
+
+    p.add_argument("--force", action="store_true",
+
+                   help="overwrite configuration files in an existing site directory")
+
     p = sub.add_parser("build", help="assemble a site's deploy tree without deploying it")
 
     p.add_argument("--site")
@@ -919,6 +1472,11 @@ def main():
 
     p.add_argument("--skip-upload", action="store_true")
 
+    p.add_argument("--fetch-only", action="store_true",
+
+                   help="the keyword prior only: no model needed, so a new site can be tried on a "
+                        "machine without an AI endpoint")
+
     p.add_argument("--dry-run", action="store_true")
 
     p = sub.add_parser("publish", help="what a publish would write")
@@ -929,9 +1487,9 @@ def main():
 
     args = ap.parse_args()
 
-    return {"sites": cmd_sites, "doctor": cmd_doctor, "check": cmd_check, "build": cmd_build,
+    return {"sites": cmd_sites, "doctor": cmd_doctor, "check": cmd_check, "new": cmd_new,
 
-            "serve": cmd_serve, "run": cmd_run, "publish": cmd_publish}[args.cmd](args)
+            "build": cmd_build, "serve": cmd_serve, "run": cmd_run, "publish": cmd_publish}[args.cmd](args)
 
 if __name__ == "__main__":
 
