@@ -122,7 +122,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.9.0-one-process-one-site"
+SCRIPT_VERSION = "3.10.0-a-site-can-be-built-from-a-question"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1238,6 +1238,24 @@ _DEFAULT_PROMPTS = {
             'Output: {{"description": "...", "icon": "...", "phases": [...], "keywords": [...]}}'
         ),
     },
+    "new_site_trackers": {
+        "system": ("You propose what a brand-new news tracker should follow, from the headlines "
+                   "its candidate sources have already published. Answer with one JSON object and "
+                   "nothing else."),
+        "user": (
+            "The site is about: {SUBJECT}.\n\nThese are headlines its candidate sources "
+            "published in the last few days:\n{HEADLINES}\n\nPropose 3 to 5 subjects "
+            "(\"trackers\") this site should follow side by side. Each needs: id (lower-case "
+            "letters, digits and single hyphens, at most 40 characters, stable \u2014 it becomes "
+            "part of a URL), name, one-sentence description, 5-12 keywords that identify the "
+            "subject in a headline, and 4-6 stages describing progress through it. Keywords are a "
+            "prior for a classifier, not a filter: prefer words that actually appear in the "
+            "headlines above. A subject with no natural progress still gets stages; they are "
+            "ignored for it. Do not propose a subject the headlines above cannot support.\n"
+            'Output: {{"categories": [{{"id": "...", "name": "...", "description": "...", '
+            '"keywords": [...], "phases": [...]}}]}}'
+        ),
+    },
     "taxonomy": {
         "system": (
             "You propose what an initiative tracker should watch, from the news it is already "
@@ -1433,10 +1451,18 @@ def _feed_link(block):
     return m.group(1).strip() if m else ""
 
 
+# What the engine says to the network when it asks a publisher for a page or a feed. It lives
+# here rather than inline because the same identity has to appear in feed fetching *and* in
+# feed discovery: a wizard that probes with one user-agent and discovers with another gets
+# results the pipeline would never see. Renaming it is a measured change (some hosts answer
+# this one with 429s), so it is one edit, not five.
+_FETCH_UA = "Mozilla/5.0 (compatible; PeaceMeter/1.0)"
+
+
 def fetch_rss(url, source, max_items, publisher=""):
     try:
         req = Request(url, headers={
-            "User-Agent": "Mozilla/5.0 (compatible; PeaceMeter/1.0)",
+            "User-Agent": _FETCH_UA,
             "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
             "Accept-Encoding": "gzip, deflate",
         })
@@ -1922,7 +1948,7 @@ def fetch_all_feeds(age_hours=None, skip_seen=False):
 # Phase 1: Taxonomy Proposal
 # ═══════════════════════════════════════════════════════════════════════
 
-def probe_feeds(path, max_items=8, out_json=None, wall_seconds=90):
+def probe_feeds(path, max_items=25, out_json=None, wall_seconds=90):
     """What a candidate feed actually gives, before a site is built on it.
 
     `pt new` asks this before it scaffolds anything, because the one question a list of URLs cannot
@@ -1931,7 +1957,17 @@ def probe_feeds(path, max_items=8, out_json=None, wall_seconds=90):
     cannot flatter a feed the pipeline would fail on, nor fail one the pipeline reads fine.
 
     It reports each feed's reach as well as its answer: RSS does not go back further than the oldest
+
     item a feed offers, and that window is the entire history a new site will ever have.
+
+    It asks for twenty-five items rather than eight because a wizard turns this report into a
+
+    recommendation, and "does this feed publish things about your subject?" cannot be answered from
+
+    eight headlines: a general newspaper feed that carries the subject once a week looks empty on
+
+    eight, and a feed that answers with a rolling live blog looks full.
+
     """
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -1971,29 +2007,64 @@ def probe_feeds(path, max_items=8, out_json=None, wall_seconds=90):
         elif not items:
             row["error"] = errors.get(name) or "answered, but not one item in it"
         dates = sorted(a.get("date") for a in (items or []) if a.get("date"))
+
         row["oldest"], row["newest"] = (dates[0][:10], dates[-1][:10]) if dates else (None, None)
+
+        # A feed that answers with last year's news is not a source for a site whose run reads the
+
+        # last week, and a relevance-ranked query feed is exactly that: it is ranked by match, not by
+
+        # date, so most of what it offers is already history. This is the number that decides whether
+
+        # the next run would find anything at all.
+
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
+
+        row["fresh"] = sum(1 for d in dates if d[:10] >= cutoff)
+
+        row["freshDays"] = 7
         pubs = collections.Counter(a.get("source") for a in (items or []) if a.get("source"))
         row["publishers"] = [p for p, _n in pubs.most_common(3)]
-        row["samples"] = [str(a.get("title", ""))[:80] for a in (items or [])[:2]]
+        # The share matters when a wizard turns a probe into configuration: naming a feed's
+        # publisher is an editorial claim, and it is only defensible when the items themselves
+        # agree. See _feed_rows_from_probe in pt.py.
+        row["publisherCounts"] = [{"name": p, "count": n} for p, n in pubs.most_common(3)]
+        row["samples"] = [str(a.get("title", ""))[:120] for a in (items or [])[:15]]
         report.append(row)
 
     for row in sorted(report, key=lambda r: (-r["entries"], r["name"])):
         if row["entries"]:
-            print(f"  \u2713 {row['entries']:>3} item(s)  {row['oldest']} \u2192 {row['newest']}  {row['name']}")
+            print(f"  \u2713 {row['entries']:>3} item(s)  {row['oldest']} \u2192 {row['newest']}  "
+
+                  f"{row['fresh']} inside the last {row['freshDays']} days  {row['name']}")
             if row["publishers"] and row["publishers"][0] != row["name"]:
                 print(f"      published by: {', '.join(row['publishers'])}")
-            for t in row["samples"]:
+            for t in row["samples"][:3]:
+
                 print(f"      \u00b7 {t}")
+
+            if len(row["samples"]) > 3:
+
+                print(f"      \u00b7 \u2026 {len(row['samples']) - 3} more headline(s) in the report")
         else:
             print(f"  \u2717   0 item(s)  {row['name']} \u2014 {row['error']}")
 
     answered = [r for r in report if r["entries"]]
     total = sum(r["entries"] for r in report)
     oldest = min((r["oldest"] for r in answered if r["oldest"]), default=None)
+    feeding = [r for r in report if r.get("fresh")]
+
     print(f"\n  {len(answered)} of {len(report)} feed(s) gave items, {total} items in total")
+
+    print(f"  {len(feeding)} of them offered something inside the last 7 days, which is the window a "
+
+          "run reads:\n  a feed outside it answers today and publishes nothing.")
     if oldest:
-        print(f"  the oldest item any of them offered is {oldest}. RSS does not reach further back "
-              "than that:\n  a site built on these feeds has no history before its first run.")
+        print(f"  the furthest back any of them reached is {oldest}. That is a gift, not a promise: "
+
+              "the first run of this\n  site is the only moment it will ever see those items, and "
+
+              "RSS never reaches further back.")
     result = {"feeds": report, "answered": len(answered), "entries": total, "oldest": oldest}
     if out_json:
         try:
@@ -2003,6 +2074,282 @@ def probe_feeds(path, max_items=8, out_json=None, wall_seconds=90):
         except Exception as e:                                       # noqa: BLE001
             print(f"  \u26a0 could not write {out_json}: {e}", file=sys.stderr)
     return result
+
+
+def _read_page(url, timeout=15):
+    """GET a page as text, with the encoding handling the feed fetcher already has."""
+    req = Request(url, headers={
+        "User-Agent": _FETCH_UA,
+        "Accept": "text/html,application/xhtml+xml,*/*",
+        "Accept-Encoding": "gzip, deflate",
+    })
+    with urlopen(req, timeout=timeout) as f:
+        return _read_response(f)
+
+
+def find_feeds(urls, out_json=None, timeout=15):
+    """Where a publisher's own pages advertise their feeds.
+
+    A person setting up a site knows *publishers* ("BBC", "the local paper", "the ministry") far more
+    readily than feed URLs, and most publishers advertise the feed in their HTML. This reads each page
+    once with the engine's own fetch identity, takes what it advertises, and only then falls back to
+    the handful of conventional paths — recording which is which, because a guessed path that answers
+    is a different kind of claim than a link the publisher put there.
+    """
+    from urllib.parse import urljoin, urlparse
+
+    try:
+        with open(urls, "r", encoding="utf-8") as f:
+            pages = json.load(f)
+    except Exception as e:                                       # noqa: BLE001
+        print(f"\u274c {urls}: expected a JSON list of page URLs \u2014 {e}", file=sys.stderr)
+        return None
+    if not isinstance(pages, list) or not pages:
+        print(f"\u274c {urls}: expected a JSON list of page URLs", file=sys.stderr)
+        return None
+
+    advertised = re.compile(
+        r"""<link\b[^>]*?(?:rel=["']alternate["'][^>]*?type=["'](?:application|text)/(?:rss|atom)"""
+        r"""(?:\+xml)?["']|type=["'](?:application|text)/(?:rss|atom)(?:\+xml)?["'][^>]*?"""
+        r"""rel=["']alternate["'])[^>]*?>""", re.I)
+    href_of = re.compile(r"""href=["']([^"']+)["']""", re.I)
+    title_of = re.compile(r"""title=["']([^"']+)["']""", re.I)
+    link_hint = re.compile(r"""<a\b[^>]*?href=["']([^"']*(?:/rss|/feed|\.rss|\.xml)[^"']*)["']""", re.I)
+    GUESSES = ("/rss", "/feed", "/rss.xml", "/feed/")
+
+    report = []
+    for page in pages:
+        page = str(page).strip()
+        if not page:
+            continue
+        row = {"page": page, "candidates": [], "error": None}
+        try:
+            html = _read_page(page, timeout=timeout)
+        except Exception as e:                                   # noqa: BLE001
+            row["error"] = str(e)[:140]
+            report.append(row)
+            print(f"  \u2717 {page} \u2014 {row['error']}")
+            continue
+        seen = set()
+
+        def add(u, evidence, label=""):
+            u = (u or "").strip()
+            if not u or u.startswith(("mailto:", "javascript:", "#", "data:")):
+                return
+            absolute = urljoin(page, u)
+            if absolute in seen:
+                return
+            seen.add(absolute)
+            row["candidates"].append({"feed": absolute, "evidence": evidence, "title": label})
+
+        for tag in advertised.findall(html)[:6]:
+            m = href_of.search(tag)
+            t = title_of.search(tag)
+            add(m.group(1) if m else "", "advertised by the publisher in <link rel=alternate>",
+                (t.group(1) if t else "")[:60])
+        for u in link_hint.findall(html)[:8]:
+            add(u, "a link on the page that looks like a feed")
+        if not row["candidates"]:
+            parts = urlparse(page)
+            root = "%s://%s" % (parts.scheme, parts.netloc)
+            for path in GUESSES:
+                add(root + path, "guessed at a conventional path")
+        report.append(row)
+        print(f"  \u2713 {page}: {len(row['candidates'])} candidate(s)")
+        for c in row["candidates"][:6]:
+            print(f"      · {c['feed']}  ({c['evidence']})")
+
+    flat = []
+    for row in report:
+        for c in row["candidates"]:
+            flat.append([c.get("title") or _host_of(row["page"]), c["feed"]])
+    print(f"\n  {len(flat)} candidate feed(s) from {len(report)} page(s)")
+    if out_json:
+        try:
+            with open(out_json, "w", encoding="utf-8") as f:
+                json.dump({"pages": report, "feeds": flat}, f, ensure_ascii=False, indent=1)
+            print(f"  candidates written: {out_json}")
+        except Exception as e:                                       # noqa: BLE001
+            print(f"  \u26a0 could not write {out_json}: {e}", file=sys.stderr)
+    return {"pages": report, "feeds": flat}
+
+
+def _host_of(url):
+    from urllib.parse import urlparse
+    return (urlparse(url).netloc or url).replace("www.", "")
+
+
+def _stem5(word):
+
+    """A blunt stem for the work language: the first five letters, or the whole word if shorter.
+
+    A keyword is not a string to grep for. A proposal that wrote "customs terminals" has to be allowed
+
+    to match a headline that wrote "custom terminal", and "railways" has to match "railway". Five
+
+    letters is roughly where English inflection stops changing which word a word is. It is crude on
+
+    purpose: a real stemmer would have to know a language, and this engine publishes in three.
+
+    """
+
+    w = re.sub(r"[^a-z0-9\u0590-\u05ff\u0600-\u06ff]+", "", str(word).lower())
+
+    return w[:5] if len(w) >= 5 else w
+
+def _keyword_seen(keyword, evidence, stems):
+
+    """Has this proposed keyword been seen in what the candidate sources actually published?
+
+    Exact phrase first, because that is the strongest claim. Then one word of at least five letters
+
+    whose stem appears: that is what a plural, a gerund or a compound gets you. Then the whole phrase
+
+    word by word, for a keyword made only of short words. What stays refused is a keyword none of
+
+    whose words appear anywhere in the fetched headlines \u2014 which is the definition of a tracker
+
+    invented from a wish rather than from the source.
+
+    """
+
+    keyword = (keyword or "").strip().lower()
+
+    if not keyword:
+
+        return False
+
+    if keyword in evidence:
+
+        return True
+
+    words = [w for w in re.split(r"[^a-z0-9\u0590-\u05ff\u0600-\u06ff]+", keyword) if w]
+
+    if not words:
+
+        return False
+
+    if any(len(w) >= 5 and _stem5(w) in stems for w in words):
+
+        return True
+
+    return len(words) > 1 and all(len(w) >= 4 and _stem5(w) in stems for w in words)
+
+def propose_trackers_from_probe(report_path, subject, out_path=None, limit=60):
+    """Name the trackers a brand-new site should follow, from headlines it has already fetched.
+
+    This is the one step of setting up a site that a person cannot be asked to do well cold: writing
+    `categories.json` means deciding, before seeing any data, what processes are worth following and
+    what words identify them in a headline. The probe already fetched real headlines, so the ask is
+    grounded in them, and the answer is then *checked against that same evidence*: a tracker whose
+    keywords appear in none of the fetched headlines is a wish, not a tracker, and is dropped loudly
+    rather than published as an empty bucket.
+    """
+    try:
+        with open(report_path, "r", encoding="utf-8") as f:
+            report = json.load(f)
+    except Exception as e:                                       # noqa: BLE001
+        print(f"\u274c {report_path}: {e}", file=sys.stderr)
+        return None
+    headlines = []
+    for row in report.get("feeds", []):
+        for t in row.get("samples") or []:
+            t = str(t).strip()
+            if t and t not in headlines:
+                headlines.append(f"- [{row.get('name')}] {t}")
+        if len(headlines) >= limit:
+            break
+    if not headlines:
+        print("\u274c the probe report holds no headlines to learn from \u2014 probe the feeds first",
+              file=sys.stderr)
+        return None
+
+    prompts = PROMPTS if isinstance(PROMPTS, dict) else load_prompts()
+    # A site's prompts.json written before this ask existed still gets the built-in contract: the
+    # ask is about the engine's output shape, not about the subject's vocabulary.
+    ask = (prompts or {}).get("new_site_trackers") or _DEFAULT_PROMPTS["new_site_trackers"]
+    user = ask["user"].format(SUBJECT=subject, HEADLINES="\n".join(headlines[:limit]))
+    try:
+        data = _llm_chat(
+            [{"role": "system", "content": ask["system"]}, {"role": "user", "content": user}],
+            max_tokens=2500, temperature=0.0, json_mode=True)
+    except Exception as e:                                       # noqa: BLE001
+        print(f"\u274c the model endpoint did not answer ({e}) \u2014 write categories.json yourself "
+              "from the placeholder", file=sys.stderr)
+        return None
+    if isinstance(data, str):
+        data = _safe_json(_repair_json(data))
+    if not isinstance(data, dict) or not isinstance(data.get("categories"), list):
+        print("\u274c the answer is not the object the ask asked for \u2014 nothing was written",
+              file=sys.stderr)
+        return None
+
+    evidence = " \n ".join(headlines[:limit]).lower()
+
+    evidence_stems = {_stem5(w) for w in re.findall(r"[a-z\u0590-\u05ff\u0600-\u06ff]+", evidence)
+
+                      if len(w) >= 4}
+
+    proposals, dropped = [], []
+    for cat in data["categories"]:
+        if not isinstance(cat, dict):
+            dropped.append(("not an object", str(cat)[:40]))
+            continue
+        cid = re.sub(r"[^a-z0-9-]+", "-", str(cat.get("id") or "").lower().strip()).strip("-")
+        cid = re.sub(r"-{2,}", "-", cid)[:40]
+        if not re.match(r"^[a-z0-9][a-z0-9-]{1,38}$", cid):
+            dropped.append(("id cannot be a /s/<id> path segment", str(cat.get("id"))[:40]))
+            continue
+        name = str(cat.get("name") or "").strip()
+        if not name:
+            dropped.append(("no name", cid))
+            continue
+        keywords = [str(k).strip().lower() for k in (cat.get("keywords") or []) if str(k).strip()]
+        keywords = list(dict.fromkeys(keywords))[:12]
+        if len(keywords) < 3:
+            dropped.append((f"only {len(keywords)} keyword(s)", cid))
+            continue
+        phases = [str(p).strip() for p in (cat.get("phases") or []) if str(p).strip()][:6]
+        if any(cid == c["id"] for c in proposals):
+            dropped.append(("duplicate id", cid))
+            continue
+        hit = [k for k in keywords if _keyword_seen(k, evidence, evidence_stems)]
+        if not hit:
+            dropped.append(("no keyword appears in a single fetched headline", cid))
+            continue
+        proposals.append({
+            "id": cid, "name": {WORK_LANG: name},
+            "description": {WORK_LANG: str(cat.get("description") or "").strip()},
+            "icon": str(cat.get("icon") or "\U0001f4cc"),
+            "keywords": keywords, "phases": phases,
+            "matchedKeywords": len(hit),
+        })
+        if len(proposals) >= 5:
+            break
+
+    print(f"  {len(proposals)} tracker(s) proposed from {len(headlines)} fetched headline(s)")
+
+    print("    (a proposal is refused when none of its keywords appear in those headlines: the")
+
+    print("     headlines are the only evidence a brand-new site has)")
+    for c in proposals:
+        print(f"    \u2713 {c['id']}: {c['name'][WORK_LANG]} "
+              f"({len(c['keywords'])} keywords, {len(c['phases'])} stages, "
+              f"{c['matchedKeywords']} keyword(s) seen in the headlines)")
+    for why, what in dropped:
+        print(f"    \u2717 dropped {what} \u2014 {why}")
+    if not proposals:
+        print("\u274c nothing the model proposed survived the evidence check \u2014 write the trackers "
+              "yourself", file=sys.stderr)
+        return None
+    for c in proposals:
+        c.pop("matchedKeywords", None)
+    if out_path:
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(proposals, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+        print(f"  categories written: {out_path}")
+    return proposals
 
 
 def propose_taxonomy(articles, core_cats=None):
@@ -5577,7 +5924,29 @@ def main():
     parser.add_argument("--status", action="store_true", help="Show lock/update status")
     parser.add_argument("--probe-feeds", metavar="FILE", help="fetch one candidate feed set and report what it gives; nothing is classified, published or remembered")
     parser.add_argument("--probe-json", metavar="FILE", help="where to write the probe report")
+    parser.add_argument("--find-feeds", metavar="FILE", help="read a JSON list of publisher pages and report the feeds those pages advertise")
+    parser.add_argument("--find-feeds-out", metavar="FILE", help="where to write the candidates file (a JSON list of [name, url] rows, ready for --probe-feeds)")
+    parser.add_argument("--propose-categories-from", metavar="REPORT", help="propose the trackers a new site should follow, from a probe report")
+    parser.add_argument("--subject", metavar="TEXT", help="what the new site is about, for the proposal ask")
+    parser.add_argument("--categories-out", metavar="FILE", help="where to write the proposed categories.json")
     args = parser.parse_args()
+
+    if args.find_feeds:
+        found = find_feeds(args.find_feeds, out_json=args.find_feeds_out)
+        if found is None:
+            sys.exit(2)
+        if not found["feeds"]:
+            print("\n\u274c none of those pages advertised or hinted at a feed", file=sys.stderr)
+            sys.exit(5)
+        sys.exit(0)
+
+    if args.propose_categories_from:
+        if not args.subject:
+            print("\u274c --propose-categories-from needs --subject", file=sys.stderr)
+            sys.exit(2)
+        got = propose_trackers_from_probe(args.propose_categories_from, args.subject,
+                                          args.categories_out)
+        sys.exit(0 if got else 4)
 
     # A probe is asked before a site exists, so it must not need one: no lock, no payload, no
     # seen-store. It answers one question and leaves.
@@ -5798,7 +6167,22 @@ def main():
     # 6. Narrative Generation (daily or --narrative flag)
     _write_heartbeat(os.getpid(), mode, "narratives")
     narratives = {}
-    if mode == "daily" or args.narrative:
+    if args.fetch_only:
+
+        # --fetch-only is the emergency path: the keyword prior wrote the verdicts and there may
+
+        # be no model to ask at all. Asking it for 400 words of prose anyway used to burn two
+
+        # minutes of retries and then crash in the narrative code. The narratives a full run wrote
+
+        # are carried over untouched, which is what "no model" was ever supposed to mean.
+
+        print("\n\u23ed Skipping every model stage: --fetch-only asked for the keyword pass "
+
+              "and nothing else. The narratives and stages a full run wrote carry over as they are.")
+
+    elif mode == "daily" or args.narrative:
+
         narratives = generate_narratives(clustered_by_solution, cat_map, existing_data, force_narrative=args.narrative)
         if narratives:
             _save_stage("narratives", narratives)

@@ -183,7 +183,9 @@ def main():
                      "CATEGORY_PHASES", "CATEGORY_KEYWORDS", "ARTICLES_TEXT"],
         "taxonomy": ["CORE_BLOCK", "ARTICLES_TEXT"],
         "generate_category": ["CATEGORY_NAME"],
-    }
+        # the wizard asks this before a site exists: the subject and the probed headlines go in,
+        # and the answer is checked against those same headlines afterwards
+        "new_site_trackers": ["SUBJECT", "HEADLINES"],    }
     # Every prompt key the code actually reads must exist in the built-in defaults and in the
     # shipped example, and each prompt that goes through .format() must accept exactly the
     # placeholders the call site passes.
