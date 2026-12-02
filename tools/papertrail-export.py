@@ -168,6 +168,44 @@ TRANSLATION_FIXES = {
 
 # Shell strings the static HTML needs before app.js runs. app.js translates its own UI; these are the
 # labels a crawler and a no-JS reader see, so they are substituted at build time instead.
+# Reader-visible strings that would otherwise name the deployment the template was exported
+# from. The **keys** stay as they are — a key is protocol, a value is vocabulary — and the
+# payload's `meta` overrides most of these at runtime. What is left here is the fallback a
+# reader sees before the payload arrives, and the privacy text, which never comes from config.
+TEMPLATE_UI_VALUES = {
+    "siteTitle": {"en": "This site", "he": "אתר זה", "ar": "هذا الموقع"},
+    "siteSubtitle": {
+        "en": "An automated tracker of what actually happened",
+        "he": "מעקב אוטומטי אחרי מה שקרה בפועל",
+        "ar": "متتبع آلي لما حدث فعلاً",
+    },
+    "tagline": {
+        "en": "What has advanced, what is left, and the next step",
+        "he": "מה התקדם, מה נשאר, ומה הצעד הבא",
+        "ar": "ما الذي تقدم، وما بقي، وما الخطوة التالية",
+    },
+    "loading": {"en": "Loading…", "he": "טוען…", "ar": "جارٍ التحميل…"},
+    "privacyPolicyBody": {
+        "en": "This site collects no personal data. It uses no tracking cookies or analytics. "
+              "It only stores your language and theme settings in your browser local storage.",
+        "he": "אתר זה אינו אוסף מידע אישי. אין בו עוגיות מעקב או כלי ניתוח. האתר שומר רק את "
+              "הגדרות השפה וערכת הצבעים שלך בזיכרון המקומי של הדפדפן.",
+        "ar": "لا يجمع هذا الموقع أي بيانات شخصية. لا توجد فيه ملفات تعريف ارتباط للتتبع ولا "
+              "أدوات تحليل. يحفظ الموقع فقط إعدادات اللغة والمظهر في التخزين المحلي للمتصفح.",
+    },
+    "infoTitle": {"en": "How this site works", "he": "איך האתר הזה עובד",
+                  "ar": "كيف يعمل هذا الموقع"},
+    "infoClassifies": {
+        "en": "<strong>Classifies</strong> each item against the subjects this site tracks",
+        "he": "<strong>מסווג</strong> כל ידי לפי הנושאים שהאתר עוקב אחריהם",
+        "ar": "<strong>يصنف</strong> كل خبر بحسب المواضيع التي يتتبعها الموقع",
+    },
+    # a stage label and a sentiment label: both were the site's subject vocabulary
+    "peacePhase": {"en": "Stage", "he": "שלב", "ar": "مرحلة"},
+    "sentimentPositive": {"en": "Positive", "he": "חיובי", "ar": "إيجابي"},
+}
+
+
 TRANSLATION_ADDITIONS = {
     "skipToContent": {"en": "Skip to the trackers", "he": "דלגו לפתרונות", "ar": "انتقل إلى المتتبعات"},
     "autoRefresh": {"en": "Refreshes automatically", "he": "התעדכן אוטומטי", "ar": "يتحدث تلقائياً"},
@@ -377,6 +415,26 @@ def main():
             copy_to(rel, dest)
             copied.append(rel)
 
+    # robots.txt: a template that ships another site's Sitemap line tells crawlers about the
+    # site it was exported from. The URL becomes a marker `pt build` fills from site.json, and
+    # comments out when a site has no base_url yet.
+    robots_lines = [
+        "# This site is meant to be read, cited and indexed: every /s/<tracker> page of",
+        "# it exists to be linked to.",
+        "#",
+        "# `pt build` fills the Sitemap line below from site.json.",
+        "# With no base_url set, that line is commented out instead of pointing a crawler",
+        "# at a site that is not this one.",
+        "User-agent: *",
+        "Allow: /",
+        "",
+        "Sitemap: {{BASE_URL}}/sitemap.xml",
+        "",
+    ]
+    io.open(os.path.join(dest, "app", "robots.txt"), "w", encoding="utf-8", newline="").write(
+        chr(10).join(robots_lines))
+    changed.append("app/robots.txt -> the Sitemap line is {{BASE_URL}}, not one site's domain")
+
     idx = substitute_shell(load("app/index.html").read(), INDEX_MARKERS + TAIL_MARKERS,
                            "app/index.html", problems)
     idx = replace_jsonld(idx, "app/index.html", problems)
@@ -387,13 +445,6 @@ def main():
     changed += ["app/index.html → markers ({{SITE_NAME}}, {{JSON_LD}}, {{FOOTER_LINKS}}, {{T:…}})",
                 "app/404.html → markers"]
 
-    appjs = load("app/app.js").read()
-    header_old = "/* \u2500\u2500 Peace Paths \u2500 Frontend App v5 (Narrative Pipeline) \u2500*" + "*"
-    if header_old in appjs:
-        appjs = appjs.replace(header_old,
-                              "/* \u2500\u2500 papertrail frontend (default template) \u2500*", 1)
-        changed.append("app/app.js \u2192 file header names the engine, not one site")
-    copy_text(os.path.join(dest, "app", "app.js"), appjs)
 
     appjs = load("app/app.js").read()
     head, sep, rest = appjs.partition(chr(10))
@@ -402,8 +453,15 @@ def main():
         changed.append("app/app.js -> its file header names the engine, not one site")
     copy_text(os.path.join(dest, "app", "app.js"), appjs)
 
+    css = load("app/styles.css").read()
+    head, sep, rest = css.partition(chr(10))
+    if "Peace Paths" in head:
+        css = "/* papertrail styles - the default template */" + sep + rest
+        changed.append("app/styles.css -> its file header names the engine, not one site")
+    copy_text(os.path.join(dest, "app", "styles.css"), css)
+
     tr = json.load(load("app/translations.json"))
-    for key, langs in TRANSLATION_FIXES.items():
+    for key, langs in list(TRANSLATION_FIXES.items()) + list(TEMPLATE_UI_VALUES.items()):
         for lang, val in langs.items():
             if key in tr.get(lang, {}):
                 tr[lang][key] = val

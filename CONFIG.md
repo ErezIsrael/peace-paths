@@ -253,7 +253,7 @@ update server**, and since neither is in git they do not sync on their own.
 
 ```bash
 # laptop -> server (checks every file parses on both ends before and after copying)
-./sync-local-config.sh erez@<AI_SERVER_IP>
+./sync-local-config.sh <user>@<ai-server>
 ```
 
 After a `git pull` on the server, files that were removed from tracking are deleted from the

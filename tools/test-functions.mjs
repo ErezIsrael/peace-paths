@@ -107,7 +107,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   const translations = JSON.parse(readFileSync(join(ROOT, "app", "translations.json"), "utf8"));
   const notFoundHtml = "<!doctype html><html lang=\"he\"><head><title>404</title>" +
     "<meta name=\"robots\" content=\"noindex\"></head><body>404</body></html>";
-  const pageCtx = (id, query, store, origin = "https://peace-paths.pages.dev") => ({
+  const pageCtx = (id, query, store, origin = "https://trail.example") => ({
     params: { id },
     request: new Request(`${origin}/s/${id}${query || ""}`),
     env: {
@@ -132,7 +132,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
             ar: "\u0645\u0633\u0627\u0631\u0627\u062a \u0627\u0644\u0633\u0644\u0627\u0645" },
     tagline: { en: "Where the peace efforts are headed",
                he: "\u05dc\u05d0\u05df \u05de\u05db\u05d5\u05d5\u05e0\u05d5\u05ea \u05de\u05d0\u05de\u05e6\u05d9 \u05d4\u05e9\u05dc\u05d5\u05dd" },
-    baseUrl: "https://peace-paths.pages.dev",
+    baseUrl: "https://trail.example",
     languages: ["he", "en", "ar"],
     defaultLanguage: "he",
   };
@@ -177,7 +177,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
         html.includes(`<a href="/">🕊 ${META.name.he}</a>`),
         `status=${good.status} title=${/\<title>([^<]*)/.exec(html)?.[1]?.slice(0, 40)}`);
   check("/s/<id> head tags", html.includes('property="og:title"') && html.includes('name="twitter:card"') &&
-        html.includes('rel="canonical" href="https://peace-paths.pages.dev/s/geneva-initiative"') &&
+        html.includes('rel="canonical" href="https://trail.example/s/geneva-initiative"') &&
         html.includes('hreflang="ar"') && html.includes('hreflang="x-default"') &&
         html.includes('"@type":"BreadcrumbList"') && html.includes('"@type":"ItemList"'),
         `og/twitter/canonical/hreflang/json-ld all present`);
@@ -186,7 +186,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
         good.headers.get("Content-Security-Policy")?.slice(0, 40) || "MISSING");
   // The structured data promises anchors; the document has to contain them, or a search
   // result that deep-links a turning point lands at the top of an unrelated page.
-  const fragments = [...html.matchAll(/"url":"https:\/\/peace-paths\.pages\.dev\/s\/[^"\\]+#([^"\\]+)/g)].map((m) => m[1]);
+  const fragments = [...html.matchAll(/"url":"https:\/\/trail\.example\/s\/[^"\\]+#([^"\\]+)/g)].map((m) => m[1]);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   check("/s/<id> JSON-LD anchors exist in the document",
         fragments.length > 0 && fragments.every((f) => ids.includes(f)),
@@ -194,8 +194,8 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   check("/s/<id> element ids are unique even when two turning points share a date",
         ids.length === new Set(ids).size, `${ids.length} ids, ${new Set(ids).size} distinct`);
   check("/s/<id> structured data uses absolute urls",
-        html.includes('"item":"https://peace-paths.pages.dev/s/geneva-initiative"') &&
-        html.includes('"url":"https://peace-paths.pages.dev/s/geneva-initiative#'),
+        html.includes('"item":"https://trail.example/s/geneva-initiative"') &&
+        html.includes('"url":"https://trail.example/s/geneva-initiative#'),
         "schema.org item/url must not be root-relative");
   // The page renders in one language, with a fall-back to English for text the pipeline
   // never managed to translate — both are asserted, because a reader on a Hebrew page
@@ -327,13 +327,13 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
       meta: { ...META, baseUrl: "https://mirror.example" } }) };
     const res = await solutionPage(pageCtx("geneva-initiative", "", store2));
     const html = await res.text();
-    const staleHost = /https:\/\/peace-paths\.pages\.dev/.test(html);
+    const staleHost = /https:\/\/trail\.example/.test(html);
     check("a payload naming another address wins over the request host",
           res.status === 200 && !staleHost &&
           html.includes('<link rel="canonical" href="https://mirror.example/s/geneva-initiative">') &&
           html.includes('href="https://mirror.example/s/geneva-initiative?lang=en"') &&
           html.includes('"url":"https://mirror.example/s/geneva-initiative#'),
-          `the old host still appears: ${staleHost}`);
+          `the fixture host leaked into a page that declares another address: ${staleHost}`);
   }
 
   {
@@ -370,7 +370,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
     const html = await res.text();
     check("a payload with no meta renders, in English, at its own address",
           res.status === 200 && html.includes('<html lang="en"') &&
-          html.includes('<link rel="canonical" href="https://peace-paths.pages.dev/s/geneva-initiative">') &&
+          html.includes('<link rel="canonical" href="https://trail.example/s/geneva-initiative">') &&
           !html.includes('hreflang="he"') && !html.includes('hreflang="ar"') &&
           html.includes('hreflang="en"'),
           `status=${res.status} lang=${(html.match(/<html lang="([a-z]{2})"/) || [])[1]}`);
@@ -384,13 +384,13 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
     // must either work or say what is missing.
     const renamed = await solutionPage({
       params: { id: "geneva-initiative" },
-      request: new Request("https://peace-paths.pages.dev/s/geneva-initiative"),
+      request: new Request("https://trail.example/s/geneva-initiative"),
       env: { site_data: { get: async (k) => (k === "data.json" ? payload : null) },
              ASSETS: pageCtx("geneva-initiative").env.ASSETS },
     });
     const unbound = await solutionPage({
       params: { id: "geneva-initiative" },
-      request: new Request("https://peace-paths.pages.dev/s/geneva-initiative"),
+      request: new Request("https://trail.example/s/geneva-initiative"),
       env: { ASSETS: pageCtx("geneva-initiative").env.ASSETS },
     });
     check("the KV binding name belongs to the deployment, not to the Function",
@@ -398,7 +398,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
           `site_data=${renamed.status} no-binding=${unbound.status}`);
   }
   // ── /sitemap.xml ────────────────────────────────────────────────────────
-  const smCtx = (store, url = "https://peace-paths.pages.dev/sitemap.xml") => ({
+  const smCtx = (store, url = "https://trail.example/sitemap.xml") => ({
     request: new Request(url),
     env: { peace_data: { get: async (k) => store[k] ?? null } },
   });
@@ -409,8 +409,8 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
         sm.status === 200 && urls === 1 + 2 * META.languages.length,
         `${urls} urls (home + 2 solutions x ${META.languages.length} languages)`);
   check("sitemap urls sit on the address meta declares, and only the default language is bare",
-        (xml.match(/<loc>https:\/\/peace-paths\.pages\.dev/g) || []).length === urls &&
-        xml.includes("<loc>https://peace-paths.pages.dev/</loc>") &&
+        (xml.match(/<loc>https:\/\/trail\.example/g) || []).length === urls &&
+        xml.includes("<loc>https://trail.example/</loc>") &&
         xml.includes(`<loc>${META.baseUrl}/s/geneva-initiative?lang=en</loc>`) &&
         !xml.includes(`?lang=${META.defaultLanguage}<`),
         `${urls} locs, default=${META.defaultLanguage}`);
@@ -427,7 +427,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
     check("the page and the sitemap agree on where the site lives",
           canonical.startsWith("https://mirror.example/s/s1") &&
           mirrorXml.includes("<loc>https://mirror.example/</loc>") &&
-          !mirrorXml.includes("peace-paths.pages.dev"),
+          !mirrorXml.includes("trail.example"),
           `canonical=${canonical}`);
   }
   {
@@ -439,7 +439,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
     check("a payload with no meta still yields a truthful sitemap",
           res.status === 200 && (text.match(/<loc>/g) || []).length === 1 + 1 &&
           text.includes("<loc>https://whatever.example/</loc>") &&
-          !text.includes("peace-paths.pages.dev"),
+          !text.includes("trail.example"),
           `urls=${(text.match(/<loc>/g) || []).length}`);
   }
   check("sitemap carries alternates and lastmod",

@@ -48,7 +48,7 @@ IMPORTANT — WHERE THIS RUNS:
   Server-side systemd timers (user-level) trigger the updates:
     <slug>-fast.timer  → every couple of hours → ~/.config/systemd/user/<slug>-fast.service
     <slug>-daily.timer → once a day            → ~/.config/systemd/user/<slug>-daily.service
-  SSH: ssh erez@<AI_SERVER_IP>
+  SSH: ssh <user>@<ai-server>
   Status: pt run --status   (or: python3 ai-analyze-prod.py --status)
   Lock file: .locks/ai-update.lock (fast waits for daily, stale detection at 5min)
 """
