@@ -64,10 +64,11 @@ import hashlib
 import signal
 import collections
 import concurrent.futures
+import sqlite3
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.request import urlopen, Request
-from urllib.error import URLError
+from urllib.error import URLError, HTTPError
 
 try:
     from bs4 import BeautifulSoup
@@ -122,7 +123,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.10.0-a-site-can-be-built-from-a-question"
+SCRIPT_VERSION = "3.11.0-a-fetch-is-remembered"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -197,6 +198,267 @@ _STATE_DIR = os.path.join(SITE_ROOT, ".state")
 os.makedirs(_STATE_DIR, exist_ok=True)
 
 SEEN_STORE_FILE = os.path.join(_STATE_DIR, "seen.json")
+
+# ─── The shared corpus ─────────────────────────────────────────────────────────────
+# A fetch is worth keeping. RSS answers with roughly a week of items, so anything a run failed to
+# fetch is gone for good — audit 34 measured 276 rows of a site's history lost because one run
+# published exactly what a 7-day window happened to return. The corpus is one SQLite file per engine
+# checkout, shared by every site in it: the raw items as they arrived, plus each feed's validators so
+# that the second site to ask the same host gets a `304 Not Modified` instead of another 429.
+#
+# What is shared is *raw text*. Judgements stay per site: each site keeps its own seen-store, its own
+# vocabulary and its own categories, so the same item can be on-topic for one tracker and off-topic
+# for another. Nothing in this section decides what an item means.
+CORPUS_OVERRIDE = (os.environ.get("PT_CORPUS") or "").strip()
+CORPUS_FILE = "" if CORPUS_OVERRIDE.lower() in ("off", "none", "0") else (
+    CORPUS_OVERRIDE or os.path.join(_SCRIPT_DIR, "corpus", "articles.sqlite"))
+CORPUS_SCHEMA = 1
+# How long a stored item may be used to backfill a feed that has stopped answering. Past that the
+# item is not memory, it is stale news. Tunable: corpus_retention_days.
+CORPUS_RETENTION_DAYS = 30
+_CORPUS_CONN = None
+_CORPUS_STATS = {"opened": False, "error": "", "stored": 0, "duplicates": 0, "notModified": 0,
+                 "recovered": 0, "recoveredFeeds": 0, "dropped": 0}
+
+
+def _corpus_open():
+    """Open (and create if needed) the corpus. None means this run has no memory of fetches.
+
+    A missing or unwritable corpus is reported, never fatal: the run continues and a failed fetch
+    stays unrecoverable, which is the pre-corpus behaviour and the honest alternative to pretending.
+    """
+    global _CORPUS_CONN
+    if not CORPUS_FILE:
+        return None
+    if _CORPUS_CONN is not None:
+        return _CORPUS_CONN
+    try:
+        folder = os.path.dirname(CORPUS_FILE)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        conn = sqlite3.connect(CORPUS_FILE, timeout=20, check_same_thread=False)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=20000")
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+            CREATE TABLE IF NOT EXISTS feeds (
+                url TEXT PRIMARY KEY, name TEXT, publisher TEXT,
+                etag TEXT, last_modified TEXT, last_fetch TEXT,
+                last_status INTEGER, entries INTEGER, fails INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS articles (
+                key TEXT PRIMARY KEY, feed_url TEXT, feed TEXT, publisher TEXT,
+                url TEXT, title TEXT, snippet TEXT, published TEXT, pub_ts INTEGER,
+                fetched_at TEXT);
+            CREATE INDEX IF NOT EXISTS idx_articles_feed_ts
+                ON articles(feed_url, pub_ts DESC);
+            """)
+        conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)", (str(CORPUS_SCHEMA),))
+        conn.commit()
+        _CORPUS_CONN = conn
+        _CORPUS_STATS["opened"] = True
+        return conn
+    except Exception as e:                                       # noqa: BLE001
+        _CORPUS_STATS["error"] = f"{type(e).__name__}: {e}"[:180]
+        print(f"  \u26a0 the corpus at {CORPUS_FILE} is unavailable ({_CORPUS_STATS['error']}) "
+              "\u2014 this run keeps no memory of what it fetched, so a feed that fails today cannot be "
+              "recovered tomorrow", file=sys.stderr)
+        return None
+
+
+def _corpus_state(conn, url):
+    if conn is None:
+        return None
+    try:
+        row = conn.execute("SELECT etag, last_modified, last_status, fails FROM feeds WHERE url = ?",
+                           (url,)).fetchone()
+    except sqlite3.Error:
+        return None
+    if not row:
+        return None
+    return {"etag": row[0] or "", "last_modified": row[1] or "", "last_status": row[2],
+            "fails": row[3] or 0}
+
+
+def _corpus_note(conn, url, name, publisher, status, entries, etag="", last_modified=""):
+    """Record one attempt at one feed. The validator is kept only when the host sent one."""
+    if conn is None:
+        return
+    now_iso = datetime.now(timezone.utc).isoformat()[:19]
+    try:
+        conn.execute(
+            """INSERT INTO feeds (url, name, publisher, etag, last_modified, last_fetch,
+                                  last_status, entries, fails)
+               VALUES (?,?,?,?,?,?,?,?,0)
+               ON CONFLICT(url) DO UPDATE SET
+                   name = excluded.name, publisher = excluded.publisher,
+                   etag = CASE WHEN excluded.etag <> '' THEN excluded.etag ELSE feeds.etag END,
+                   last_modified = CASE WHEN excluded.last_modified <> ''
+                                        THEN excluded.last_modified ELSE feeds.last_modified END,
+                   last_fetch = excluded.last_fetch, last_status = excluded.last_status,
+                   entries = excluded.entries,
+                   fails = CASE WHEN excluded.last_status >= 400 OR excluded.last_status = 0
+                                THEN feeds.fails + 1 ELSE 0 END""",
+            (url, name, publisher or "", etag or "", last_modified or "", now_iso,
+             int(status or 0), int(entries or 0)))
+        conn.commit()
+    except sqlite3.Error as e:
+        _CORPUS_STATS["error"] = f"feeds table: {e}"[:160]
+
+
+def _corpus_store(conn, url, name, publisher, articles):
+    """Store every item a feed just gave, whatever this site intends to do with it."""
+    if conn is None or not articles:
+        return
+    now_iso = datetime.now(timezone.utc).isoformat()[:19]
+    stored = dupes = 0
+    try:
+        for a in articles:
+            key = _article_key(a)
+            date_str = a.get("date") or ""
+            ts = 0
+            if date_str:
+                try:
+                    ts = int(datetime.fromisoformat(date_str).timestamp())
+                except ValueError:
+                    ts = 0
+            cur = conn.execute(
+                """INSERT OR IGNORE INTO articles
+                   (key, feed_url, feed, publisher, url, title, snippet, published, pub_ts, fetched_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (key, url, name, a.get("source") or publisher or name, a.get("link") or "",
+                 a.get("title") or "", (a.get("snippet") or "")[:1200], date_str, ts, now_iso))
+            if cur.rowcount:
+                stored += 1
+            else:
+                dupes += 1
+        conn.commit()
+    except sqlite3.Error as e:
+        _CORPUS_STATS["error"] = f"articles table: {e}"[:160]
+        return
+    _CORPUS_STATS["stored"] += stored
+    _CORPUS_STATS["duplicates"] += dupes
+
+
+def _corpus_prune(conn):
+    """Forget items older than the site's declared memory. The archive in app/data.json is the
+    site's published history; the corpus is only a safety net for feeds that stop answering."""
+    if conn is None:
+        return
+    horizon = int(datetime.now(timezone.utc).timestamp()) - CORPUS_RETENTION_DAYS * 86400
+    try:
+        cur = conn.execute("DELETE FROM articles WHERE pub_ts > 0 AND pub_ts < ?", (horizon,))
+        conn.commit()
+        _CORPUS_STATS["dropped"] += cur.rowcount or 0
+    except sqlite3.Error:
+        pass
+
+
+def _corpus_recover(conn, quiet, fetched, max_age):
+    """Give a feed that said nothing this cycle the items it said last time.
+
+    `quiet` is the set of feeds that completed with no articles, or never completed at all. The rows
+    come back as articles, so they pass the same age, title-hygiene and dedupe filters as a live
+    fetch, and the site's own seen-store decides whether they have already been judged.
+    """
+    if conn is None or not quiet:
+        return []
+    horizon = int(max_age)
+    have = {_article_key(a) for a in fetched}
+    out = []
+    feeds_back = 0
+    for name, url, publisher in quiet:
+        try:
+            rows = conn.execute(
+                """SELECT key, url, title, snippet, published, publisher FROM articles
+                   WHERE feed_url = ? AND pub_ts >= ? ORDER BY pub_ts DESC LIMIT ?""",
+                (url, horizon, MAX_ARTICLES_PER_FEED)).fetchall()
+        except sqlite3.Error:
+            continue
+        took = 0
+        for key, link, title, snippet, published, pub in rows:
+            if key in have:
+                continue
+            have.add(key)
+            out.append({"title": title, "link": link, "date": published,
+                        "source": pub or publisher or name, "feed": name, "source_domain": "",
+                        "snippet": snippet})
+            took += 1
+        if took:
+            feeds_back += 1
+    if out:
+        _CORPUS_STATS["recovered"] += len(out)
+        _CORPUS_STATS["recoveredFeeds"] += feeds_back
+        print(f"  \u267b corpus: {len(out)} item(s) recovered for {feeds_back} feed(s) that gave "
+              "nothing this run")
+    return out
+
+
+def _corpus_counts():
+    conn = _CORPUS_CONN
+    if conn is None:
+        return {}
+    try:
+        articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+        feeds = conn.execute("SELECT COUNT(*) FROM feeds").fetchone()[0]
+        stale = conn.execute("SELECT COUNT(*) FROM feeds WHERE last_status >= 400 "
+                             "OR last_status = 0").fetchone()[0]
+        oldest = conn.execute("SELECT MIN(pub_ts) FROM articles WHERE pub_ts > 0").fetchone()[0]
+        newest = conn.execute("SELECT MAX(pub_ts) FROM articles WHERE pub_ts > 0").fetchone()[0]
+    except sqlite3.Error:
+        return {}
+    def iso(ts):
+        return datetime.fromtimestamp(ts, timezone.utc).isoformat()[:10] if ts else None
+    return {"articles": articles, "feeds": feeds, "feedsLastBad": stale,
+            "oldest": iso(oldest), "newest": iso(newest)}
+
+
+def _corpus_health():
+    """What the shared corpus did this run, and what it holds.
+
+    `enabled: false` is a statement about this deployment, not a pass: with no corpus, a feed
+    that fails today is unrecoverable tomorrow, and no amount of green in the other columns says
+    otherwise.
+    """
+    block = {"enabled": bool(CORPUS_FILE), "retentionDays": CORPUS_RETENTION_DAYS,
+             "stored": _CORPUS_STATS["stored"], "duplicates": _CORPUS_STATS["duplicates"],
+             "notModified": _CORPUS_STATS["notModified"],
+             "recovered": _CORPUS_STATS["recovered"],
+             "recoveredFeeds": _CORPUS_STATS["recoveredFeeds"],
+             "dropped": _CORPUS_STATS["dropped"]}
+    block.update(_corpus_counts())
+    if _CORPUS_STATS["error"]:
+        block["error"] = _CORPUS_STATS["error"]
+    return block
+
+
+def cmd_corpus_status():
+    """What the corpus holds, and what each feed last did."""
+    print(f"corpus: {CORPUS_FILE or 'disabled (PT_CORPUS=off)'}")
+    conn = _corpus_open()
+    if conn is None:
+        if _CORPUS_STATS["error"]:
+            print(f"  \u2717 unusable: {_CORPUS_STATS['error']}")
+            return 1
+        print("  disabled \u2014 every failed fetch is unrecoverable")
+        return 0
+    counts = _corpus_counts()
+    print("  " + json.dumps(counts, ensure_ascii=False))
+    print(f"  retention: {CORPUS_RETENTION_DAYS} days")
+    rows = conn.execute("""SELECT name, url, last_fetch, last_status, entries, fails,
+                                  etag <> '' AS has_etag FROM feeds
+                           ORDER BY fails DESC, last_fetch DESC LIMIT 15""").fetchall()
+    if not rows:
+        print("  no feed has been fetched into this corpus yet")
+        return 0
+    print("  feed                          last fetch            status  items  fails  validator")
+    for name, url, last, status, entries, fails, has_etag in rows:
+        label = (name or url)[:28]
+        print(f"  {label:<30} {str(last)[:19]:<22}{str(status):<8}{str(entries):<7}{str(fails):<7}"
+              f"{'etag' if has_etag else '-'}")
+    return 0
+
+
 SEEN_MAX_AGE_DAYS = 30          # an article key is forgotten after a month
 STALE_AFTER_HOURS = 26          # a daily runs every 24 h; past this something is broken
 _seen = {}                      # article key -> {"ts": iso, "outcome": ...}
@@ -331,6 +593,9 @@ TUNABLES = {
                                   "kind": int, "up": "rows further apart in time can still be recognised as one development"},
     "archive_max_passes":        {"const": "ARCHIVE_DEDUP_MAX_PASSES", "default": 4, "range": (1, 10), "kind": int,
                                   "up": "the merge keeps looking for pairs, one pass at a time"},
+    "corpus_retention_days":        {"const": "CORPUS_RETENTION_DAYS", "default": 30, "range": (7, 365),
+                                  "kind": int,
+                                  "up": "how long a fetched item stays in the shared corpus, which is how far back a feed that stops answering can still be recovered from"},
     "archive_retention_days":    {"const": "ARCHIVE_RETENTION_DAYS", "default": 45, "range": (7, 365), "kind": int,
                                   "up": "how long an event row stays in the pipeline's memory — this is the "
                                         "site's history, so a short value is a short memory, not a smaller page"},
@@ -1459,24 +1724,55 @@ def _feed_link(block):
 _FETCH_UA = "Mozilla/5.0 (compatible; PeaceMeter/1.0)"
 
 
-def fetch_rss(url, source, max_items, publisher=""):
+def fetch_rss(url, source, max_items, publisher="", corpus=None):
+    """One feed. With a corpus open, the request is conditional and the answer is remembered.
+
+    Conditional GET is the polite half of sharing a corpus: a host that already gave us this
+    document answers `304` in a few hundred bytes, which is what makes several sites reading the
+    same wire without a 429 epidemic possible.
+    """
+    headers = {
+        "User-Agent": _FETCH_UA,
+        "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+        "Accept-Encoding": "gzip, deflate",
+    }
+    state = _corpus_state(corpus, url)
+    if state:
+        if state["etag"]:
+            headers["If-None-Match"] = state["etag"]
+        if state["last_modified"]:
+            headers["If-Modified-Since"] = state["last_modified"]
     try:
-        req = Request(url, headers={
-            "User-Agent": _FETCH_UA,
-            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
-            "Accept-Encoding": "gzip, deflate",
-        })
+        req = Request(url, headers=headers)
         with urlopen(req, timeout=8) as f:
-            xml = _read_response(f)
-    except Exception as e:
+            code = getattr(f, "status", None) or f.getcode()
+            etag = (f.headers.get("ETag") or "").strip()
+            last_modified = (f.headers.get("Last-Modified") or "").strip()
+            xml = "" if code == 304 else _read_response(f)
+    except HTTPError as e:
+        if e.code == 304:
+            # Nothing new: not a failure, and worth saying quietly because it is the shared
+            # corpus doing its job.
+            _CORPUS_STATS["notModified"] += 1
+            _corpus_note(corpus, url, source, publisher, 304, 0,
+                        (e.headers.get("ETag") or "").strip(),
+                        (e.headers.get("Last-Modified") or "").strip())
+            return []
         print(f"  ⚠ {source}: {e}")
         # A soft failure is still a failure: health.json's feeds.failing is the only
         # signal the site has about feed drift, and the append below used to sit after
         # `return []`, so it never ran and the report always said "failing: []".
         _FEED_ERRORS.append({"source": source, "error": str(e)[:120]})
+        _corpus_note(corpus, url, source, publisher, e.code, 0)
+        return []
+    except Exception as e:
+        print(f"  ⚠ {source}: {e}")
+        _FEED_ERRORS.append({"source": source, "error": str(e)[:120]})
+        _corpus_note(corpus, url, source, publisher, 0, 0)
         return []
     if "<html" in xml[:200] or "<!DOCTYPE html" in xml[:200]:
         _FEED_ERRORS.append({"source": source, "error": "answered HTML, not XML"})
+        _corpus_note(corpus, url, source, publisher, 0, 0)
         return []
 
     # RSS 2.0 (<item>) and Atom (<entry>) — Atom feeds were silently dropped before.
@@ -1518,6 +1814,10 @@ def fetch_rss(url, source, max_items, publisher=""):
             "source_domain": pub_domain,
             "snippet": snippet,
         })
+    if corpus is not None:
+        _corpus_store(corpus, url, source, publisher, articles)
+        _corpus_note(corpus, url, source, publisher, code or 200, len(articles), etag,
+                      last_modified)
     return articles
 
 
@@ -1864,22 +2164,35 @@ def fetch_all_feeds(age_hours=None, skip_seen=False):
     now = datetime.now(timezone.utc)
     max_age = now.timestamp() - (age_hours * 3600 if age_hours else MAX_AGE_DAYS * 86400)
 
+    corpus = _corpus_open()
     fetched = []
+    quiet = []            # feeds that finished with nothing in hand
     with concurrent.futures.ThreadPoolExecutor(max_workers=12) as executor:
         futures = {
-            executor.submit(fetch_rss, url, name, MAX_ARTICLES_PER_FEED, publisher): (name, url, ft)
-            for name, url, ft, publisher in map(_feed_entry, feeds)
+            executor.submit(fetch_rss, url, name, MAX_ARTICLES_PER_FEED, publisher, corpus):
+            (name, url, publisher)
+            for name, url, _ft, publisher in map(_feed_entry, feeds)
         }
         try:
             for future in concurrent.futures.as_completed(futures, timeout=45):
+                name, url, publisher = futures[future]
                 try:
-                    fetched.extend(future.result(timeout=5))
+                    got = future.result(timeout=5)
                 except Exception:
-                    pass
+                    got = []
+                if not got:
+                    quiet.append((name, url, publisher))
+                fetched.extend(got)
         except concurrent.futures.TimeoutError:
             print(f"  ⚠ RSS fetch timeout — got {len(fetched)} articles so far")
         finally:
             executor.shutdown(wait=False)
+        for fut, (name, url, publisher) in futures.items():
+            if not fut.done() and (name, url, publisher) not in quiet:
+                quiet.append((name, url, publisher))
+    if corpus is not None:
+        fetched.extend(_corpus_recover(corpus, quiet, fetched, max_age))
+        _corpus_prune(corpus)
 
     all_articles = []
     no_date = 0
@@ -5924,6 +6237,8 @@ def main():
     parser.add_argument("--status", action="store_true", help="Show lock/update status")
     parser.add_argument("--probe-feeds", metavar="FILE", help="fetch one candidate feed set and report what it gives; nothing is classified, published or remembered")
     parser.add_argument("--probe-json", metavar="FILE", help="where to write the probe report")
+    parser.add_argument("--corpus-status", action="store_true",
+                      help="what the shared corpus holds, and what each feed last did")
     parser.add_argument("--find-feeds", metavar="FILE", help="read a JSON list of publisher pages and report the feeds those pages advertise")
     parser.add_argument("--find-feeds-out", metavar="FILE", help="where to write the candidates file (a JSON list of [name, url] rows, ready for --probe-feeds)")
     parser.add_argument("--propose-categories-from", metavar="REPORT", help="propose the trackers a new site should follow, from a probe report")
@@ -5950,6 +6265,9 @@ def main():
 
     # A probe is asked before a site exists, so it must not need one: no lock, no payload, no
     # seen-store. It answers one question and leaves.
+    if args.corpus_status:
+        sys.exit(cmd_corpus_status())
+
     if args.probe_feeds:
         report = probe_feeds(args.probe_feeds, out_json=args.probe_json)
         if report is None:
@@ -6321,11 +6639,14 @@ def main():
         "translation": dict(_TRANSLATION_STATS),
         "archive": {**{k: v for k, v in _ARCHIVE_MERGE.items()}, **_ARCHIVE_PUBLISH},
         "frames": _frame_stats(data),
+        "corpus": _corpus_health(),
         "staleAfterHours": STALE_AFTER_HOURS,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
     }
     if _FEED_ERRORS:
         health["warnings"].append(f"{len(_FEED_ERRORS)} feeds failed to fetch")
+    if _CORPUS_STATS["error"]:
+        health["warnings"].append(f"the corpus is unusable: {_CORPUS_STATS['error']}")
     if ai_refusals:
         health["warnings"].append(f"{ai_refusals} LLM refusals")
     if classification_method != "ai":

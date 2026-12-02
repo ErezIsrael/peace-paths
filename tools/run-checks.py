@@ -36,6 +36,7 @@ CHECKS = [
     ("check-archive-dedupe", [PY, "tools/check-archive-dedupe.py"], "offline"),
     ("check-pt", [PY, "tools/check-pt.py"], "offline"),
     ("check-new-site", [PY, "tools/check-new-site.py"], "offline"),
+    ("check-corpus", [PY, "tools/check-corpus.py"], "offline"),
     ("check-wizard", [PY, "tools/check-wizard.py"], "offline"),
     ("check-tuning", [PY, "tools/check-tuning.py"], "offline"),
     ("test-functions", ["node", "tools/test-functions.mjs"], "offline"),

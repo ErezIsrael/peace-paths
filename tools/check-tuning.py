@@ -24,8 +24,10 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -227,6 +229,52 @@ def main():
     out10 = site(P10, {"slug": "x", "name": "X", "languages": ["en"], "tuning": [1, 2]})
     ok("a tuning block that is not an object is reported and nothing moves",
        "'tuning' is not an object" in out10 and P10.FAST_AGE_HOURS == 6, P10.FAST_AGE_HOURS)
+
+    print("\ncorpus_retention_days decides whether a fetched item is still recoverable")
+    # The knob is not decoration. The same 20-day-old stored item is memory for a site that says
+    # "keep three weeks" and garbage for one that says "keep a week". Proved with the engine's own
+    # open and prune code, on a scratch file, against the schema the engine itself creates.
+    P11 = fresh()
+    scratch = tempfile.mkdtemp(prefix="pt-tuning-corpus-")
+    P11.CORPUS_FILE = os.path.join(scratch, "articles.sqlite")
+    P11._CORPUS_CONN = None
+    conn = P11._corpus_open()
+    ok("the engine's own open path creates the corpus file",
+       conn is not None and os.path.exists(P11.CORPUS_FILE), os.path.relpath(P11.CORPUS_FILE, scratch))
+    now_ts = int(time.time())
+
+    def seed(age_days):
+        conn.execute(
+            """INSERT OR REPLACE INTO articles
+               (key, feed_url, feed, publisher, url, title, snippet, published, pub_ts, fetched_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (f"k{age_days}", "http://wire.example/feed", "Wire", "Wire",
+             f"http://wire.example/{age_days}", "Corridor step", "a freight agreement", "",
+             now_ts - age_days * 86400, ""))
+        conn.commit()
+
+    def held(key):
+        return conn.execute("SELECT COUNT(*) FROM articles WHERE key = ?", (key,)).fetchone()[0] == 1
+
+    P11._apply_tuning({"tuning": {"corpus_retention_days": 7}})
+    seed(20)
+    P11._corpus_prune(conn)
+    ok("a 20-day-old item is dropped when the site shortens its memory to a week",
+       not held("k20"), f"retention 7, constant now {P11.CORPUS_RETENTION_DAYS}")
+    seed(20)
+    P11._apply_tuning({"tuning": {"corpus_retention_days": 30}})
+    P11._corpus_prune(conn)
+    ok("the same item survives at the documented default",
+       held("k20"), f"retention 30, constant now {P11.CORPUS_RETENTION_DAYS}")
+    seed(3)
+    P11._corpus_prune(conn)
+    ok("and pruning does not sweep the whole corpus", held("k3") and held("k20"),
+       "a 3-day and a 20-day item both survive a 30-day horizon")
+    try:
+        conn.close()
+    except Exception:
+        pass
+    shutil.rmtree(scratch, ignore_errors=True)
 
     print("\nno knob can be captured as a function default, where it would freeze at import")
     # Read with the AST, not as text. `timedelta(days=ARCHIVE_RETENTION_DAYS)` is a call, and a call

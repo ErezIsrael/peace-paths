@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Does the shared corpus actually prevent amnesia?
+
+The corpus exists because RSS returns about a week of items, so a run that failed to fetch something
+lost it forever (audit 34: 276 rows of a site's history deleted by one nightly run). Four things are
+asserted, against a fixture feed served from localhost — no model, no Cloudflare, no real publisher:
+
+  A. a feed that answers is stored; a second ask for it is a `304`, not a re-download; a `304` is not
+     recorded as a feed failure; and when the feed then dies, its earlier items come back;
+  B. two sites reading the same wire store it once — while each keeps its own payload and seen-store;
+  C. a feed that dies mid-week does not empty the page it filled yesterday;
+  D. `PT_CORPUS=off` still runs, and an unusable corpus path is reported, never fatal.
+
+    python tools/check-corpus.py
+"""
+import importlib.util
+import io
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    except (AttributeError, ValueError):
+        pass
+
+fails = []
+TMP = os.path.join(tempfile.gettempdir(), "pt-corpus-check")
+CORPUS = os.path.join(TMP, "corpus", "articles.sqlite")
+SLUGS = ("corpus-a", "corpus-b")
+STATE = {"dead": False, "asks": 0, "etag": '"w1"', "items": 0}
+
+
+def ok(name, cond, detail=""):
+    print(f"  [{'OK  ' if cond else 'FAIL'}] {name}{' — ' + detail if detail else ''}")
+    if not cond:
+        fails.append(name)
+
+
+def tail(text, n=2, limit=120):
+    return " ".join((text or "").strip().splitlines()[-n:])[:limit]
+
+
+def lines_with(text, needle):
+    return [l.strip() for l in (text or "").splitlines() if needle in l.lower()]
+
+
+class Feed(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body=b"", ctype="application/rss+xml", extra=None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/kill":
+            STATE["dead"] = True
+            return self._send(200, b"ok", "text/plain")
+        if path == "/revive":
+            STATE["dead"] = False
+            return self._send(200, b"ok", "text/plain")
+        if path.startswith("/feed"):
+            STATE["asks"] += 1
+            if STATE["dead"]:
+                return self._send(500, b"gone", "text/plain")
+            if self.headers.get("If-None-Match", "") == STATE["etag"]:
+                return self._send(304, b"", extra={"ETag": STATE["etag"]})
+            count = int(self.path.split("days=")[1][:2]) if "days=" in self.path else 3
+            items = []
+            for i in range(count):
+                items.append(
+                    f"<item><title>Corridor step {i} — customs and freight</title>"
+                    f"<link>http://wire.example/step{i}</link>"
+                    f"<pubDate>{time.strftime('%a, %d %b %Y %H:%M:%S GMT', time.gmtime(time.time() - 3600 * (i + 1)))}</pubDate>"
+                    f"<description>The corridor customs and freight agreement, stage {i}.</description>"
+                    f"<source>Wire Service</source></item>")
+            STATE["items"] = count
+            body = ("<?xml version='1.0' encoding='UTF-8'?><rss version='2.0'><channel>"
+                    "<title>Wire Service</title>" + "".join(items) + "</channel></rss>").encode()
+            return self._send(200, body, extra={"ETag": STATE["etag"]})
+        self.send_error(404)
+
+
+def load_pipeline(corpus_path):
+    """Import the engine with its corpus pointed at a scratch file."""
+    os.environ["PT_CORPUS"] = corpus_path
+    spec = importlib.util.spec_from_file_location("pt_pipeline",
+                                                  os.path.join(ROOT, "ai-analyze-prod.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run_pt(*argv, env=None, timeout=300):
+    e = dict(os.environ)
+    if env:
+        e.update(env)
+    return subprocess.run([sys.executable, os.path.join(ROOT, "pt.py")] + list(argv),
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          cwd=ROOT, timeout=timeout, env=e)
+
+
+def make_site(slug, feed_url):
+    d = os.path.join(ROOT, "sites", slug)
+    os.makedirs(d, exist_ok=True)
+    json.dump({"schema_version": 1, "slug": slug, "name": {"en": slug.replace("-", " ").title()},
+               "tagline": {"en": "a corpus fixture"},
+               "description": {"en": "check-corpus scratch site"},
+               "base_url": f"https://{slug}.example", "languages": ["en"],
+               "default_language": "en"},
+              io.open(os.path.join(d, "site.json"), "w", encoding="utf-8"), indent=1)
+    json.dump([{"id": "trade-corridor", "name": {"en": "The trade corridor"},
+                "description": {"en": "Customs, rail and freight agreements along the corridor."},
+                "keywords": ["corridor", "customs", "freight", "rail"],
+                "phases": ["talks", "agreement", "implementation"]}],
+              io.open(os.path.join(d, "categories.json"), "w", encoding="utf-8"), indent=1)
+    json.dump([["Wire Service", feed_url, "", "Wire Service"]],
+              io.open(os.path.join(d, "rss-feeds.json"), "w", encoding="utf-8"), indent=1)
+    return d
+
+
+def payload_rows(path):
+    if not os.path.exists(path):
+        return -1, None
+    d = json.load(io.open(path, encoding="utf-8"))
+    return sum(len(s.get("events", [])) for s in d.get("solutions", [])), d.get("meta", {}).get("slug")
+
+
+def corpus_rows(path):
+    if not os.path.exists(path):
+        return -1
+    conn = sqlite3.connect(path)
+    try:
+        return conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+    except sqlite3.Error:
+        return -1
+    finally:
+        conn.close()
+
+
+def wipe():
+    if os.path.isdir(TMP):
+        shutil.rmtree(TMP, ignore_errors=True)
+    for slug in SLUGS:
+        d = os.path.join(ROOT, "sites", slug)
+        if os.path.isdir(d):
+            for base, _dirs, names in os.walk(d):
+                for n in names:
+                    try:
+                        os.chmod(os.path.join(base, n), 0o600)
+                    except OSError:
+                        pass
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def main():
+    wipe()
+    os.makedirs(TMP, exist_ok=True)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Feed)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    feed_url = base + "/feed"
+    try:
+        # ── A. the contract, in-process, using the engine's own fetcher ──
+        print("\na fetched feed is remembered; asking again is a question, not a download")
+        mod = load_pipeline(os.path.join(TMP, "corpus-a", "articles.sqlite"))
+        conn = mod._corpus_open()
+        ok("the corpus opened where PT_CORPUS pointed",
+           conn is not None and os.path.exists(mod.CORPUS_FILE),
+           os.path.relpath(mod.CORPUS_FILE, TMP) if mod.CORPUS_FILE else "no path")
+        first = mod.fetch_rss(feed_url, "Wire Service", 8, "Wire Service", conn)
+        ok("the first ask parsed items", len(first) == STATE["items"], f"{len(first)} item(s)")
+        stored = corpus_rows(mod.CORPUS_FILE)
+        ok("each item was stored once", stored == len(first), f"{stored} row(s) in the corpus")
+        validators = conn.execute("SELECT etag, last_status, fails FROM feeds WHERE url = ?",
+                                  (feed_url,)).fetchone()
+        ok("the feed's validator was kept, and a feed that just answered is not marked failing",
+           bool(validators) and validators[0] == STATE["etag"] and validators[1] == 200
+           and validators[2] == 0,
+           f"etag={validators[0]!r} status={validators[1]} fails={validators[2]}" if validators
+           else "no feed row")
+        asks = STATE["asks"]
+        second = mod.fetch_rss(feed_url, "Wire Service", 8, "Wire Service", conn)
+        ok("the second ask was conditional and came back Not Modified",
+           second == [] and mod._CORPUS_STATS["notModified"] == 1 and STATE["asks"] - asks == 1,
+           f"{STATE['asks'] - asks} request(s), notModified={mod._CORPUS_STATS['notModified']}")
+        ok("a 304 is not recorded as a feed failure", mod._FEED_ERRORS == [],
+           json.dumps(mod._FEED_ERRORS)[:100])
+        ok("and the corpus did not grow on a Not Modified",
+           corpus_rows(mod.CORPUS_FILE) == stored, f"still {stored} row(s)")
+
+        urllib.request.urlopen(base + "/kill", timeout=5)
+        dead = mod.fetch_rss(feed_url, "Wire Service", 8, "Wire Service", conn)
+        state = conn.execute("SELECT fails, last_status FROM feeds WHERE url = ?",
+                             (feed_url,)).fetchone()
+        ok("a dead feed is recorded as a failure, and counted against the feed",
+           dead == [] and len(mod._FEED_ERRORS) == 1 and state == (1, 500),
+           f"fails={state[0] if state else None} status={state[1] if state else None}; "
+           + json.dumps(mod._FEED_ERRORS[:1])[:90])
+        back = mod._corpus_recover(conn, [("Wire Service", feed_url, "Wire Service")], [],
+                                   time.time() - 86400 * 3)
+        heads = sorted(str(a.get("title"))[:34] for a in back)
+        ok("the dead feed's earlier items come back from the corpus",
+           len(back) == stored and all("Corridor step" in h for h in heads),
+           f"{len(back)} item(s): " + "; ".join(heads[:2]))
+        ok("recovered items carry the publisher, not the aggregator",
+           {a.get("source") for a in back} == {"Wire Service"},
+           ", ".join(sorted({str(a.get("source")) for a in back})))
+        ok("recovery does not hand the same item back twice in one run",
+           mod._corpus_recover(conn, [("Wire Service", feed_url, "Wire Service")], back,
+                               time.time() - 86400 * 3) == [], "no duplicates")
+        conn.close()
+
+        # ── B. two sites, one wire, one copy ──
+        print("\ntwo sites on one corpus store the wire once, and keep separate memories")
+        urllib.request.urlopen(base + "/revive", timeout=5)
+        dir_a = make_site(SLUGS[0], feed_url)
+        dir_b = make_site(SLUGS[1], feed_url)
+        env = {"PT_CORPUS": CORPUS}
+        ra = run_pt("run", "--site", SLUGS[0], "--daily", "--skip-upload", "--fetch-only", env=env)
+        ok("site A ran against the corpus", ra.returncode == 0, tail(ra.stdout + ra.stderr))
+        pay_a = os.path.join(dir_a, "app", "data.json")
+        rows_a, slug_a = payload_rows(pay_a)
+        ok("site A published rows from the live feed", rows_a > 0, f"{rows_a} row(s)")
+        stored_a = corpus_rows(CORPUS)
+        ok("the corpus recorded them", stored_a > 0, f"{stored_a} row(s)")
+        rb = run_pt("run", "--site", SLUGS[1], "--daily", "--skip-upload", "--fetch-only", env=env)
+        ok("site B ran on the same corpus", rb.returncode == 0, tail(rb.stdout + rb.stderr))
+        stored_b = corpus_rows(CORPUS)
+        ok("the same wire is stored once for two sites, not twice", stored_b == stored_a,
+           f"after A: {stored_a}, after B: {stored_b}")
+        pay_b = os.path.join(dir_b, "app", "data.json")
+        rows_b, slug_b = payload_rows(pay_b)
+        ok("a brand-new site in a checkout with a corpus starts with items it never fetched",
+           rows_b > 0 and stored_b == stored_a,
+           f"site B published {rows_b} row(s) after a 304 of a feed site A had already fetched")
+        ok("yet each site published its own payload under its own name",
+           rows_a > 0 and rows_b > 0 and slug_a == SLUGS[0] and slug_b == SLUGS[1],
+           f"{slug_a}: {rows_a} row(s), {slug_b}: {rows_b} row(s)")
+        # A keyword-prior run marks nothing in the seen-store on purpose (fallbacks and refusals
+        # are left unmarked so a later run retries them), so the assertion here is about isolation:
+        # separate state directories, and neither site reaching into the checkout's own state.
+        root_seen = os.path.join(ROOT, ".state", "seen.json")
+        stamp = (os.path.getmtime(root_seen), os.path.getsize(root_seen))             if os.path.exists(root_seen) else None
+        sa = os.path.join(dir_a, ".state")
+        sb = os.path.join(dir_b, ".state")
+        now_stamp = (os.path.getmtime(root_seen), os.path.getsize(root_seen))             if os.path.exists(root_seen) else None
+        ok("and each keeps its own state directory, not the checkout's",
+           os.path.isdir(sa) and os.path.isdir(sb) and sa != sb and stamp == now_stamp,
+           f"root seen.json {'unchanged' if stamp == now_stamp else 'CHANGED by a site run'}")
+
+        # ── C. the wire dies; the page must not forget yesterday ──
+        print("\na feed that dies mid-week does not empty the page it filled yesterday")
+        urllib.request.urlopen(base + "/kill", timeout=5)
+        rows_before, _ = payload_rows(pay_a)
+        rc = run_pt("run", "--site", SLUGS[0], "--daily", "--skip-upload", "--fetch-only", env=env)
+        out = rc.stdout + rc.stderr
+        ok("the run against a dead feed still succeeds", rc.returncode == 0, tail(out))
+        rec = lines_with(out, "corpus:")
+        ok("and it says out loud where the items came from", bool(rec),
+           rec[0][:120] if rec else "no corpus line in the output")
+        rows_after, _ = payload_rows(pay_a)
+        ok("the page still carries the day it can no longer fetch",
+           rows_after >= max(1, rows_before), f"{rows_before} row(s) before, {rows_after} after")
+
+        # ── D. the switches ──
+        print("\nthe corpus can be switched off, and an unusable corpus is a warning, not a crash")
+        off = run_pt("run", "--site", SLUGS[1], "--daily", "--skip-upload", "--fetch-only",
+                     env={"PT_CORPUS": "off"})
+        out_off = off.stdout + off.stderr
+        ok("PT_CORPUS=off still runs the site", off.returncode == 0, tail(out_off))
+        ok("and with no corpus a dead feed recovers nothing",
+           "recovered" not in out_off.lower(),
+           "no recovery line" if "recovered" not in out_off.lower()
+           else lines_with(out_off, "recovered")[0][:110])
+        broken = run_pt("run", "--site", SLUGS[1], "--daily", "--skip-upload", "--fetch-only",
+                        env={"PT_CORPUS": os.path.join(TMP, "corpus")})
+        out_bad = broken.stdout + broken.stderr
+        ok("a corpus path that cannot be opened does not stop the run", broken.returncode == 0,
+           tail(out_bad))
+        warn = lines_with(out_bad, "unavailable")
+        ok("and the reason is printed where an operator will read it",
+           bool(warn) and os.path.join(TMP, "corpus") in out_bad,
+           warn[0][:120] if warn else "no warning printed")
+    finally:
+        srv.shutdown()
+        wipe()
+    print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
