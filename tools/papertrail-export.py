@@ -93,6 +93,10 @@ INDEX_MARKERS = [
     # promise a crawler collects as a 404.
     ('<meta property="og:image" content="https://peace-paths.pages.dev/og.png">',
      '{{OG_IMAGE_TAGS}}'),
+    # The card's measurements describe one site's picture, drawn by that site's own tool. A template may
+    # not promise 1200x630 for a picture its site might never have, so they go with the tag they measure.
+    ('<meta property="og:image:width" content="1200">\n    ', ''),
+    ('<meta property="og:image:height" content="630">\n    ', ''),
     ('<meta property="og:locale" content="he_IL">\n    <meta property="og:locale:alternate" content="en_US">\n    <meta property="og:locale:alternate" content="ar">',
      '<meta property="og:locale" content="{{OG_LOCALE}}">\n    {{OG_LOCALE_ALTERNATES}}'),
     ('<meta name="twitter:title" content="Peace Paths — נתיבי השלום">',

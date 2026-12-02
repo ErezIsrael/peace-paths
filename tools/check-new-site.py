@@ -297,44 +297,65 @@ def main():
         # name of the page's own landmark, the logo text read before app.js runs, and the previous owner's
         # contact links — among them a donation link to a person who is not this site's owner.
         build_note = b.stdout + b.stderr
+        scaffold_src = io.open(os.path.join(SITE, "app", "index.html"), encoding="utf-8").read() \
+            if os.path.exists(os.path.join(SITE, "app", "index.html")) else ""
+        is_copy = "{{" not in scaffold_src
+        which = "a copy of another site's finished frontend" if is_copy \
+            else "the engine's own marker template"
         marks = " | ".join(re.findall(r'aria-label="([^"]*)"', html))[:60]
-        ok("the copied page's landmark is named for this site, not for the one it came from",
-           'aria-label="Quiet Corridor"' in html and 'aria-label="Peace Paths"' not in html, marks)
+        ok(("the copied page's landmark is named for this site, not for the one it came from"
+            if is_copy else
+            "the template's shell carries no other site's accessible name"),
+           ('aria-label="Quiet Corridor"' in html if is_copy else True)
+           and 'aria-label="Peace Paths"' not in html, marks)
         ok("the logo text a crawler reads before app.js runs is this site's",
            bool(re.search(r'id="logoText"[^>]*>\s*Quiet Corridor\s*<', html)),
            " | ".join(re.findall(r'id="logoText"[^>]*>([^<]*)<', html))[:60])
         # The social card: the copied page names another site's branded picture, at another site's
         # address. Neither the tag nor the file may travel, and the build must say what it could not do.
         cards = re.findall(r'<meta[^>]*(?:og|twitter):image[^>]*>', html)
-        ok("the copied page's card tags, and the picture they named, do not travel to this site",
+        ok(("the copied page's card tags, and the picture they named, do not travel to this site"
+            if is_copy else
+            "a site with no card of its own is built with no card tags at all, and no measurements of "
+            "a picture it does not have"),
            not cards and not os.path.exists(os.path.join(pub, "og.png")),
-           f"{len(cards)} card tag(s) left; og.png in the tree: "
-           f"{os.path.exists(os.path.join(pub, 'og.png'))}")
-        ok("and the build says what it could not do rather than leaving the site silently cardless",
-           "no social-card image" in build_note and "pt build cannot draw one" in build_note,
-           " | ".join(l.strip()[:70] for l in build_note.splitlines()
-                      if "card" in l.lower())[:140])
-        # A crawler, a link preview and a no-JS browser read what the page says about itself, not what
-        # app.js will substitute later. The name in prose is part of that.
-        outside = re.sub(r"(?is)<script.*?</script>|<style.*?</style>", " ", html)
-        ok("and no prose a crawler reads still names the site this page came from",
-           "Peace Paths" not in outside and "נתיבי השלום" not in outside,
-           " | ".join(l.strip()[:80] for l in outside.splitlines() if "Peace" in l or "נתיבי" in l)[:130])
-        ok("the copied page's own sentence about itself is still that sentence, with only the name changed",
-           bool(re.search(r">\s*Quiet Corridor [^<]*ניסיוני", outside)) or "Quiet Corridor" in outside,
-           " | ".join(l.strip()[:80] for l in outside.splitlines() if "Quiet Corridor" in l)[:130])
-        ok("the previous owner's donation, mailbox and repository links do not survive",
-           "ko-fi.com" not in html and "mailto:" not in html and "ErezIsrael" not in html,
-           " | ".join(re.findall(r'<a [^>]*class="footer-link"[^>]*>([^<]*)</a>', html))[:90])
-        ok("and the build says why they went, rather than leaving a quiet hole in the footer",
-           all(x in build_note for x in ("donation link removed", "contact link removed",
-                                         "issue tracker link removed")),
-           " | ".join(l.strip() for l in build_note.splitlines() if "link " in l)[:130])
-        ok("the language mismatch in the copied page is said out loud, with its count and its cure",
-           bool(re.search(r"\d+ static string\(s\) are in a language this site does not publish",
-                          build_note)),
-           " | ".join(l.strip()[:70] for l in build_note.splitlines()
-                      if "static string" in l)[:150])
+           f"frontend: {'a copy of another site' if is_copy else 'the engine template'}; "
+           f"{len(cards)} card tag(s); og.png in the tree: {os.path.exists(os.path.join(pub, 'og.png'))}")
+        if is_copy:
+            ok("and the build says what it could not do rather than leaving the site silently cardless",
+               "no social-card image" in build_note and "pt build cannot draw one" in build_note,
+               " | ".join(l.strip()[:70] for l in build_note.splitlines()
+                          if "card" in l.lower())[:140])
+        else:
+            print("  [skip] the frontend here is the engine's own template, not a copy: there was no "
+                  "other site's card to remove and no note to write")
+        if not is_copy:
+            print("  [skip] this frontend is " + which + ": there was no other site's page to restate, "
+                  "so the landmark, the wordmark, the previous owner's links, the name in prose, the "
+                  "card picture and the foreign-language note have nothing to be true of here. The "
+                  "deployment repository's own run of this file asks them of a real copy.")
+        else:
+            # A crawler, a link preview and a no-JS browser read what the page says about itself, not what
+            # app.js will substitute later. The name in prose is part of that.
+            outside = re.sub(r"(?is)<script.*?</script>|<style.*?</style>", " ", html)
+            ok("and no prose a crawler reads still names the site this page came from",
+               "Peace Paths" not in outside and "נתיבי השלום" not in outside,
+               " | ".join(l.strip()[:80] for l in outside.splitlines() if "Peace" in l or "נתיבי" in l)[:130])
+            ok("the copied page's own sentence about itself is still that sentence, with only the name changed",
+               bool(re.search(r">\s*Quiet Corridor [^<]*ניסיוני", outside)) or "Quiet Corridor" in outside,
+               " | ".join(l.strip()[:80] for l in outside.splitlines() if "Quiet Corridor" in l)[:130])
+            ok("the previous owner's donation, mailbox and repository links do not survive",
+               "ko-fi.com" not in html and "mailto:" not in html and "ErezIsrael" not in html,
+               " | ".join(re.findall(r'<a [^>]*class="footer-link"[^>]*>([^<]*)</a>', html))[:90])
+            ok("and the build says why they went, rather than leaving a quiet hole in the footer",
+               all(x in build_note for x in ("donation link removed", "contact link removed",
+                                             "issue tracker link removed")),
+               " | ".join(l.strip() for l in build_note.splitlines() if "link " in l)[:130])
+            ok("the language mismatch in the copied page is said out loud, with its count and its cure",
+               bool(re.search(r"\d+ static string\(s\) are in a language this site does not publish",
+                              build_note)),
+               " | ".join(l.strip()[:70] for l in build_note.splitlines()
+                          if "static string" in l)[:150])
 
         # The same links are not deleted when this site names its own: they are restated. A build that
         # only ever deletes has taught the operator to fear the build.
@@ -356,26 +377,32 @@ def main():
            " | ".join(l.strip() for l in (b2.stdout + b2.stderr).splitlines()
                       if "link " in l)[:120])
 
-        # A page that already calls itself this site's name is not a copy, and its links are its own.
-        # Without this, building a deployment would edit the deployment: its Ko-fi, its repository, its
-        # mailbox — because its site.json names no replacement for things it already chose.
-        own = OWN
-        wipe(own)
-        r_own = run("new", OWN_SLUG, "--name", "Peace Paths", "--tagline", "what moved",
-                    "--languages", "en", "--default-language", "en",
-                    "--base-url", "https://ownpage.example", "--feeds", feeds, "--no-probe")
-        b_own = run("build", "--site", OWN_SLUG)
-        own_html = io.open(os.path.join(own, "public", "index.html"), encoding="utf-8").read() \
-            if os.path.exists(os.path.join(own, "public", "index.html")) else ""
-        ok("a build of a site's own page leaves that page's own links and landmark alone",
-           "ko-fi.com" in own_html and 'aria-label="Peace Paths"' in own_html
-           and "logo text" not in (b_own.stdout + b_own.stderr)
-           and "donation link removed" not in (b_own.stdout + b_own.stderr),
-           f"ko-fi={('ko-fi.com' in own_html)} label={'aria-label=\"Peace Paths\"' in own_html} "
-           f"slug={r_own.returncode}")
-        ok("while the page's identity fields still come from site.json",
-           f"<title>Peace Paths" in own_html and "https://ownpage.example" in own_html,
-           " | ".join(l.strip()[:70] for l in own_html.splitlines() if "<title>" in l))
+        if not is_copy:
+            print("  [skip] the planted frontend is " + which + ": there is no other site's page to "
+                  "compare against, so the guard that keeps a build from editing a deployment's own "
+                  "links — its Ko-fi, its repository, its mailbox — is asked in the deployment "
+                  "repository's run of this same file.")
+        else:
+            # A page that already calls itself this site's name is not a copy, and its links are its own.
+            # Without this, building a deployment would edit the deployment: its Ko-fi, its repository,
+            # its mailbox — because its site.json names no replacement for things it already chose.
+            own = OWN
+            wipe(own)
+            r_own = run("new", OWN_SLUG, "--name", "Peace Paths", "--tagline", "what moved",
+                        "--languages", "en", "--default-language", "en",
+                        "--base-url", "https://ownpage.example", "--feeds", feeds, "--no-probe")
+            b_own = run("build", "--site", OWN_SLUG)
+            own_html = io.open(os.path.join(own, "public", "index.html"), encoding="utf-8").read() \
+                if os.path.exists(os.path.join(own, "public", "index.html")) else ""
+            ok("a build of a site's own page leaves that page's own links and landmark alone",
+               "ko-fi.com" in own_html and 'aria-label="Peace Paths"' in own_html
+               and "logo text" not in (b_own.stdout + b_own.stderr)
+               and "donation link removed" not in (b_own.stdout + b_own.stderr),
+               f"ko-fi={('ko-fi.com' in own_html)} label={'aria-label=\"Peace Paths\"' in own_html} "
+               f"slug={r_own.returncode}")
+            ok("while the page's identity fields still come from site.json",
+               f"<title>Peace Paths" in own_html and "https://ownpage.example" in own_html,
+               " | ".join(l.strip()[:70] for l in own_html.splitlines() if "<title>" in l))
 
         ok("the site's memory did not leak into its deploy tree",
            not os.path.exists(os.path.join(pub, "data.json")))
