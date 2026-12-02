@@ -22,6 +22,8 @@ true before a site can run, and what a build will write where.
 
     pt check   [-- args]           the offline battery (tools/run-checks.py)
 
+    pt wizard                      one guided flow: a subject, its sources, a new site
+
     pt new     <slug> --name ...   create a site, after its feeds have been probed
 
     pt build   [--site SLUG]       assemble the deploy tree, without deploying
@@ -796,6 +798,1011 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
         print("       " + note)
     return touched
 
+WIZARD_AGGREGATOR = "https://news.google.com/rss/search?q={q}&hl={hl}&gl={gl}&ceid={ce}:{cl}"
+
+# Which locale of the aggregator to ask, per published language: a query feed in the wrong locale
+
+# returns the wrong country's press, and a site that publishes Arabic should not be built on
+
+# English-language coverage of its own subject.
+
+WIZARD_LOCALES = {"en": ("en", "US", "US", "en"), "he": ("he", "IL", "IL", "he"),
+
+                  "ar": ("ar", "IL", "IL", "ar")}
+
+# A candidate is recommended when it answers and at least this share of the headlines it published
+
+# carry a word of the subject. The bar was set from a real subject against real feeds: a broad
+
+# newspaper's general section carried the subject in roughly one headline in twenty, a trade paper in
+
+# one in four, and a query feed built from the subject's own words in most of them. The first version
+
+# counted how many of the subject's words appeared anywhere in the sample, and it was wrong in both
+
+# directions: a general paper looked on-subject because two of the words turned up somewhere, and a
+
+# scoped trade paper looked off-subject because its own vocabulary differs. Measured per headline, the
+
+# number says what it looks like it says.
+
+WIZARD_KEEP_ITEM_SHARE = 0.15
+
+WIZARD_FEED_HINT = re.compile(r"(\.rss$|\.xml$|/feed\b|/rss\b|action/rss)", re.I)
+
+def _host_of_url(url):
+
+    from urllib.parse import urlparse
+
+    return (urlparse(str(url)).netloc or str(url)).replace("www.", "")
+
+def _slugify(text):
+
+    s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+
+    s = re.sub(r"-{2,}", "-", s)[:38]
+
+    return s if re.match(r"^[a-z0-9][a-z0-9-]{1,38}$", s) else ""
+
+def _title_from_subject(text):
+
+    words = [w for w in re.split(r"[^A-Za-z0-9]+", text or "") if w]
+
+    return " ".join(w[:1].upper() + w[1:] for w in words[:5]).strip()
+
+def _wizard_answers(path):
+
+    if not path:
+
+        return {}
+
+    try:
+
+        data = json.load(io.open(path, encoding="utf-8"))
+
+    except Exception as e:                                       # noqa: BLE001
+
+        _die(f"--answers {path}: {e}")
+
+    if not isinstance(data, dict):
+
+        _die(f"--answers {path}: expected a JSON object of answers")
+
+    return data
+
+def _wizard_relevance(row, words):
+
+    """What share of what this source published carried the subject that was asked for.
+
+    Counted per headline, not per word of the subject. "Does this source ever carry my subject" is a
+
+    question about the source's output, and a paper that runs the subject once a week answers it
+
+    honestly with a low number. Counting how many subject words appear somewhere in a sample answered
+
+    a different question, and could not tell a scoped trade paper from a general one.
+
+    """
+
+    samples = [str(s).lower() for s in (row.get("samples") or [])]
+
+    if not samples:
+
+        return 0.0, 0
+
+    if not words:
+
+        return 1.0, len(samples)
+
+    hits = [s for s in samples if any(x in s for x in words)]
+
+    return round(len(hits) / len(samples), 3), len(hits)
+
+def _wizard_web_search(queries, limit=6):
+
+    """Pages and feeds a generic search tool on this machine can find for the subject.
+
+    The engine ships no search integration and assumes no vendor key. If the operator's machine has a
+
+    search wrapper on PATH (`websearch`), it is used, and its hits are split into pages worth
+
+    autodiscovering and URLs that already look like feeds. If it does not, that is said out loud and
+
+    the operator names publishers instead.
+
+    """
+
+    exe = shutil.which("websearch")
+
+    if not exe:
+
+        print("  no web search on this machine (looked for `websearch` on PATH) — name publisher "
+
+              "pages or feeds yourself; the query feeds below are built either way")
+
+        return [], []
+
+    pages, feeds = [], []
+
+    for q in queries:
+
+        try:
+
+            p = subprocess.run([exe, "--json", q, "-n", str(limit)], capture_output=True,
+
+                               text=True, encoding="utf-8", errors="replace", timeout=90)
+
+        except Exception as e:                                   # noqa: BLE001
+
+            print(f"  ⚠ search for {q!r} failed: {e}")
+
+            continue
+
+        try:
+
+            data = json.loads(p.stdout or "{}")
+
+        except ValueError:
+
+            print(f"  ⚠ search for {q!r} did not answer in JSON")
+
+            continue
+
+        got = 0
+
+        for r in data.get("results", [])[:limit]:
+
+            url = (r.get("url") or "").strip()
+
+            if not url.startswith("http"):
+
+                continue
+
+            (feeds if WIZARD_FEED_HINT.search(url) else pages).append(url)
+
+            got += 1
+
+        print(f"  searched {q!r}: {got} page(s)")
+
+    return pages, feeds
+
+def _wizard_aggregator_feeds(queries, lang):
+
+    """Query feeds from a public news aggregator, built from the subject's own words."""
+
+    from urllib.parse import quote
+
+    hl, gl, ce, cl = WIZARD_LOCALES.get(lang, (lang, "US", "US", "en"))
+
+    rows = []
+
+    for q in queries:
+
+        rows.append([f"News search — {q}",
+
+                     WIZARD_AGGREGATOR.format(q=quote(q), hl=hl, gl=gl, ce=ce, cl=cl)])
+
+    return rows
+
+def _pipeline_call(*argv, out=False, env=None):
+
+    """Ask the pipeline a question, in this checkout, and hand back what it said.
+
+    The endpoint is handed down rather than read from a file: the wizard may be told about one on the
+
+    command line while there is still no site directory to keep it in a .env.
+
+    """
+
+    argv = [sys.executable, os.path.join(ROOT, "ai-analyze-prod.py")] + list(argv)
+
+    child = dict(os.environ, **env) if env else None
+
+    if not out:
+
+        return subprocess.call(argv, env=child), "", ""
+
+    p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
+
+                       errors="replace", cwd=ROOT, timeout=900, env=child)
+
+    return p.returncode, p.stdout or "", p.stderr or ""
+
+def _echo(stdout):
+
+    for ln in stdout.splitlines():
+
+        if ln.strip():
+
+            print(f"   {ln}")
+
+class Wizard:
+
+    """The questions a new site has to answer, asked in one place, in one order.
+
+    Two readers need this: a person who has never seen the engine and wants a page about their
+
+    subject by the end of it, and a checker that has to drive the same flow with no terminal. So
+
+    every question is one call to `ask`, and `ask` either reads a terminal or reads the answers file
+
+    — never two code paths that could drift apart.
+
+    """
+
+    def __init__(self, answers, interactive=True):
+
+        self.answers = answers
+
+        self.interactive = interactive
+
+        self.source = {}
+
+    def ask(self, key, prompt, default=None, required=False, is_list=False):
+
+        if key in self.answers and self.answers[key] not in (None, "", []):
+
+            value = self.answers[key]
+
+            shown = ", ".join(value) if is_list and isinstance(value, list) else value
+
+            print(f"   · {prompt} {shown}   (answers file)")
+
+            self.source[key] = "answers file"
+
+            return value
+
+        if not self.interactive:
+
+            if default is None:
+
+                _die(f"no answer for {key!r} and no terminal to ask in. Put \"{key}\" in the "
+
+                     f"answers file, or run this in a terminal.")
+
+            shown = ", ".join(default) if is_list and isinstance(default, list) else default
+
+            print(f"   · {prompt} {shown}   (default)")
+
+            self.source[key] = "default"
+
+            return default
+
+        suffix = "" if is_list or default is None else f" [{default}]"
+
+        while True:
+
+            try:
+
+                raw = input(f"   {prompt}{suffix}: ").strip()
+
+            except EOFError:
+
+                _die(f"the terminal closed before answering {key!r} — re-run with "
+                     f"--yes (defaults and the answers file) or --answers FILE")
+
+            if not raw and default is not None:
+
+                self.source[key] = "default"
+
+                return default
+
+            if not raw and required:
+
+                print("     this one is needed — the site cannot be built without it")
+
+                continue
+
+            if is_list:
+
+                items = [x.strip() for x in re.split(r"[,;]", raw) if x.strip()]
+
+                if items or not required:
+
+                    return items
+
+                continue
+
+            return raw
+
+def _plain_ns(**kw):
+
+    """The arguments one `pt` command needs when the wizard calls it in-process instead of spawning
+
+    itself. Every attribute a handler reads is here with a neutral default, so a wizard call cannot
+
+    hand a command a half-built view of the world."""
+
+    base = {"site": None, "json": False, "out": None, "dry_run": False, "fast": False,
+
+            "daily": False, "skip_upload": False, "fetch_only": False, "rest": []}
+
+    base.update(kw)
+
+    return argparse.Namespace(**base)
+
+def cats_now(slug):
+
+    """The trackers a site has right now, read out of its own directory."""
+
+    try:
+
+        data = json.load(io.open(os.path.join(ROOT, "sites", slug, "categories.json"),
+
+                                 encoding="utf-8"))
+
+        return data if isinstance(data, list) else []
+
+    except Exception:                                            # noqa: BLE001
+
+        return []
+
+def cmd_wizard(args):
+
+    """One guided flow: a subject, its sources, and a site built on top of them.
+
+    The order is deliberate. Sources are found and *measured* before a single site file is written,
+
+    because the cheapest moment to learn that a subject has no feedable sources is before anyone has
+
+    written categories for it. Then the trackers are proposed from headlines the probe just fetched,
+
+    so a new site's spine is grounded in what its sources actually publish rather than in a guess
+
+    made cold. Publishing stays a human decision: this command never touches Cloudflare.
+
+    """
+
+    # A person at a terminal is asked; a scripted run is not. --interactive forces the questions even
+
+    # with a pipe for stdin, which is how a wrapper or a checker drives the same code path a human
+
+    # walks through, and --yes forces the other way.
+
+    interactive = args.interactive or (sys.stdin is not None and sys.stdin.isatty() and not args.yes)
+
+    w = Wizard(_wizard_answers(args.answers), interactive=interactive)
+
+    if not interactive:
+
+        print("   (not a terminal, or --yes: every question is answered from the answers file and "
+
+              "the defaults, and a missing required answer stops the run rather than guessing)")
+
+    slug0 = args.slug or str(w.answers.get("slug") or "") or "site"
+
+    work = os.path.join(ROOT, ".state", f"wizard-{slug0}")
+
+    os.makedirs(work, exist_ok=True)
+
+    print("\nwhat this builds")
+
+    print("  a page about one subject, rebuilt from the sources you approve: feeds in, the model")
+
+    print("  sorts what matters, and the site publishes trackers, milestones and who reported what.")
+
+    print("  Six questions: the subject, where it will live, which sources to read, which trackers")
+
+    print("  to follow, whether to run it now, and what to build. Nothing is published from here.\n")
+
+    # ── 1. the subject, and the name a reader will see ──
+
+    print("1. what is this site about?")
+
+    subject = w.ask("subject", "the subject in one line:", required=True)
+
+    name = w.ask("name", "what should it be called in front of readers?",
+
+                 default=_title_from_subject(subject) or "My Tracker")
+
+    slug = args.slug or w.ask("slug", "the short id used in URLs (lower case, hyphens):",
+
+                              default=_slugify(name) or _slugify(subject) or "site")
+
+    if not re.match(r"^[a-z0-9][a-z0-9-]{1,38}$", slug):
+
+        _die(f"{slug!r} cannot be a URL segment — lower case letters, digits and single hyphens")
+
+    tail = subject[:60].strip().rstrip(".")
+
+    tagline = w.ask("tagline", "one line under the name:", default=f"what actually changed on {tail}")
+
+    languages = w.ask("languages", "which languages will it publish? (comma separated):",
+
+                      default=["en"], is_list=True)
+
+    langs = [x.strip().lower() for x in (languages if isinstance(languages, list)
+
+                                         else str(languages).split(",")) if x.strip()]
+
+    for lang in langs:
+
+        if not re.match(r"^[a-z]{2,3}$", lang):
+
+            _die(f"language {lang!r} is not a two- or three-letter code")
+
+    base_url = w.ask("base_url", "where will it be published? (absolute URL; change it any time)",
+
+                     default=f"https://{slug}.pages.dev")
+
+    if base_url and not base_url.startswith(("http://", "https://")):
+
+        _die(f"base_url {base_url!r} must be absolute — https://…")
+
+    print(f"\n   ✓ {name} — sites/{slug} — {', '.join(langs)} — {base_url or 'not set yet'}")
+
+    # ── 2. sources: what the operator knows, what a search finds, and what the subject's words query ──
+
+    print("\n2. where will it read from?")
+
+    print("   Name publishers you already trust; the engine looks for the feeds those pages")
+
+    print("   advertise, and adds query feeds built from your subject's own words.")
+
+    known = w.ask("urls", "publisher pages or feed URLs you know (comma separated):",
+
+                  default=[], is_list=True)
+
+    given_pages, given_feeds = [], []
+
+    for u in known:
+
+        (given_feeds if WIZARD_FEED_HINT.search(u) else given_pages).append(u)
+
+    queries = w.ask("queries", "words to search the news for (comma separated):", default=[subject])
+
+    queries = [q for q in (queries if isinstance(queries, list) else str(queries).split(","))
+
+               if q.strip()]
+
+    found_pages, found_feeds = [], []
+
+    if not args.no_web:
+
+        found_pages, found_feeds = _wizard_web_search(queries[:2])
+
+    given_hosts = {_host_of_url(u) for u in given_pages}
+
+    # A search hit for a publisher the operator already named is not a new source, and a search
+
+    # tool's tenth hit is usually noise. Both are cut before anything is fetched.
+
+    found_pages = [u for u in found_pages if _host_of_url(u) not in given_hosts]
+
+    pages = list(dict.fromkeys(given_pages + found_pages))[:12]
+
+    candidates = list(given_feeds) + list(found_feeds)
+
+    if pages:
+
+        pages_file = os.path.join(work, "pages.json")
+
+        json.dump(pages, io.open(pages_file, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+        cand_file = os.path.join(work, "feeds-from-pages.json")
+
+        print(f"   looking for feeds advertised by {len(pages)} page(s)...")
+
+        rc, out, err = _pipeline_call("--find-feeds", pages_file, "--find-feeds-out", cand_file, out=True)
+
+        _echo(out)
+
+        if rc == 5:
+
+            print("   none of those pages advertised a feed — the query feeds may still carry it")
+
+        elif rc == 0 and os.path.exists(cand_file):
+
+            for row in json.load(io.open(cand_file, encoding="utf-8")).get("feeds", []):
+
+                candidates.append(row)
+
+        elif err.strip():
+
+            print(f"   ⚠ {err.strip()[:200]}")
+
+    if not args.no_search_feeds and str(w.answers.get("search_feeds", True)).lower() != "false":
+        candidates += _wizard_aggregator_feeds(queries, langs[0])
+
+    else:
+        print("   the aggregator query feeds are switched off, so the list is only what the operator "
+              "named and what those pages advertise")
+
+    from urllib.parse import urlsplit
+
+    rows, seen, used = [], set(), set()
+
+    for row in candidates:
+
+        if isinstance(row, str):
+
+            row = [_host_of_url(row), row]
+
+        url = str(row[1]).strip()
+
+        if not url or url in seen:
+
+            continue
+
+        seen.add(url)
+
+        label = str(row[0] or _host_of_url(url)).strip() or _host_of_url(url)
+
+        if label in used:
+
+            # Two sections of one publisher arrive under one name, and the probe report is keyed by
+
+            # name: a collision would attach one feed's measurements to both of them, and the
+
+            # operator would see one source where there are two. The path says which one it is, and
+
+            # a counter behind it catches the case where even the paths match.
+
+            tail = [x for x in urlsplit(url).path.split("/") if x]
+
+            base = f"{label} / {'/'.join(tail[-2:]) or 'root'}"
+
+            label, round_number = base, 1
+
+            while label in used:
+
+                round_number += 1
+
+                label = f"{base} #{round_number}"
+
+        used.add(label)
+
+        rows.append([label, url])
+
+    if not rows:
+
+        _die("no candidate sources at all — name a publisher page or a feed URL next time")
+
+    cand_path = os.path.join(work, "candidates.json")
+
+    json.dump(rows, io.open(cand_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    print(f"   {len(rows)} candidate source(s) to measure")
+
+    words = [x for x in re.findall(r"[a-z\u0590-\u05ff\u0600-\u06ff]{4,}", subject.lower())][:10]
+        
+    report_path = os.path.join(work, "probe-report.json")
+
+    report = None
+
+    if args.no_probe:
+
+        print("\n   ⚠ --no-probe: none of these were fetched, so all of them are kept blind.")
+
+        scored = [{"n": i, "name": r[0], "url": r[1], "items": -1, "relevance": 1.0, "hits": 0,
+
+                   "oldest": "?", "keep": True, "fresh": -1, "general": False,
+                   "sampled": 0, "scoped": False} for i, r in enumerate(rows, 1)]
+
+    else:
+
+        print("\n   probing each one with the fetcher a real run would use...")
+
+        rc, out, err = _pipeline_call("--probe-feeds", cand_path, "--probe-json", report_path, out=True)
+
+        _echo(out)
+
+        if os.path.exists(report_path):
+
+            report = json.load(io.open(report_path, encoding="utf-8"))
+
+        if rc == 3 or not report or not report.get("answered"):
+
+            print("\n   ✗ not one candidate gave a single item. Either this subject has no feedable")
+
+            print("     sources, or this machine cannot reach them.")
+
+            again = w.ask("retry", "add more sources and start over? [y/N]:", default="n")
+
+            if str(again).strip().lower().startswith("y"):
+
+                _die('re-run with "urls" in the answers file (or a terminal) carrying more sources')
+
+            _die("nothing to build on: a site with no reachable source publishes nothing")
+
+        by_name = {str(r.get("name")): r for r in report.get("feeds", [])}
+
+        scored = []
+
+        for i, row in enumerate(rows, 1):
+
+            measured = by_name.get(row[0]) or {}
+
+            items = measured.get("entries", 0)
+
+            relevance, hits = _wizard_relevance(measured, words)
+
+            sampled = len(measured.get("samples") or [])
+
+            scoped = any(x in (row[0] + " " + row[1]).lower() for x in words)
+
+            fresh = int(measured.get("fresh") or 0)
+
+            on_subject = bool(words) and relevance >= WIZARD_KEEP_ITEM_SHARE
+
+            keep = items > 0 and fresh > 0 and (not words or on_subject or scoped)
+
+            general = items > 0 and fresh > 0 and not keep
+
+            scored.append({"n": i, "name": row[0], "url": row[1], "items": items, "fresh": fresh,
+
+                           "relevance": relevance, "hits": hits, "sampled": sampled,
+
+                           "scoped": scoped, "keep": keep, "general": general,
+
+                           "oldest": measured.get("oldest") or "?"})
+
+    print(f"\n   {'#':>3} {'items':>6} {'in 7 days':>10}  {'carries the subject':>19}  "
+
+          f"{'furthest back':>13}  source")
+
+    for r in sorted(scored, key=lambda r: (-(r["items"] > 0), -r["fresh"], -r["relevance"],
+
+                                           -r["items"], r["name"])):
+
+        verdict = ("keep" if r["keep"] and r["relevance"] >= WIZARD_KEEP_ITEM_SHARE
+
+                   else "keep: scoped" if r["keep"]
+
+                   else "keep: general" if r["general"]
+
+                   else "no answer" if r["items"] == 0
+
+                   else "stale" if r["items"] and not r["fresh"] else "off-subject")
+
+        rel = " " * 6 if r["items"] < 0 else f"{r['relevance']:6.0%} ({r['hits']}/{r['sampled']})"
+
+        fresh = f"{'blind':>10}" if r["items"] < 0 else f"{r['fresh']:>10}"
+
+        print(f"   {r['n']:>3} {r['items']:>6} {fresh}  {rel:>19}  {r['oldest']:>13}  "
+
+              f"{r['name'][:40]:40}  {verdict}")
+
+    print(f"   keep = it answers, it offered something inside the last 7 days (the window a run")
+
+    print(f"   reads), and at least {WIZARD_KEEP_ITEM_SHARE:.0%} of the headlines it published carried a")
+
+    print("   word of the subject — or the subject's own words are in the feed's name or URL, which is")
+
+    print("   what a query feed built from your words looks like.")
+
+    print("   keep: general = it is fresh but did not show your subject in its headlines. A general")
+
+    print("   paper is still a source: the model judges every row's scope, and measured better at that")
+
+    print("   than a word count. It is a smaller site's fallback, not its first choice.")
+
+    print("   stale = it answers, and nothing in it is recent enough for a run to read.")
+
+    measured_rows = [r for r in scored if r["items"] > 0]
+
+    if words and measured_rows and all(r["relevance"] == 0 for r in measured_rows):
+
+        print()
+
+        print("   note: not one of these sources put a word of your subject into a headline, in the")
+
+        print("   language you typed it in. For a source publishing in another language that measure")
+
+        print("   is not a judgement, it is blindness: it cannot see the subject there at all. Two")
+
+        print("   honest answers: describe the subject in the language its press writes in (the")
+
+        print("   keywords, the queries and the trackers will all be sharper for it), or keep the")
+
+        print("   general sources and let the model judge every row's scope, which it does in any")
+
+        print("   language the site publishes.")
+
+    keep = w.ask("keep", "which sources should it read? (numbers, `all`, `recommended`):",
+
+                 default="recommended")
+
+    keep = str(keep).strip().lower()
+
+    if keep.startswith("rec"):
+
+        keep_rows = [r for r in scored if r["keep"]]
+
+        if not keep_rows and [r for r in scored if r.get("general")]:
+
+            keep_rows = [r for r in scored if r.get("general")]
+
+            print(f"\n   none of these sources carries your subject in its own headlines. What is left")
+
+            print(f"   is {len(keep_rows)} general source(s) that are fresh: kept, on the understanding")
+
+            print("   that the model's scope judgement is what will keep this site about your subject.")
+
+            print("   If that turns out to be too noisy, the answer is a publication that covers the")
+
+            print("   subject, not a wider filter — add it with a later run of this wizard.")
+
+        if not keep_rows:
+
+            print("\n   nothing met the bar. That has two ordinary explanations: the sources you")
+
+            print("   named carry this subject rarely, or the subject is narrower than anything these")
+
+            print("   feeds publish. Either way the choice is yours, not the machine's.")
+
+            if w.interactive:
+
+                keep = str(w.ask("keep", "which sources should it read? (numbers, or `all`):",
+
+                                 required=True)).strip().lower()
+
+            elif [r for r in scored if r["items"] > 0]:
+
+                keep_rows = sorted([r for r in scored if r["items"] > 0],
+
+                                   key=lambda r: (-r["items"], -r["relevance"]))[:6]
+
+                print(f"   no terminal to ask in, so the {len(keep_rows)} source(s) with the most items")
+
+                print("   are kept — none of them proved they carry the subject.")
+
+                print(f"   subject. Edit sites/{slug}/rss-feeds.json before the first run if you know")
+
+                print("   better ones.")
+
+            else:
+
+                _die("no candidate answered at all: there is nothing for this site to read")
+
+    elif keep.startswith("all") or keep == "":
+
+        # `all` means every source the operator named, including one that failed its probe: a feed
+
+        # that was unreachable for one minute is still a source, and a run will retry it and report
+
+        # it if it stays silent. What this command refuses is a site with *no* source at all.
+
+        keep_rows = list(scored)
+
+        silent = [r for r in keep_rows if report is not None and r["items"] == 0]
+
+        if silent:
+
+            print(f"   `all` keeps {len(silent)} source(s) that gave no answer when probed; every run "
+
+                  f"will retry them and report them if they stay silent")
+
+    else:
+
+        want = {int(x) for x in re.findall(r"\d+", keep)}
+
+        keep_rows = [r for r in scored if r["n"] in want]
+
+    if not keep_rows:
+
+        _die("no sources kept — there is nothing for this site to read")
+
+    feeds_path = os.path.join(work, "rss-feeds.json")
+
+    json.dump([[r["name"], r["url"]] for r in keep_rows], io.open(feeds_path, "w", encoding="utf-8"),
+
+              ensure_ascii=False, indent=1)
+
+    print(f"   ✓ {len(keep_rows)} source(s) selected")
+
+    # ── 3. the trackers, proposed from the headlines the probe just fetched ──
+
+    # The proposal must read the sources the operator kept, not every candidate that was probed: the
+
+    # ones just marked off-subject would otherwise water down the evidence the trackers are learned
+
+    # from, and the operator would be handed trackers for somebody else's news.
+
+    propose_report = report_path
+
+    if report is not None:
+
+        keep_names = {r["name"] for r in keep_rows}
+
+        kept = [r for r in report.get("feeds", []) if str(r.get("name")) in keep_names]
+
+        if kept:
+
+            kept_path = os.path.join(work, "probe-report-kept.json")
+
+            json.dump({"feeds": kept,
+
+                       "answered": sum(1 for r in kept if r.get("entries")),
+
+                       "entries": sum(int(r.get("entries") or 0) for r in kept)},
+
+                      io.open(kept_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+            propose_report = kept_path
+
+            print(f"   the trackers will be learned from the {len(kept)} source(s) you kept, not from "
+
+                  "every candidate that was probed")
+
+    endpoint = args.llama_url or os.environ.get("LLAMA_CPP_URL")
+
+    categories_file = None
+
+    if args.no_ai or str(w.answers.get("trackers", "ai")).strip().lower() == "placeholder":
+
+        print("\n3. trackers: writing a placeholder, as asked — you will edit categories.json")
+
+    elif not endpoint:
+
+        print(f"\n3. trackers: no AI endpoint, so a placeholder is written and you edit "
+
+              f"sites/{slug}/categories.json yourself")
+
+    else:
+
+        print("\n3. proposing the trackers to follow, from the headlines the sources just published...")
+
+        proposed = os.path.join(work, "categories.json")
+
+        rc, out, err = _pipeline_call("--propose-categories-from", propose_report, "--subject", subject,
+
+                                      "--categories-out", proposed, out=True,
+
+                                      env={"LLAMA_CPP_URL": endpoint})
+
+        _echo(out)
+
+        if rc == 0 and os.path.exists(proposed):
+
+            categories_file = proposed
+
+        else:
+
+            print("   ⚠ nothing usable came back; a placeholder will be written instead")
+
+    # ── 4. write the site ──
+
+    print(f"\n4. creating sites/{slug}")
+
+    rc = cmd_new(argparse.Namespace(slug=slug, name=name, tagline=tagline, description=subject,
+
+                                    languages=",".join(langs), default_language=langs[0],
+
+                                    base_url=base_url, feeds=feeds_path, no_probe=True,
+
+                                    template=args.template, force=bool(args.force), json=False,
+
+                                    categories=categories_file, llama_url=args.llama_url,
+
+                                    probe_note=(f"the {len(keep_rows)} source(s) written into this "
+
+                                                f"site were fetched first: "
+
+                                                f"{sum(1 for r in keep_rows if r['items'] > 0)} of "
+
+                                                f"them answered")))
+
+    if rc:
+
+        return rc
+
+    # ── 5. the first run, which is the only backfill this site will ever get ──
+
+    site_dir = os.path.join(ROOT, "sites", slug)
+
+    if args.skip_run or not w.answers.get("run", True):
+
+        print(f"\n5. skipped the first run. When you are ready: python pt.py run --site {slug} "
+
+              "--daily --skip-upload")
+
+    else:
+
+        print(f"\n5. first run — read what the sources hold, write {slug}'s payload")
+
+        if not endpoint:
+
+            print("   no AI endpoint: using the keyword prior, which classifies without a model")
+
+        rc = cmd_run(_plain_ns(site=slug, daily=True, skip_upload=True, fetch_only=(not endpoint)))
+
+        payload = os.path.join(site_dir, "app", "data.json")
+
+        if os.path.exists(payload):
+
+            data = json.load(io.open(payload, encoding="utf-8"))
+
+            sols = data.get("solutions", [])
+
+            n = sum(len(s.get("events", [])) for s in sols)
+
+            if n == 0:
+
+                blank = [c.get("id") for c in cats_now(slug) if not c.get("keywords")]
+
+                if blank:
+
+                    print("   nothing was published because the trackers are a placeholder with no")
+
+                    print("   keywords: the keyword prior cannot tell this subject's news from anyone")
+
+                    print("   else's, so every row it fetched was set aside. Either write")
+
+                    print(f"   sites/{slug}/categories.json yourself, or run this wizard with")
+
+                    print("   --llama-url <endpoint> so the trackers are proposed from the headlines")
+
+                    print("   your own sources published, and run again.")
+
+                else:
+
+                    print("   the sources answered, but the trackers' keywords matched no headline:")
+
+                    print(f"   widen the keywords in sites/{slug}/categories.json, or run with an AI")
+
+                    print("   endpoint so the model, not the keyword list, decides what belongs here.")
+
+            print(f"   ✓ {len(sols)} tracker(s), {n} event row(s) in "
+
+                  f"{os.path.relpath(payload, ROOT)}")
+
+    # ── 6. the tree a host would serve ──
+
+    print(f"\n6. building the deploy tree for {slug}")
+
+    cmd_build(_plain_ns(site=slug))
+
+    print("\nwhat to do next")
+
+    print(f"   look at it:  python pt.py serve --site {slug} --port 8770")
+
+    print(f"   read/edit:   sites/{slug}/START-HERE.md, then categories.json and prompts.json")
+
+    print(f"   publish:     1. create a Cloudflare KV namespace; put its id in sites/{slug}/.env")
+
+    print(f"                2. create a git-integrated Pages project whose build command is "
+
+          f"`python pt.py build --site {slug}`")
+
+    print(f"                   and whose output directory is sites/{slug}/public")
+
+    print(f"                3. bind that namespace to the Functions as `site_data`")
+
+    print(f"                4. then `python pt.py run --site {slug} --daily` publishes as its last step")
+
+    print(f"   keep it fed: a daily run, and a run every couple of hours in between. RSS reaches back")
+
+    print(f"                about a week, so a week of stopped timers is a week of history this")
+
+    print(f"                site never gets, and cannot be asked for later.")
+
+    return 0
+
+def _identity_map(value, langs, default_language=None):
+
+    """One string, in the shape a site's identity fields take.
+
+    The engine works in English, and an operator types their site's name in whatever language they
+
+    happen to type in. So the words land under English *and* under every language the site publishes:
+
+    a page that had to reach for a language it does not publish would show its reader a blank
+
+    wordmark. Copying one wording under several codes is not a translation, and START-HERE says so in
+
+    those words rather than letting it be discovered on the live page.
+
+    """
+
+    keys = ["en"] + [x for x in (langs or []) if x != "en"]
+
+    if default_language and default_language not in keys:
+
+        keys.append(default_language)
+
+    return {k: value for k in keys if k}
+
 def cmd_new(args):
 
     """Scaffold a site, and refuse to scaffold one that has nothing to read.
@@ -916,9 +1923,17 @@ def cmd_new(args):
 
     else:
 
-        print("\u26a0 --no-probe: the feeds were never fetched, so nothing here proves they answer. "
+        note = getattr(args, "probe_note", None)
 
-              "A site with no reachable source publishes nothing.")
+        if note:
+
+            print(f"  \u2139 {note}")
+
+        else:
+
+            print("\u26a0 --no-probe: the feeds were never fetched, so nothing here proves they answer. "
+
+                  "A site with no reachable source publishes nothing.")
 
     os.makedirs(target, exist_ok=True)
 
@@ -942,11 +1957,13 @@ def cmd_new(args):
 
         "slug": slug,
 
-        "name": {"en": args.name.strip()},
+        "name": _identity_map(args.name.strip(), langs, args.default_language),
 
-        "tagline": {"en": (args.tagline or "").strip()},
+        "tagline": _identity_map((args.tagline or "").strip(), langs, args.default_language),
 
-        "description": {"en": (args.description or args.tagline or "").strip()},
+        "description": _identity_map((args.description or args.tagline or "").strip(), langs,
+
+                                     args.default_language),
 
         "base_url": (args.base_url or "").strip(),
 
@@ -958,13 +1975,55 @@ def cmd_new(args):
 
     dump("rss-feeds.json", feeds)
 
-    starter = [{"id": slug + "-subject", "name": {"en": args.name.strip()},
+    chosen, chosen_path = None, None
+
+    if getattr(args, "categories", None):
+
+        try:
+
+            loaded = json.load(io.open(args.categories, encoding="utf-8"))
+
+            chosen_path = args.categories
+
+            if not isinstance(loaded, list) or not loaded:
+
+                raise ValueError("expected a JSON list of trackers")
+
+            for c in loaded:
+
+                if not isinstance(c, dict) or not c.get("id") or not c.get("name"):
+
+                    raise ValueError("a tracker has no id or no name")
+
+            chosen = loaded
+
+        except Exception as e:                                        # noqa: BLE001
+
+            print(f"  ⚠ --categories {args.categories}: {e}; writing the placeholder instead")
+
+    if chosen:
+
+        dump("categories.json", chosen)
+
+        print(f"  the trackers came from {os.path.relpath(chosen_path, ROOT)}: "
+
+        f"{len(chosen)} of them, and the placeholder was not written")
+
+    else:
+
+        starter = [{"id": slug + "-subject", "name": {"en": args.name.strip()},
 
                 "description": {"en": (args.description or args.tagline or "").strip()},
 
-                "keywords": [], "phases": ["proposals", "agreement", "implementation"]}]
+                    "keywords": [],
 
-    dump("categories.json", starter)
+                    "phases": ["proposals", "agreement", "implementation"]}]
+
+        dump("categories.json", starter)
+
+        print(f"   ⚠ {slug}-subject is a placeholder: open sites/{slug}/categories.json and write "
+
+              f"the trackers")
 
     tmpl_app = os.path.abspath(args.template or os.path.join(ROOT, "app"))
 
@@ -991,6 +2050,10 @@ def cmd_new(args):
     if not os.path.exists(env_path):
 
         shared = {}
+
+        if getattr(args, "llama_url", None):
+
+            shared["LLAMA_CPP_URL"] = "LLAMA_CPP_URL=" + args.llama_url
 
         root_env = os.path.join(ROOT, ".env")
 
@@ -1069,6 +2132,18 @@ def cmd_new(args):
         "**vocabulary.json** (optional) is the exclusion and alias list: terms that mark an article as",
 
         "off-topic, and outlets whose several names mean one publisher.",
+
+        "",
+
+        "**site.json** names the site in each language it publishes. The words you typed are copied"
+
+        "under each of those codes so no page is ever blank; that is a placeholder, not a translation."
+
+        " If your readers speak a language other than the one you typed in, write the name, tagline"
+
+        "and description in their language yourself — a reader should not have to read a site"
+
+        "that is named in somebody else's language.",
 
         "",
 
@@ -1421,6 +2496,43 @@ def main():
 
     p.add_argument("rest", nargs="*")
 
+    p = sub.add_parser("wizard", help="one guided flow: a subject, its sources, a new site",
+
+                       parents=[common])
+
+    p.add_argument("--slug", help="the site id (default: derived from the name it is given)")
+
+    p.add_argument("--answers", help="JSON file of answers, so the flow can run with no terminal")
+
+    p.add_argument("--interactive", action="store_true",
+
+                   help="ask every question even when stdin is not a terminal")
+
+    p.add_argument("--yes", action="store_true",
+
+                   help="never ask: answer from the answers file and the defaults, and stop rather "
+
+                        "than guess a required answer")
+
+    p.add_argument("--llama-url", help="the AI endpoint to write into the new site's .env")
+
+    p.add_argument("--template", help="which frontend to copy (default: this checkout's app/)")
+
+    p.add_argument("--no-web", action="store_true", help="do not search the web for sources")
+
+    p.add_argument("--no-search-feeds", action="store_true",
+                   help="do not add the aggregator query feeds built from the subject's words")
+
+    p.add_argument("--no-probe", action="store_true", help="do not fetch the candidates first")
+
+    p.add_argument("--no-ai", action="store_true", help="write a placeholder categories.json")
+
+    p.add_argument("--skip-run", action="store_true", help="scaffold without doing the first run")
+
+    p.add_argument("--force", action="store_true",
+
+                   help="overwrite config files in an existing site directory")
+
     p = sub.add_parser("new", help="create a site, after checking its feeds answer", parents=[common])
 
     p.add_argument("slug")
@@ -1448,6 +2560,10 @@ def main():
     p.add_argument("--force", action="store_true",
 
                    help="overwrite configuration files in an existing site directory")
+
+    p.add_argument("--categories", help="a categories.json to install instead of the placeholder")
+
+    p.add_argument("--llama-url", help="the AI endpoint to write into the new site's .env")
 
     p = sub.add_parser("build", help="assemble a site's deploy tree without deploying it")
 
@@ -1488,6 +2604,8 @@ def main():
     args = ap.parse_args()
 
     return {"sites": cmd_sites, "doctor": cmd_doctor, "check": cmd_check, "new": cmd_new,
+
+            "wizard": cmd_wizard,
 
             "build": cmd_build, "serve": cmd_serve, "run": cmd_run, "publish": cmd_publish}[args.cmd](args)
 
