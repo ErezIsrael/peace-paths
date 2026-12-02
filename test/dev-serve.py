@@ -44,7 +44,44 @@ if "-h" in sys.argv or "--help" in sys.argv:
     raise SystemExit(0)
 PROJECT_ROOT = Path(__file__).parent.parent
 DATA_SOURCE = Path(os.environ.get("PP_DATA_FILE") or (PROJECT_ROOT / "app" / "data.json"))
+
+
 SERVE_DIR = Path(os.environ.get("PP_SERVE_DIR") or (PROJECT_ROOT / "app"))
+
+def _function_routes():
+    """The routes this tree hands to Pages Functions, read from its own _routes.json.
+
+    The preview server emulates only the two it can do without a runtime — /data.json and
+    /health.json, both of which are just files on disk. Everything else in that list is a Function,
+    and the honest answer for it is "a Function answers this in production, and here is how to render
+    it locally" — not an empty 200, and not a 404 that hides a route the site really has.
+    """
+    for cand in (SERVE_DIR / "_routes.json", PROJECT_ROOT / "app" / "_routes.json"):
+        try:
+            spec = json.loads(cand.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        return [r for r in spec.get("include", []) if isinstance(r, str)]
+    return []
+
+
+def _function_route(path):
+    """(route, which file answers it in production) when this path belongs to a Function."""
+    for route in FUNCTION_ROUTES:
+        # /data.json and /health.json are emulated below, straight from files on disk.
+        if route in ("/data.json", "/health.json"):
+            continue
+        if route.endswith("/*"):
+            head = route[:-1]                                   # "/s/*" -> "/s/"
+            if path == route[:-2] or path.startswith(head):
+                return route, "functions/" + head[1:] + "[id].js"
+        elif path == route:
+            return route, "functions" + route + ".js"
+    return None
+
+
+# Read after SERVE_DIR: the route list comes from the tree that is actually being served.
+FUNCTION_ROUTES = _function_routes()
 CATEGORIES_FILE = PROJECT_ROOT / "categories.json"
 PROMPTS_FILE = PROJECT_ROOT / "prompts.json"
 TAXONOMY_FILE = PROJECT_ROOT / "taxonomy.json"
@@ -312,7 +349,12 @@ class TestHandler(http.server.SimpleHTTPRequestHandler):
         # was published (test/app/health.json), otherwise 404 — the UI must treat a
         # missing report as "no evidence", not as good news.
         if self.path == "/health.json":
-            health_file = SERVE_DIR / "health.json"
+            # The pipeline writes the run report beside the payload and `pt serve` names that file.
+            # Reading it here is what lets a site that has never been published show what its first run
+            # did — including whether it published at all. SERVE_DIR/health.json stays as the fallback
+            # for anyone serving a tree by hand.
+            from_env = os.environ.get("PT_HEALTH_FILE") or os.environ.get("PP_HEALTH_FILE") or ""
+            health_file = Path(from_env) if from_env else (SERVE_DIR / "health.json")
             if health_file.exists():
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -468,13 +510,30 @@ class TestHandler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
             return
 
-        # Default: serve from test/app/ (no cache)
-        self.send_response(200)
-        path = self.path.lstrip("/")
-        if not path:
-            path = "index.html"
+        # Default: serve from the tree (no cache).
+        #
+        # The status line is written only once the answer is known. It used to be written before the
+        # file was looked for, so the 404 the fallback tried to send arrived after a committed 200, and
+        # every missing path answered `200 OK` with an empty body.
+        raw_path = self.path.split("?")[0].lstrip("/")     # ?lang= and ?cb= are not part of a filename
+        if not raw_path:
+            raw_path = "index.html"
+        claimed = _function_route("/" + raw_path)
+        if claimed:
+            route, fnfile = claimed
+            body = (f"{route} is answered by a Pages Function in production ({fnfile});\n"
+                    f"this preview server runs no Functions.\n"
+                    f"render it locally with:  node tools/render-pages.mjs\n").encode("utf-8")
+            self.send_response(501)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        path = raw_path
         filepath = os.path.join(SERVE_DIR, path)
         if os.path.isfile(filepath):
+            self.send_response(200)
             mime = {
                 ".html": "text/html", ".js": "application/javascript",
                 ".css": "text/css", ".json": "application/json",
@@ -487,7 +546,14 @@ class TestHandler(http.server.SimpleHTTPRequestHandler):
             with open(filepath, "rb") as f:
                 self.wfile.write(f.read())
         else:
-            super().do_GET()
+            # A real 404, with a line saying which tree was searched: a bare 404 page from
+            # SimpleHTTPRequestHandler would at least be honest about the status.
+            body = f"nothing at /{raw_path} in {SERVE_DIR}\n".encode("utf-8")
+            self.send_response(404)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
     def do_POST(self):
         content_length = int(self.headers.get('Content-Length', 0))

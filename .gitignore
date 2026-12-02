@@ -13,6 +13,7 @@ ai-output.json
 data.json
 app/solutions.json
 app/data.json
+app/health.json
 
 # The shared corpus: raw items as they were fetched, shared by every site in this checkout.
 # It is runtime memory, not source — and it is what a feed that stops answering is recovered from.

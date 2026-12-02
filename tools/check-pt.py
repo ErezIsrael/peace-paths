@@ -64,6 +64,12 @@ def plant_site():
                        ("app/robots.txt", "User-agent: *\n"),
                        ("app/favicon.svg", "<svg/>")):
         open(os.path.join(d, name.replace("/", os.sep)), "w", encoding="utf-8").write(body)
+    # The real routes file, copied the way the Functions above are copied: a planted tree whose routes
+    # are a stub cannot prove the preview honours the routes this engine actually ships.
+    routes_src = os.path.join(ROOT, "app", "_routes.json")
+    if os.path.exists(routes_src):
+        io.open(os.path.join(d, "app", "_routes.json"), "w", encoding="utf-8", newline="").write(
+            io.open(routes_src, encoding="utf-8").read())
     for base, _dirs, names in os.walk(os.path.join(ROOT, "functions")):
         rel = os.path.relpath(base, os.path.join(ROOT, "functions"))
         for n in names:
@@ -404,6 +410,7 @@ def main():
         proc = subprocess.Popen([sys.executable, PT, "serve", "--site", SLUG, "--port", str(port)],
                                 cwd=ROOT, stdout=logfile, stderr=subprocess.STDOUT, text=True)
         body, code, log = "", None, ""
+        c_missing = b_missing = c_fn = b_fn = c_q = b_q = None
         try:
             import time
             import urllib.error
@@ -418,7 +425,20 @@ def main():
                     break
                 except (urllib.error.URLError, ConnectionError, OSError):
                     time.sleep(0.5)
-            pass
+                    continue
+                break
+            # The rest of the questions are asked while it is still up.
+            def ask(path):
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as r:
+                        return r.status, r.read().decode("utf-8", "replace")
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read().decode("utf-8", "replace")
+                except Exception as e:                                       # noqa: BLE001
+                    return None, f"{type(e).__name__}: {e}"
+            c_missing, b_missing = ask("/nothing-at-all-here")
+            c_fn, b_fn = ask("/sitemap.xml")
+            c_q, b_q = ask("/?cb=check")
         finally:
             proc.terminate()
             try:
@@ -433,6 +453,15 @@ def main():
         ok("it comes up and answers", code == 200, log.strip()[:180] or f"status {code}")
         ok("it serves the built tree of the site that was named, not this checkout's root",
            "quiet" in body, body[:120])
+        ok("a path the tree does not have answers 404, not 200 with nothing in it",
+           c_missing == 404 and "nothing at" in (b_missing or ""),
+           f"status {c_missing}: {(b_missing or '')[:90]}")
+        ok("a route the Functions own names the file that answers it in production, and the local way "
+           "to render it",
+           c_fn == 501 and "functions/sitemap.xml.js" in (b_fn or "")
+           and "render-pages" in (b_fn or ""), f"status {c_fn}: {(b_fn or '')[:120]}")
+        ok("a query string is not part of a filename", c_q == 200 and len(b_q) == len(body),
+           f"status {c_q}: {len(b_q)}B vs {len(body)}B")
         r2 = run("serve", "--site", SLUG, "--port", str(port), "--out", "nope-missing")
         ok("an unbuilt tree is refused with the command that would build it",
            r2.returncode != 0 and "pt build" in (r2.stdout + r2.stderr),

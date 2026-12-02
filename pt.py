@@ -170,51 +170,15 @@ def _last_updated(path):
         return json.load(open(path, encoding="utf-8")).get("lastUpdated")
     except Exception:                                        # noqa: BLE001
         return "unreadable"
-def cmd_doctor(args):
-    site = resolve_site(args)
-    cfg = site_config(site)
-    load_env(site_dir=site["dir"])
-    problems, notes = [], []
-    print(f"site {cfg['_slug']} — {site['layout']}  ({os.path.relpath(site['dir'], ROOT)})")
-    print("\nconfig files")
-    for name in CONFIG_FILES:
-        real = os.path.join(site["dir"], name)
-        example = os.path.join(site["dir"], name.replace(".json", ".example.json"))
-        if not os.path.exists(example):
-            # The engine checkout ships the examples. A site directory sitting under it does not
-            # have to hold its own copy, and that is not a missing file — it is one command away.
-            root_example = os.path.join(ROOT, name.replace(".json", ".example.json"))
-            if os.path.exists(root_example):
-                example = root_example
-        if os.path.exists(real):
-            print(f"  ✓ {name}")
-        elif os.path.exists(example):
-            # Which files a run cannot start without is measured, not assumed: the pipeline dies
-            # without categories.json and rss-feeds.json, so an example sitting in their place is a
-            # mock subject or a mock source list, and that is a blocking problem, not a note. The
-            # other files only change what the site says about sources, terms and wording.
-            if name in ("categories.json", "rss-feeds.json"):
-                problems.append(f"{name} is only the shipped example \u2014 a run would follow "
-                                f"someone else's subject from someone else's sources; copy "
-                                f"{os.path.relpath(example, ROOT)} and write your own")
-                print(f"  ✗ {name}: only the shipped example ({os.path.relpath(example, ROOT)})")
-            else:
-                notes.append(f"{name} is only the shipped example \u2014 copy and edit it to track "
-                             "your own subject")
-                print(f"  … {name}: example only ({os.path.relpath(example, ROOT)})")
-        else:
-            problems.append(f"{name} is missing and no example is present")
-            print(f"  ✗ {name}: missing")
-    print("\nenvironment (values are never printed)")
-    for name in ENV_NAMES:
-        v = os.environ.get(name)
-        print(f"  {'✓' if v else '·'} {name}{' = set' if v else ' not set'}")
-    if not os.path.exists(os.path.join(ROOT, ".env")):
-        notes.append("no .env in this checkout — the pipeline reads config from it")
-    if not os.environ.get("LLAMA_CPP_URL"):
-        problems.append("LLAMA_CPP_URL is not set, so there is no AI endpoint to run against")
-    if not os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID"):
-        notes.append("CLOUDFLARE_KV_NAMESPACE_ID unset — the pipeline will write data.json locally and refuse to publish")
+def _doctor_endpoint(notes, problems):
+    """The endpoint questions a checkout can answer without being told which site you mean.
+
+    Which sites in this checkout want the same machine, and who holds the queue for it right now, are
+    facts about the checkout and its .env files — not about one site's config. A refusal to guess a site
+    must not swallow them: that question is the one an operator running several sites on one GPU needs
+    first, and it is the difference between "a run was slow" and "two runs killed each other on a
+    service timeout and nobody knew why".
+    """
     print("\nAI endpoint")
     url = (os.environ.get("LLAMA_CPP_URL") or "").rstrip("/")
     if url:
@@ -280,6 +244,66 @@ def cmd_doctor(args):
                     print("  " + line.strip())
         except Exception:                                     # noqa: BLE001
             notes.append("could not ask the pipeline who holds the endpoint queue")
+
+
+def cmd_doctor(args):
+    try:
+        site = resolve_site(args)
+    except SystemExit:
+        # More than one site in this checkout and none named: the per-site questions have no answer,
+        # and the refusal stands. The machine's questions do have answers, and they are the ones that
+        # matter most when several sites share one model, so they are given before the refusal.
+        found = [s for s in discover_sites()]
+        if found:
+            print("\nwhat this checkout can answer without being told which site")
+            print("  sites: " + ", ".join(s["slug"] or "(repository root)" for s in found))
+            load_env()
+            _doctor_endpoint([], [])
+        raise
+    cfg = site_config(site)
+    load_env(site_dir=site["dir"])
+    problems, notes = [], []
+    print(f"site {cfg['_slug']} — {site['layout']}  ({os.path.relpath(site['dir'], ROOT)})")
+    print("\nconfig files")
+    for name in CONFIG_FILES:
+        real = os.path.join(site["dir"], name)
+        example = os.path.join(site["dir"], name.replace(".json", ".example.json"))
+        if not os.path.exists(example):
+            # The engine checkout ships the examples. A site directory sitting under it does not
+            # have to hold its own copy, and that is not a missing file — it is one command away.
+            root_example = os.path.join(ROOT, name.replace(".json", ".example.json"))
+            if os.path.exists(root_example):
+                example = root_example
+        if os.path.exists(real):
+            print(f"  ✓ {name}")
+        elif os.path.exists(example):
+            # Which files a run cannot start without is measured, not assumed: the pipeline dies
+            # without categories.json and rss-feeds.json, so an example sitting in their place is a
+            # mock subject or a mock source list, and that is a blocking problem, not a note. The
+            # other files only change what the site says about sources, terms and wording.
+            if name in ("categories.json", "rss-feeds.json"):
+                problems.append(f"{name} is only the shipped example \u2014 a run would follow "
+                                f"someone else's subject from someone else's sources; copy "
+                                f"{os.path.relpath(example, ROOT)} and write your own")
+                print(f"  ✗ {name}: only the shipped example ({os.path.relpath(example, ROOT)})")
+            else:
+                notes.append(f"{name} is only the shipped example \u2014 copy and edit it to track "
+                             "your own subject")
+                print(f"  … {name}: example only ({os.path.relpath(example, ROOT)})")
+        else:
+            problems.append(f"{name} is missing and no example is present")
+            print(f"  ✗ {name}: missing")
+    print("\nenvironment (values are never printed)")
+    for name in ENV_NAMES:
+        v = os.environ.get(name)
+        print(f"  {'✓' if v else '·'} {name}{' = set' if v else ' not set'}")
+    if not os.path.exists(os.path.join(ROOT, ".env")):
+        notes.append("no .env in this checkout — the pipeline reads config from it")
+    if not os.environ.get("LLAMA_CPP_URL"):
+        problems.append("LLAMA_CPP_URL is not set, so there is no AI endpoint to run against")
+    if not os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID"):
+        notes.append("CLOUDFLARE_KV_NAMESPACE_ID unset — the pipeline will write data.json locally and refuse to publish")
+    _doctor_endpoint(notes, problems)
     print("\nstate")
     p = state_paths(site, cfg)
     for label, path in (("state dir", p["state"]), ("lock", p["lock"])):
@@ -450,7 +474,7 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
         everything else — the footer links, the UI strings, the logo — which is why the command that
         copies such a template says so out loud.
         """
-        changed = []
+        changed, replaced = [], set()
         pairs = [
             (r"(?is)(<title>)(.*?)(</title>)", title, "title"),
             (r'(?is)(<meta\s+property="og:site_name"\s+content=")(.*?)("\s*/?>)', name, "og:site_name"),
@@ -466,6 +490,9 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
                 return m.group(1) + value + m.group(3)
             new_html, n = re.subn(pattern, _sub, html, count=1)
             if n and new_html != html:
+                m2 = re.search(pattern, html)
+                if m2 and (m2.group(2) or "").strip():
+                    replaced.add(m2.group(2).strip())
                 html = new_html
                 changed.append(what)
         if base:
@@ -484,8 +511,21 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
         if n:
             html = new_html
             changed.append(f"structured data x{n}")
-        return html, changed
+        return html, changed, replaced
     touched, notes = [], []
+    # The identities this build had to replace. If a comment block in a copied robots.txt names one of
+    # them, that block belongs to the site the template came from, not to this one.
+    foreign_names = set()
+    # Every identity string this site owns, in every language it writes its identity in. A site called
+    # both "Peace Paths" and "נתיבי השלום" must not have its own robots.txt judged foreign because the
+    # copied page happened to use the other one of its names.
+    own_words = set()
+    for _key in ("name", "tagline", "description"):
+        _val = cfg.get(_key)
+        if isinstance(_val, dict):
+            own_words.update(str(v).strip().lower() for v in _val.values() if str(v).strip())
+        elif _val:
+            own_words.add(str(_val).strip().lower())
     for fname in ("index.html", "404.html"):
         path = os.path.join(out_dir, fname)
         if not os.path.exists(path):
@@ -493,7 +533,13 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
         html = io.open(path, encoding="utf-8").read()
         if "{{" not in html:
             # the site brings its own shell; its identity fields are still this site's business
-            html, changed = rewrite_identity(html)
+            html, changed, replaced = rewrite_identity(html)
+            # What the copied page used to call itself. A comment block naming one of those is the old
+            # site's prose; a comment naming this site's own name is not, which is why the deployment's
+            # own robots.txt — whose old and new names are the same string — is never rewritten.
+            foreign_names.update(x for x in replaced
+                                 if x and not any(w in x.lower() or x.lower() in w
+                                                  for w in own_words))
             if changed:
                 io.open(path, "w", encoding="utf-8", newline="").write(html)
                 touched.append(fname)
@@ -556,6 +602,23 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
                 if line.strip() != want.strip() and (base or not line.startswith("#")):
                     lines[i] = want
                     rewrote = True
+            # Comments are not directives. A copied file's comment block explains why *its* site wants
+            # to be crawled, and a new site has no business telling crawlers someone else's purpose. The
+            # block is replaced only when it names an identity this build just replaced, and the
+            # directives around it are kept exactly as they were.
+            hits = [ln for ln in lines if ln.strip().startswith("#")
+                    and any(x.lower() in ln.lower() for x in foreign_names)]
+            if hits:
+                # Directives and the space around them are kept as they were; only the comment lines go.
+                mine = [ln for ln in lines if not ln.strip().startswith("#")]
+                head = [f"# {name}" + (f" \u2014 {tagline}" if tagline else ""),
+                        "# This is a public record of sourced developments: read it, cite it, index it.",
+                        "# Every /s/<tracker> page is one trail of those developments, made to be "
+                        "linked to."]
+                lines = head + mine
+                rewrote = True
+                notes.append("robots.txt: this site's own words in the comments; the copied file's "
+                             "directives kept as they were")
             if rewrote:
                 io.open(robots, "w", encoding="utf-8", newline="").write(
                     "\n".join(lines) + ("\n" if text.endswith("\n") else ""))
@@ -1334,7 +1397,8 @@ def cmd_new(args):
     if not os.path.isdir(tmpl_app):
         _die(f"--template {tmpl_app}: no frontend to copy")
     shutil.copytree(tmpl_app, os.path.join(target, "app"), dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns("data.json", "solutions.json", ".wrangler"))
+                    ignore=shutil.ignore_patterns("data.json", "solutions.json",
+                                                  "health.json", ".wrangler"))
     if os.path.isdir(tmpl_fn):
         shutil.copytree(tmpl_fn, os.path.join(target, "functions"), dirs_exist_ok=True)
     else:
@@ -1454,7 +1518,7 @@ def cmd_build(args):
     if not os.path.isdir(src):
         _die(f"{src}: a site's frontend directory is missing")
     out = build_dir(site, cfg, args.out)
-    runtime = {"data.json", "solutions.json", ".wrangler"}
+    runtime = {"data.json", "solutions.json", "health.json", ".wrangler"}
     if args.dry_run:
         print(f"would build {os.path.relpath(src, ROOT)} + "
               f"{os.path.relpath(fns, ROOT) if os.path.isdir(fns) else 'no functions/'}")
@@ -1483,6 +1547,9 @@ def cmd_build(args):
         _die(f"the tree is missing deployable files that should be there: {', '.join(missing)}")
     if os.path.exists(os.path.join(out, "data.json")):
         _die("the build copied runtime state into the deploy tree; data.json is served from KV")
+    if os.path.exists(os.path.join(out, "health.json")):
+        _die("the build copied the run report into the deploy tree; /health.json belongs to the "
+             "Function, and a static copy there would be a second, quieter source of truth")
     for needed in ("functions/data.json.js", "functions/health.json.js", "functions/s/[id].js",
                    "functions/sitemap.xml.js"):
         if not os.path.exists(os.path.join(out, needed.replace("/", os.sep))):
@@ -1496,13 +1563,16 @@ def cmd_serve(args):
     if not os.path.isdir(out):
         _die(f"{out} has not been built — run `pt build --site {cfg['_slug']}` first")
     payload = data_file(site)
+    run_report = os.path.join(site["dir"], "app", "health.json")
     # The local server reads PP_* today. PT_* is the name the protocol is moving to (PLAN.md,
     # "Renames that are protocol, not prose"), so both are set for one release and the server
     # gains the PT_ spelling when it is next touched.
     env = dict(os.environ,
                PT_SERVE_DIR=out, PP_SERVE_DIR=out,
                PT_DATA_FILE=payload, PP_DATA_FILE=payload,
-               PT_PORT=str(args.port), PP_PORT=str(args.port))
+               PT_PORT=str(args.port), PP_PORT=str(args.port),
+               PT_HEALTH_FILE=run_report if os.path.exists(run_report) else "",
+               PP_HEALTH_FILE=run_report if os.path.exists(run_report) else "")
     return subprocess.call([sys.executable, os.path.join(ROOT, "test", "dev-serve.py")], env=env)
 def cmd_run(args):
     site = resolve_site(args)
@@ -1543,7 +1613,8 @@ def cmd_publish(args):
     events = sum(len(s.get("events", [])) for s in sols)
     kb = os.path.getsize(df) / 1024
     print(f"{cfg['_slug']}: {len(sols)} trackers, {events} inline event rows, {kb:.0f} KB local payload")
-    keys = ["data.json", "data.json.prev (the previous payload is snapshotted first)", "health.json"]
+    keys = ["data.json", "data.json.prev (the previous payload is snapshotted first)",
+            "health.json (the run report; a local run also leaves it at <site>/app/health.json)"]
     keys += [f"events/{s['id']}.json  ({len(s.get('events', []))} inline rows; the archive is "
              f"stored separately)" for s in sols]
     print("would write:")

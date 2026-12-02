@@ -271,8 +271,29 @@ def main():
         ok("the crawler is pointed at this site's own sitemap",
            "Sitemap: https://quiet-corridor.example/sitemap.xml" in robots,
            sitemap[0] if sitemap else "no Sitemap line")
+        # The prose above the directives, not just the Sitemap line: a scaffolded site copied from a
+        # deployment's own app/ used to hand crawlers that deployment's mission statement.
+        ok("and the copied robots.txt speaks for this site, not for whoever's page it came from",
+           "Peace Paths" not in robots and "peace-paths" not in robots and "נתיבי השלום" not in robots,
+           " | ".join([l for l in robots.splitlines() if l.startswith("#")][:2]))
+        ok("while keeping the directives it was handed",
+           "User-agent: *" in robots and "Allow: /" in robots,
+           " | ".join([l for l in robots.splitlines() if not l.startswith("#") and l.strip()][:3]))
         ok("the site's memory did not leak into its deploy tree",
            not os.path.exists(os.path.join(pub, "data.json")))
+        report = os.path.join(SITE, "app", "health.json")
+        ok("a local run leaves a run report the operator can read before anything is published",
+           os.path.exists(report), report)
+        if os.path.exists(report):
+            hp = json.load(io.open(report, encoding="utf-8"))
+            ok("and it reports the run rather than a publish: nothing was uploaded, and the last "
+               "payload that was is named",
+               hp.get("published") is False and bool(hp.get("stillPublishedAt"))
+               and hp.get("scriptVersion"),
+               f"published={hp.get('published')} stillPublishedAt={hp.get('stillPublishedAt')}")
+        ok("and the run report does not travel into the deploy tree either",
+           not os.path.exists(os.path.join(pub, "health.json")),
+           "a static copy would be a second, quieter source of truth next to the Function")
         ok("the Functions that serve the payload shipped",
            all(os.path.exists(os.path.join(pub, "functions", *p.split("/")))
                for p in ("data.json.js", "health.json.js", "s/[id].js", "sitemap.xml.js")))
@@ -303,6 +324,24 @@ def main():
                 dstatus = (resp.status, d.get("meta", {}).get("slug"))
             except Exception as e:                                # noqa: BLE001
                 dstatus = ("error", str(e)[:80])
+            def _code_of(path):
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as r:
+                        return r.status, r.read().decode("utf-8", "replace")
+                except urllib.error.HTTPError as e:
+                    return e.code, e.read().decode("utf-8", "replace")
+                except Exception as e:                                        # noqa: BLE001
+                    return None, f"{type(e).__name__}: {e}"
+            h_code, h_body = _code_of("/health.json")
+            ok("the preview can answer /health.json for a site that has never been published",
+               h_code == 200 and "scriptVersion" in h_body, f"status {h_code}: {h_body[:90]}")
+            f_code, f_body = _code_of("/sitemap.xml")
+            ok("a route the Functions own is refused honestly, naming the file and the local way "
+               "to render it", f_code == 501 and "functions/sitemap.xml.js" in f_body
+               and "render-pages" in f_body, f"status {f_code}: {f_body[:110]}")
+            m_code, m_body = _code_of("/nothing-here")
+            ok("and a path that does not exist is a 404, not a 200 with nothing in it",
+               m_code == 404 and "nothing at" in m_body, f"status {m_code}: {m_body[:90]}")
             ok("the payload it serves is that site's payload",
                dstatus and dstatus[0] == 200 and dstatus[1] == SLUG, str(dstatus))
         finally:
@@ -331,6 +370,24 @@ def main():
            " ".join((doc.stdout + doc.stderr).strip().splitlines()[-1:])[:110])
         ok("and it is reported as unfinished", "only the shipped example" in
            (doc.stdout + doc.stderr), "the config files it has not written yet are named")
+        # Bare `pt doctor`, with no site named. Refusing to guess which site to doctor is right; hiding
+        # which sites want the same model, and who holds the queue, is not — that is the first question
+        # an operator with several sites on one machine has.
+        bare = run("doctor")
+        out_bare = bare.stdout + bare.stderr
+        try:
+            how_many = len(json.loads(run("sites", "--json").stdout or "[]"))
+        except ValueError:
+            how_many = 0
+        if how_many > 1:
+            ok("a checkout holding more than one site still answers the machine's question, and still "
+               "refuses to guess which site to doctor",
+               "Endpoint queue" in out_bare and "name one with --site" in out_bare
+               and bare.returncode != 0,
+               " | ".join([l.strip() for l in out_bare.splitlines()
+                           if "Endpoint queue" in l or "want the same machine" in l][:2])[:150])
+        else:
+            print("  [skip] this checkout holds one site, so there is no unnamed-site case to refuse")
         api.shutdown()
 
         print("\nwhat the front door refuses")

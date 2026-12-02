@@ -125,7 +125,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.12.0-one-model-one-queue"
+SCRIPT_VERSION = "3.13.0-a-run-reports-itself"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -768,7 +768,80 @@ def _stopped_run_health(mode, start, articles, skip_upload):
                                           separators=(",", ":")).encode("utf-8"), max_retries=2)
     else:
         print("  (upload skipped, so health.json was not written to KV either)")
+    _write_local_health(health)          # the run is worth reporting with nowhere to publish it
     return health
+
+
+def _empty_fetch_health(mode, start, skip_upload, fetch_only=False):
+    """What health.json says when the fetch answered nothing at all.
+
+    This is the run most easily mistaken for a quiet news day. Until now `main()` returned before any
+    report was written, so a run whose feeds all failed left the previous run's report standing — and
+    /health.json, the one file whose job is to separate "nothing happened" from "nothing could be
+    read", said nothing happened. So the emptiness is reported as itself: nothing fetched, nothing
+    judged, nothing published, the previous payload still serving, and the failing feeds listed.
+    """
+    live = None
+    try:
+        with open(DATA_JSON_FILE, "r", encoding="utf-8") as f:
+            live = (json.load(f) or {}).get("lastUpdated")
+    except Exception:
+        live = None
+    reason = ("the fetch answered nothing at all: no article was judged and nothing was published")
+    health = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "mode": mode,
+        "scriptVersion": SCRIPT_VERSION,
+        "durationSec": round(time.time() - start, 1),
+        "foundNothing": True,
+        "published": False,
+        "stillPublishedAt": live,
+        "classificationMethod": "not-run",
+        "counts": {"articles": 0, "relevant": 0, "dropped": 0, "refusals": 0, "keywordFallback": 0,
+                   "prefiltered": 0, "llmJudged": 0, "keywordHints": 0, "solutions": 0, "events": 0},
+        "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
+        "corpus": _corpus_health(),
+        "endpoint": _endpoint_health_block(),
+        "staleAfterHours": STALE_AFTER_HOURS,
+        "warnings": [reason],
+    }
+    if fetch_only:
+        health["fetchOnly"] = True
+        health["warnings"].append("this run was told to fetch only, so it never asked the model")
+    if _FEED_ERRORS:
+        health["warnings"].append(f"{len(_FEED_ERRORS)} feeds failed to fetch")
+    if _CORPUS_STATS.get("error"):
+        health["warnings"].append(f"the corpus is unusable: {_CORPUS_STATS['error']}")
+    print("\n\u26a0 the fetch answered nothing at all.")
+    print(f"  {len(_FEED_ERRORS)} feed(s) failed"
+          + (f" of {health['feeds']['total']} tried" if health["feeds"]["total"] else "")
+          + "; nothing was published, and the page keeps the payload from the last run that did.")
+    if not skip_upload:
+        _kv_put("health.json", json.dumps(health, ensure_ascii=False,
+                                          separators=(",", ":")).encode("utf-8"), max_retries=2)
+    _write_local_health(health)
+    return health
+
+
+def _write_local_health(health):
+    """The run report, written beside the payload as well as to KV.
+
+    In production /health.json is a Pages Function reading KV. Locally there is no KV, and a preview
+    that cannot answer that route cannot show its own age or say whether the last run published — the
+    two facts an operator needs on a first run, before anything has been published anywhere. So the
+    same document goes to <site>/app/health.json on every run: a run that stopped at the endpoint queue
+    gets one, and so does a run told to skip the upload, because it is a record of the run rather than
+    a publish.
+
+    It is gitignored, and `pt build` refuses to copy it into a deploy tree: in production the route
+    belongs to the Function, and a static copy there would be a second, quieter source of truth.
+    """
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(os.path.join(DATA_DIR, "health.json"), "w", encoding="utf-8") as f:
+            json.dump(health, f, ensure_ascii=False, separators=(",", ":"))
+    except OSError as e:
+        print(f"  \u26a0 could not write the local run report: {e}")
 
 
 SEEN_MAX_AGE_DAYS = 30          # an article key is forgotten after a month
@@ -6723,6 +6796,10 @@ def main():
     articles = fetch_all_feeds(age_hours=age_hours, skip_seen=(age_hours is not None))
     if not articles:
         print("No articles found.")
+        # An empty fetch is a result, and the last run's report must not be left standing as if it were
+        # this one's: a night of 429s would otherwise read as a quiet news day in the one file that is
+        # supposed to tell those apart.
+        _empty_fetch_health(mode, start, args.skip_upload, fetch_only=args.fetch_only)
         release_lock(mode)
         return
     _save_stage("articles", articles)
@@ -7035,7 +7112,25 @@ def main():
         upload_to_cloudflare(data, health, cat_map)
     else:
         print(f"\nℹ Upload skipped.")
-    
+
+    if health is not None:
+        # The report belongs to the run, not to the upload. Every kind of run leaves one beside the
+        # payload: a run that uploaded, a run told to skip the upload (which is every local run, and the
+        # first run of every new site), and a run that stopped at the model queue. An operator of a new
+        # site reads this file before there is any KV to read, and it is the only place that says
+        # whether the run in front of them published anything at all.
+        if args.skip_upload:
+            health["published"] = False
+            health["uploadSkipped"] = True
+            health.setdefault("warnings", []).append(
+                "the upload was skipped, so nothing reached KV; this payload is local only")
+            try:
+                with open(DATA_JSON_FILE, "r", encoding="utf-8") as f:
+                    health["stillPublishedAt"] = (json.load(f) or {}).get("lastUpdated")
+            except Exception:
+                health["stillPublishedAt"] = None
+        _write_local_health(health)
+
     elapsed = time.time() - start
     _save_translation_cache()
     _print_summary(data, len(classified_pairs), elapsed)
