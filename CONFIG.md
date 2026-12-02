@@ -332,7 +332,19 @@ from the corpus. Refusing to publish is the honest option; two sites crowding on
 
 Fetches are **not** covered by the queue — they touch no model, and serialising them would make every
 site wait for the slowest publisher. `--fetch-only` makes no model call and does not join the queue.
-`pt doctor` prints who wants the same machine and who holds it now; `--status` does too.
+`pt doctor` prints who wants the same machine and who holds it now; `--status` does too. In a checkout
+holding several sites, doctor refuses to guess which site to doctor and answers the endpoint question
+anyway — which sites want the same model, and who is at it now, are facts about the checkout.
+
+**What a run leaves on disk.** `<site>/app/health.json`, the run report beside the payload. Every run
+writes one: a run that published, a run told to skip the upload, a run that stopped at the queue, and a
+run whose feeds answered nothing (`foundNothing: true`, `published: false`, `stillPublishedAt` naming what
+is still serving). It is gitignored, and `pt build` refuses to copy it into a deploy tree — in production
+`/health.json` is the Function's route, and a static copy next to it would be a second, quieter source of
+truth. `pt serve` hands the file to the preview server, which is how a site that has never been published
+can still say what its first run did. In that preview, `/sitemap.xml`, `/s/*` and `/events/*` answer 501
+with the Function that owns them and the local way to render them, and a path that does not exist is a 404
+naming the tree it searched — the preview is not allowed to look fine when it is not.
 
 The queue is per checkout: sites in one checkout share it, two checkouts on one machine pointing at
 one endpoint do not. Switch it off with `PT_ENDPOINT_LOCK=off` (health then says the queue is off).
