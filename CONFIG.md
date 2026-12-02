@@ -252,6 +252,7 @@ A site is a **directory of config plus its own memory**, and `PT_SITE_DIR` says 
 process is working on. `pt` sets it for you:
 
 ```bash
+python pt.py wizard --slug quiet-ledger --answers answers.json --yes   # subject → measured site
 python pt.py new quiet-ledger --name "Quiet Ledger" --tagline "what moved" \
        --languages en --base-url https://quiet-ledger.example --feeds candidates.json
 python pt.py run   --site quiet-ledger --fast --skip-upload --fetch-only   # no model needed
@@ -264,6 +265,12 @@ python pt.py sites                                                          # bo
 | the config files, and a `.env` of its own (shared endpoint, **own** KV namespace id) | the engine: pipeline, `pt`, `tools/`, `functions/`, the frontend template |
 | `.state/`, `.locks/`, `staging/`, `app/data.json` | this deployment's own memory |
 | `public/` — the deploy tree `pt build` writes (gitignored) | the KV key names, which are **not** namespaced by site |
+
+`pt wizard` is the front door when the operator has a subject and no feed list. It drafts `site.json`,
+`rss-feeds.json` and a `categories.json` whose trackers were proposed from the headlines the chosen
+sources published, writes the site's own `.env`, and stops short of publishing. It reads the
+checkout's `.env` first and the site's after — an endpoint may be shared, a KV namespace may not be —
+and it reads either one with or without `python-dotenv` installed.
 
 Two things follow, and neither is enforced in code:
 

@@ -112,9 +112,44 @@ implied.
   card, description, canonical, structured data, the robots `Sitemap:` line — and the command that
   copied such a template states what the build cannot fix. Enforced:
   `tools/check-new-site.py` (title, `og:site_name`, JSON-LD, sitemap line).
+- **A site's `.env` outranks the checkout's, and `.env` is read whether or not `python-dotenv` is
+  installed.** The KV namespace and the Pages project are per-site while the AI endpoint is shared, so
+  the site's file is read last. On a machine without the library the engine parses the file itself and
+  prints how many values it took — silently falling back to built-in defaults while a real `.env` sits
+  next to the script is the bug this closes.
 - **Evidence before scaffolding.** A new site's feeds are probed with the pipeline's own fetcher
   before a single file is written; a feed set that returns nothing is refused, not scaffolded. Enforced
   by the same check.
+
+## Building a new site, from a question
+
+- **A recommended source must be able to feed the next run.** Answering is not enough: a source
+  reaches `rss-feeds.json` only if it answered, offered an item inside the window a run reads (7
+  days), and carried the subject in at least 15% of its sampled headlines — or its own name/URL is
+  built from the subject's words, which is what a query feed looks like. The measured trap: Google
+  News query feeds scored 47% on-subject with nothing newer than 2014 inside the window, and a site
+  built on them fetched 36 headlines on its second run and published none of them. Enforced:
+  `tools/check-wizard.py` (`/stale/rss`).
+- **Relevance is per headline and is word overlap, and the wizard says when that is blind rather than
+  judging.** If no source carried a single word of the subject, in the language it was typed in, the
+  wizard calls its own measure blind and keeps the fresh general sources under `keep: general`, naming
+  the fallback and the file the operator can still fix. A general paper is a legitimate fallback for a
+  narrow subject: the model judges every row's scope, in any language the site publishes.
+- **A site is not built on headlines it cannot show its readers.** If a kept source's sampled
+  headlines are in a script none of the site's languages covers, the wizard states both consequences
+  before writing any file: the subject measure and a tracker's keywords cannot see them, and the
+  engine translates out of the work language into the published languages, never from a source's own
+  language into it. Enforced: the same check (`/hebrew/rss`).
+- **A proposed tracker is refused unless a keyword of it appears in a fetched headline** — exact
+  phrase, then stems of words of five letters or more, then every word of a shorter phrase. The
+  headlines are the only evidence a brand-new site has about its own subject; a tracker from the
+  model's general knowledge is a tracker that will not match what these sources print.
+- **The wizard publishes nothing.** It writes config, runs, builds and serves locally. A KV namespace,
+  a Pages project and a git push stay human.
+- **A required answer missing from an unattended run stops the run.** The engine does not invent a
+  subject, a name, trackers, keywords or exclusions; the error names the answer key that would supply
+  it. `--no-probe` is the only way to scaffold on unmeasured sources, and it prints that nothing was
+  fetched.
 
 ## Checks
 

@@ -139,10 +139,16 @@ through them:
   site in `sites/<slug>/` was scaffolded, run (`--fetch-only`, a localhost fixture feed), built and
   served on this machine and in the engine clone, and `python pt.py sites` lists both with separate
   state and locks. `PT_SITE_DIR` is how the pipeline is pointed at a site; unset, nothing changes.
-- **M5 is half met, and the half that is met is the half that was risky.** `pt new` probes candidate
-  feeds with the pipeline's own fetcher and refuses to scaffold a site with nothing to read, which is
-  the "no feed enters the config without a measurement" criterion. What it does *not* do: interview
-  about a subject, benchmark endpoint presets, or propose feeds. Those remain M5 work.
+- **M5 is met except for the endpoint benchmark.** `pt wizard` is the interview the row asked for:
+  subject, name, languages, endpoint; then source discovery (`--find-feeds` over the pages you name,
+  aggregator query feeds built from the subject's words, optional `websearch` if the machine has it);
+  then a probe of every candidate with the pipeline's own fetcher; then a `categories.json` whose
+  trackers are proposed from the headlines those sources printed. A feed enters the config only if it
+  answered, offered an item inside the 7-day window a run reads, and carried the subject in ≥15% of its
+  sampled headlines — the row's "no measurement, no feed" criterion, and it earned its keep on the
+  first real run: the three query feeds were 47% on-subject and empty inside the window, so they were
+  refused. Not built: benchmarking AI endpoint presets and printing the numbers (`pt calibrate`, still
+  deliberately deferred), and anything that publishes.
 - **M4 is now well defined rather than guessed.** Each site takes its lock inside its own directory,
   so the collision M4 worries about is precisely "two sites sharing one `LLAMA_CPP_URL` with
   overlapping timers". Nothing schedules that yet; it is written into `CONTRACT.md` and the engine
@@ -153,6 +159,15 @@ through them:
   project can never become Direct Upload).
 - **M3 is now the most valuable remaining milestone**, for the reason audit 34 measured: RSS returns
   about a week, so every missed fetch is permanent for one site and recoverable for a shared corpus.
+- **Two of the wizard's measures are word overlap, and both went blind in testing.** Subject
+  relevance and the evidence gate on a proposed tracker cannot see a source that publishes in a
+  language the subject was not typed in: on the real run a Hebrew publisher scored 0% relevance, and 1
+  of 5 proposed trackers survived because the other four had English keywords and the fetched
+  headlines were Hebrew. The engine translates *out of* the work language into the published
+  languages, never from a source's language into it, so an English-only site reading Hebrew feeds
+  publishes Hebrew headlines under English chrome. Both facts are now said out loud before a single
+  file is written (`tools/check-wizard.py`, the `/stale/rss` and `/hebrew/rss` fixtures); making the
+  measures themselves language-aware is open work, not a fixed bug.
 
 ## Renames that are protocol, not prose (~20 lines, change in lockstep)
 

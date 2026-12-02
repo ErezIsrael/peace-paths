@@ -161,6 +161,38 @@ The pipeline reads and writes `app/data.json`, so running the pipeline and then 
 the current data with the current frontend. `PP_DATA_FILE`, `PP_SERVE_DIR` and `PP_SERVED_FROM=snapshot`
 are there to test the stale/snapshot banner against a fixture.
 
+### Starting a site from a question: `pt wizard`
+
+The wizard is the engine's front door, and it stays local: it writes config, runs, builds and serves,
+and never touches Cloudflare.
+
+```bash
+python pt.py wizard                       # asked at a keyboard
+python pt.py wizard --slug my-site --answers answers.json --yes   # the same path, unattended
+```
+
+Six questions — what the site is about, what to call it, which languages, where it reads from, which
+AI endpoint, whether to do the first run — and then the part nobody wants to do by hand: it finds the
+feeds the publishers you named advertise, adds query feeds built from the subject's own words, uses
+`websearch` if this machine has one, fetches every candidate with the pipeline's own fetcher, and
+proposes trackers from the headlines those sources actually printed. Run here against a real subject
+(“the Eilat freight railway and the customs terminals serving it”) on the local router:
+
+| what it measured | what it decided |
+|---|---|
+| 9 candidates, 8 answered, oldest item 2012-06-11 | probed before anything was written |
+| 3 Google News query feeds: 47% on-subject, nothing since 2014 | `stale` — not chosen |
+| 5 Globes section feeds: fresh, 0% on-subject in English words | `keep: general`, and said so |
+| those 5 publish Hebrew, the site publishes English | warned before writing any file |
+| 5 trackers proposed from 60 fetched headlines | 1 survived the evidence gate, 4 refused with reason |
+| the first run | 35 articles → 4 rows in 24 s, `sites/corridor-monitor/app/data.json` |
+
+What it will not bend, pinned by `tools/check-wizard.py` (52 checks, offline): no scaffold before a
+source answers; recency inside the 7-day window a run reads before relevance counts at all; no
+tracker whose keywords appear in no fetched headline; the site's languages checked against the script
+its sources actually write in; a missing required answer stops the run instead of being guessed; and
+no Cloudflare call — publishing needs a KV namespace, a Pages project and a human.
+
 ### Running the AI Pipeline
 
 ```bash

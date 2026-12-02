@@ -35,6 +35,18 @@ the contracts fails CI-like checks in the engine repo.
 **Hard rule: none of this belongs in the engine repo.** No model names, no KV namespace ids, no LAN
 addresses, no feed lists, no subject lists, no editorial policy in git — the engine ships mocks.
 
+**Precedence, and one missing library.** A checkout can hold more than one site, so the checkout's
+`.env` is read first and the site directory's last: the KV namespace and the Pages project are
+per-site, the AI endpoint is shared. And the engine may not assume `python-dotenv` exists — when it is
+absent the engine parses the file itself and prints how many values it read, rather than quietly
+running on built-in defaults next to a file it never opened.
+
+**Who writes a new site's config.** `pt wizard` drafts `site.json` and `rss-feeds.json` from what it
+measured, and a `categories.json` whose trackers were proposed from the headlines the chosen sources
+published. It does not draft `prompts.json`, `vocabulary.json` or the Cloudflare half: subject,
+editorial policy, wording and publishing are the operator's, and a missing required answer stops the
+run instead of being guessed.
+
 ### Which directory a site is (`PT_SITE_DIR`)
 
 The engine's code stays where it is installed. A **site is a directory of its own**, and
@@ -55,6 +67,10 @@ they are stated here:
   and says why in a comment.
 - **The endpoint is shared and nothing schedules it.** The lock lives inside the site directory, so it
   protects a site from itself and not from its neighbours. Stagger the timers.
+- **The work files of building a site belong to the checkout that ran the command, not to the site**
+  (`.state/probe-<slug>.json`, `.state/wizard-<slug>/`): the evidence about the feeds is gathered
+  before the site directory exists, and refusing to scaffold must not leave a directory behind. No run
+  ever reads them; they are what the operator is shown.
 
 ## 2. Payload out — what the engine publishes
 
@@ -94,3 +110,10 @@ list, the existence of stages, one subject's vocabulary, one deployment's addres
 editorial line about what counts as progress. If the engine needs a number that changes what a
 reader sees, it is a `tuning` knob with a documented range and a checker that proves the knob moves
 behaviour, not a constant in code.
+
+Nor may it assume anything about the machine that was not asked: that `python-dotenv` is installed;
+that a web search command exists (`websearch` is used only when it is on PATH, and the wizard runs
+without it); that a feed which answers is a feed that can *feed* a run (recency inside the run window
+is measured before a source is recommended); or that a source publishes in a language the site does
+(the script of its sampled headlines is checked against the site's languages, and the mismatch is
+reported before the site is built).

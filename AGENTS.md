@@ -56,7 +56,7 @@ which made every verification run against it meaningless. Point it elsewhere wit
 
 **Before pushing any pipeline change, run the whole battery:** `python tools/run-checks.py` (add
 `--live` for the checks that call the model or the published site). It runs every checker in this
-repo — ten offline today, and a fresh clone of this repository must run all ten against the shipped
+repo — twelve offline today, and a fresh clone of this repository must run all twelve against the shipped
 `.example` mocks — prints the verdict of each, and exits with the number of failures, so "all green"
 is one command and one number rather than ten commands and a memory of which ones read real config,
 which read example config, and which read a fixture.
@@ -95,7 +95,7 @@ which read example config, and which read a fixture.
   Pages projects — one git connection counts toward **5 Pages projects**, which is why the engine is
   not a monorepo.
 - **`sites/<slug>/` in this checkout is for *running* a second site locally, not for publishing one.**
-  `pt new` scaffolds there; `pt run --site <slug>` points the pipeline at that directory through
+  `pt new` and `pt wizard` scaffold there; `pt run --site <slug>` points the pipeline at that directory through
   `PT_SITE_DIR`; the checkers plant throwaway sites under `sites/` and remove them. A site's config
   under `sites/` is source, while its `public/` deploy tree, `.state`, `.locks`, `staging/`, `.env`
   and `app/data.json` are runtime and ignored.

@@ -69,14 +69,15 @@ default, and `tools/check-tuning.py` proves that moving a knob moves *behaviour*
 
 - **Works:** the pipeline, the archive resolution, trilingual (or single-language) output, the
   published payload and its KV fallback, server-rendered `/s/<id>` history pages with structured
-  data, `health.json` reporting its own run, and the offline battery (10 checks) that pins the rules.
+  data, `health.json` reporting its own run, a wizard that turns a subject into a running local site,
+  and the offline battery (12 checks) that pins the rules.
 - **One template, not several:** the default frontend is the only one. `pt build` substitutes a
   site's identity, languages, footer links and shell labels from `site.json` into static HTML — so a
   crawler reads the real name without running JavaScript. Multiple visual templates are on the
   roadmap, not built.
-- **Not built yet:** `pt new` (the interview that scaffolds a site and probes candidate feeds),
-  pip packaging, a shared fetch corpus across sites, multi-site in one process. `pt` today is
-  `sites / doctor / check / build / serve / run / publish --dry-run`.
+- **Not built yet:** pip packaging, a shared fetch corpus across sites, a second visual template,
+  and any schedule across sites sharing one AI endpoint. `pt` today is
+  `wizard / new / sites / doctor / check / build / serve / run / publish --dry-run`.
 - **Deliberately not supported:** publishing a payload that hides how old it is, or a page that
   counts the same development more than once. Those are invariants, not settings.
 
@@ -84,12 +85,26 @@ default, and `tools/check-tuning.py` proves that moving a knob moves *behaviour*
 
 ```bash
 python tools/run-checks.py          # offline: languages, frames, vocabulary, narrative contract,
-                                    # signal levels, archive rules, tuning, pt, the Functions, py_compile
+                                    # signal levels, archive rules, tuning, pt, the Functions, the
+                                    # wizard, a whole new site, py_compile
 python tools/run-checks.py --live   # adds model-dependent evaluations against your endpoint
 ```
 
 A machine missing a tool reports it: a check that could not run is a skip that names the binary,
 never a pass.
+
+### From a question, with no config written by hand
+
+```bash
+python pt.py wizard                       # asked at a keyboard
+python pt.py wizard --slug my-site --answers answers.json --yes
+```
+
+Six questions, then it finds feeds, measures them, proposes trackers from what those sources actually
+published, runs the first run and builds the page. The answers file has the same shape as the
+questions (`subject`, `name`, `languages`, `urls`, `queries`, `keep`, `base_url`), so the same path
+runs unattended — which is how `tools/check-wizard.py` proves it, offline, against a localhost
+fixture world that contains the traps.
 
 ### A second site in the same checkout
 
@@ -117,12 +132,20 @@ what moves with a site and what stays with the engine.
 - **A fetch window is not a memory.** History is preserved deliberately (retention, merge, cap), but
   anything missed while the engine was down is unrecoverable from RSS, which returns about a week.
   The shared-corpus milestone (a fetch shared across sites) is what fixes that; it is not built.
-- **`pt new` exists, and it probes before it writes.** It fetches the candidate feeds with the
-  pipeline's own fetcher, refuses to scaffold a site whose feeds give nothing, writes the scaffold
-  with its own `.state`, `.locks` and `.env`, and prints the sentence an operator learns too late:
-  RSS does not reach back past the oldest item a feed offers, so the first run is the only backfill
-  the site will ever get. What it does **not** do is interview you about your subject: `--name`,
-  `--feeds` and `categories.json` are still yours to write, because that is editorial work.
+- **The front door is `pt wizard`, and it measures instead of guessing.** It asks what the site is
+  about, what to call it, which languages, which endpoint; it then finds the feeds the publishers you
+  name advertise, adds query feeds built from the subject's own words, fetches every candidate with
+  the pipeline's own fetcher, and proposes trackers from the headlines those sources printed. A
+  source reaches `rss-feeds.json` only if it answered, had an item inside the 7-day window a run
+  reads, and carried the subject in at least 15% of its sampled headlines — or its own name is built
+  from those words. Everything it rejects is shown with the reason, including the two failures a
+  newcomer cannot see for themselves: a relevance-ranked query feed whose newest item is years old,
+  and a source writing in a language the site does not publish. What it refuses: scaffolding before
+  any source answers, inventing subject / trackers / keywords when an answer is missing, and
+  publishing — a KV namespace, a Pages project and a push stay human. `pt new` is the same
+  scaffolding with the interview taken out, for an operator who already knows their feeds. Either
+  way, the first run is the only backfill a new site ever gets: RSS does not reach behind the oldest
+  item a feed offers.
 - **Several sites on one AI endpoint have no scheduling.** Each site takes a lock inside its own
   directory, which protects a site from itself and nothing else. Two sites whose timers overlap will
   queue against the same llama.cpp server, and a daily run is a long one. Until there is a shared
