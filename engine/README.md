@@ -91,6 +91,23 @@ python tools/run-checks.py --live   # adds model-dependent evaluations against y
 A machine missing a tool reports it: a check that could not run is a skip that names the binary,
 never a pass.
 
+## Known gaps, stated rather than discovered by you
+
+- **One template.** Its identity, languages, footer links and shell labels come from `site.json`, but
+  it is a single visual design. A second template is the first thing this engine needs.
+- **`X-Papertrail-Data` is declared in `CONTRACT.md` and not yet emitted.** The Functions still set
+  only the header name this engine grew up with (`X-Peace-Paths-Data`), which readers already act on.
+  Adding it is a measured change to a live response, not a rename.
+- **The feed-fetching user-agent is still the engine's old name.** A UA decides which feeds answer;
+  this one already sees 429s on some hosts, so renaming it needs its own measurement.
+- **A fetch window is not a memory.** History is preserved deliberately (retention, merge, cap), but
+  anything missed while the engine was down is unrecoverable from RSS, which returns about a week.
+  The shared-corpus milestone (a fetch shared across sites) is what fixes that; it is not built.
+- **No `pt new` yet.** Config is created by copying the `.example` files; there is no interview that
+  probes candidate feeds and reports what each actually returns.
+- **Nothing here is packaged.** No pip/PyPI install, no CI. The battery is the test suite, and it runs
+  on your machine, not ours.
+
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
