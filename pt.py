@@ -8,7 +8,7 @@ holds `site.json`:
 
     sites/<slug>/site.json          the layout a new site gets
 
-    ./site.json                     the legacy single-site layout (Peace Paths today)
+    ./site.json                     the single-site layout (one site at the repository root)
 
 Nothing here re-implements the pipeline: `pt run` calls it. What `pt` owns is the parts that were
 
@@ -655,6 +655,22 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
                      f"language is {default!r}: {bad[:3]}")
         io.open(path, "w", encoding="utf-8", newline="").write(html)
         touched.append(fname)
+
+    # robots.txt travels as a template too. A Sitemap line naming someone else's domain is
+    # how a new site begins telling crawlers about the site its template came from, so the
+    # line is filled from site.json, or commented out when the site has no base_url yet.
+    robots = os.path.join(out_dir, "robots.txt")
+    if os.path.exists(robots):
+        text = io.open(robots, encoding="utf-8", newline="").read()
+        if "{{BASE_URL}}" in text:
+            if base:
+                text = text.replace("{{BASE_URL}}", base)
+            else:
+                text = text.replace(
+                    "Sitemap: {{BASE_URL}}/sitemap.xml",
+                    "# Sitemap: set base_url in site.json and an absolute URL appears here")
+            io.open(robots, "w", encoding="utf-8", newline="").write(text)
+            touched.append("robots.txt")
     return touched
 
 def cmd_build(args):

@@ -199,6 +199,9 @@ def main():
                 io.open(os.path.join(site_dir, "rss-feeds.json"), "w", encoding="utf-8",
                         newline="").write(json.dumps(feeds, ensure_ascii=False))
             io.open(os.path.join(shell_dir, "index.html"), "w", encoding="utf-8", newline="").write(shell)
+            io.open(os.path.join(shell_dir, "robots.txt"), "w",
+                    encoding="utf-8", newline="").write(
+                "User-agent: *" + chr(10) + "Sitemap: " + "{{BASE_URL}}" + "/sitemap.xml" + chr(10))
             return ptmod.render_shell(shell_dir, site_cfg, site_dir,
                                       translations_path=os.path.join(shell_dir, "translations.json"))
 
@@ -238,6 +241,21 @@ def main():
         ok("the static shell of an English site holds no Hebrew text",
            not any(("\u0590" <= c <= "\u05FF") for t in text_nodes for c in t),
            [t for t in text_nodes if any(("\u0590" <= c <= "\u05FF") for c in t)][:3])
+
+        rob = io.open(os.path.join(shell_dir, "robots.txt"), encoding="utf-8",
+                        newline="").read()
+        ok("a built robots.txt names the site's own sitemap, taken from site.json",
+           "Sitemap: https://quiet.example/sitemap.xml" in rob,
+           rob.replace(chr(10), " ")[:110])
+        no_base = dict(en_cfg)
+        no_base.pop("base_url")
+        render(no_base)
+        rob2 = io.open(os.path.join(shell_dir, "robots.txt"), encoding="utf-8",
+                        newline="").read()
+        ok("with no base_url the Sitemap line is commented out: no marker left, and no "
+           "borrowing of another site's domain",
+           "{{BASE_URL}}" not in rob2 and "# Sitemap" in rob2,
+           rob2.replace(chr(10), " ")[:150])
 
         nameless = dict(en_cfg)
         nameless["name"] = {}
