@@ -174,10 +174,15 @@ python pt.py wizard --slug my-site --answers answers.json --yes   # the same pat
 ```
 
 Six questions — what the site is about, what to call it, which languages, where it reads from, which
-AI endpoint, whether to do the first run — and then the part nobody wants to do by hand: it finds the
-feeds the publishers you named advertise, adds query feeds built from the subject's own words, uses
-`websearch` if this machine has one, fetches every candidate with the pipeline's own fetcher, and
-proposes trackers from the headlines those sources actually printed. Run here against a real subject
+AI endpoint, whether to do the first run — and then the part nobody wants to do by hand: it searches for
+sources with whatever this machine has (`PT_SEARCH_URL` — a self-hosted metasearch endpoint answering
+JSON, which is SearXNG's shape — beats a `websearch` wrapper on PATH, and a machine with neither is told
+so out loud), finds the feeds the pages it finds advertise, adds query feeds built from the subject's own
+words, fetches every candidate with the pipeline's own fetcher, and proposes trackers from the headlines
+those sources actually printed. The search answer is filtered by class, in front of you: measured on one
+real metasearch answer for a rail-corridor subject — 17 results, 8 of them WhatsApp, Meta and Wikipedia
+links and two PDFs, 6 real trade publishers — so a chat link never eats a discovery slot, and a PDF is
+never fetched on the way to finding a feed. Run here against a real subject
 (“the Eilat freight railway and the customs terminals serving it”) on the local router:
 
 | what it measured | what it decided |
@@ -189,11 +194,13 @@ proposes trackers from the headlines those sources actually printed. Run here ag
 | 5 trackers proposed from 60 fetched headlines | 1 survived the evidence gate, 4 refused with reason |
 | the first run | 35 articles → 4 rows in 24 s, `sites/corridor-monitor/app/data.json` |
 
-What it will not bend, pinned by `tools/check-wizard.py` (52 checks, offline): no scaffold before a
+What it will not bend, pinned by `tools/check-wizard.py` (63 checks, offline): no scaffold before a
 source answers; recency inside the 7-day window a run reads before relevance counts at all; no
 tracker whose keywords appear in no fetched headline; the site's languages checked against the script
-its sources actually write in; a missing required answer stops the run instead of being guessed; and
-no Cloudflare call — publishing needs a KV namespace, a Pages project and a human.
+its sources actually write in; a missing required answer stops the run instead of being guessed; the
+configured search endpoint is the one that runs even when a wrapper sits on PATH; one page per site for
+discovery but a feed found by search is kept as itself; and no Cloudflare call — publishing needs a KV
+namespace, a Pages project and a human.
 
 ### Running the AI Pipeline
 

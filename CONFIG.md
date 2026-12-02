@@ -348,13 +348,28 @@ sources published, writes the site's own `.env`, and stops short of publishing. 
 checkout's `.env` first and the site's after — an endpoint may be shared, a KV namespace may not be —
 and it reads either one with or without `python-dotenv` installed.
 
+**What it searches with.** `PT_SEARCH_URL` in `.env` (or `--search-url` for one run) is a metasearch
+endpoint that answers JSON with `{query}` in the URL — the shape a self-hosted SearXNG answers with
+`format=json`. It needs no vendor key, and it is the only place the wizard sends the subject. A
+`websearch` wrapper on PATH is the fallback, and it loses to a configured endpoint on purpose: a
+configured endpoint is an instruction, a binary on PATH is an accident of installation. With neither, the
+wizard says it looked for both and asks you to name publishers; the query feeds built from the subject's
+words are added either way. Results are filtered by class — sharing link, social profile, video host,
+encyclopedia, forum, document-not-a-page — with the counts printed, because the first real answer
+measured here was 17 results of which 8 were WhatsApp/Meta/Wikipedia links and PDFs and 6 were trade
+publishers. One page per site is kept for discovery; a result that is already a feed is kept as itself,
+which is how a second language edition of a publisher survives.
+
 Two things follow, and neither is enforced in code:
 
 - **one KV namespace per site.** The keys (`data.json`, `events/<id>.json`, `health.json`) carry no
   site prefix, so two sites in one namespace overwrite each other's history. `pt new` writes the
   namespace field empty and comments why.
-- **one AI endpoint, several timers, no scheduler.** The lock lives inside the site directory, so it
-  stops a site racing itself and nothing else. Stagger the daily runs.
+- **one AI endpoint, several sites: queued, not scheduled.** The endpoint queue (`.locks/ai-endpoint-
+  <hash of host>.lock`, keyed by host) lets one site ask the model at a time, and a run whose
+  `endpoint_wait_minutes` budget runs out stops without publishing. Nothing decides *when* sites start,
+  so two timers overlapping by more than the budget still produce a stopped run. Staggering is the beta
+  answer; the queue is what makes an overlap survivable rather than a killed service unit.
 
 What a scaffolded site gets, and what stays the operator's job: `pt new` probes the candidate feeds
 with the pipeline's own fetcher and refuses to create a site whose feeds give nothing, writes

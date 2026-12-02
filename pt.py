@@ -581,6 +581,36 @@ WIZARD_LOCALES = {"en": ("en", "US", "US", "en"), "he": ("he", "IL", "IL", "he")
 # number says what it looks like it says.
 WIZARD_KEEP_ITEM_SHARE = 0.15
 WIZARD_FEED_HINT = re.compile(r"(\.rss$|\.xml$|/feed\b|/rss\b|action/rss)", re.I)
+
+# Hosts that publish no feed a tracker can read, by class so the filter can be argued with. Measured,
+# not guessed: a metasearch for "Red Sea port railway news" returned 17 results, eight of them
+# WhatsApp, Meta and Wikipedia links, and six trade publishers.
+WIZARD_SEARCH_SKIP = {
+    "sharing link": ("web.whatsapp.com", "faq.whatsapp.com", "whatsapp.com", "wa.me"),
+    "social profile": ("facebook.com", "fb.com", "meta.com", "instagram.com", "twitter.com",
+                       "x.com", "tiktok.com", "linkedin.com", "pinterest.com", "t.me",
+                       "telegram.org"),
+    "video host": ("youtube.com", "youtu.be", "vimeo.com", "dailymotion.com"),
+    "encyclopedia": ("wikipedia.org", "wikihow.com", "britannica.com"),
+    "forum": ("reddit.com", "quora.com", "medium.com", "trustpilot.com"),
+}
+
+# A document, not a page: it cannot advertise a feed, and fetching it costs whatever the file weighs.
+# Measured on the first real run of this step — two of the twenty kept URLs were PDFs.
+WIZARD_SEARCH_DOC = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".epub")
+
+
+def _search_noise(host, url=""):
+    """Why a search result is not a publisher, or '' when it may be one."""
+    if not host:
+        return "no host"
+    if url.lower().split("?")[0].endswith(WIZARD_SEARCH_DOC):
+        return "document, not a page"
+    for reason, names in WIZARD_SEARCH_SKIP.items():
+        for n in names:
+            if host == n or host.endswith("." + n):
+                return reason
+    return ""
 def _host_of_url(url):
     from urllib.parse import urlparse
     return (urlparse(str(url)).netloc or str(url)).replace("www.", "")
@@ -591,6 +621,20 @@ def _slugify(text):
 def _title_from_subject(text):
     words = [w for w in re.split(r"[^A-Za-z0-9]+", text or "") if w]
     return " ".join(w[:1].upper() + w[1:] for w in words[:5]).strip()
+def _wizard_search_template(args):
+    """Where the wizard's search comes from. --search-url beats PT_SEARCH_URL, and which one answered
+    is printed, because a run that searched on its own and a run that used a configured endpoint are
+    different facts about the same site."""
+    load_env(quiet=True)
+    tpl = ((getattr(args, "search_url", None) or "").strip()
+           or (os.environ.get("PT_SEARCH_URL") or "").strip())
+    if tpl:
+        print("   search endpoint: " + tpl
+              + ("  (--search-url)" if (getattr(args, "search_url", None) or "").strip()
+                 else "  (PT_SEARCH_URL in the environment)"))
+    return tpl
+
+
 def _wizard_answers(path):
     if not path:
         return {}
@@ -626,39 +670,106 @@ def _wizard_relevance(row, words):
     hits = [s for s in samples if any(x in s for x in words)]
     return round(len(hits) / len(samples), 3), len(hits)
 def _wizard_web_search(queries, limit=6):
-    """Pages and feeds a generic search tool on this machine can find for the subject.
-    The engine ships no search integration and assumes no vendor key. If the operator's machine has a
-    search wrapper on PATH (`websearch`), it is used, and its hits are split into pages worth
-    autodiscovering and URLs that already look like feeds. If it does not, that is said out loud and
-    the operator names publishers instead.
+    """Pages and feeds a search on this machine can find for the subject.
+
+    Two providers, neither needing a vendor key, and the engine never sends the subject anywhere else:
+
+      * `PT_SEARCH_URL` — a metasearch endpoint that answers JSON, which is what a self-hosted SearXNG
+        does with `format=json`. `{query}` in the template is replaced with the query; `--search-url`
+        overrides it for one run.
+      * a `websearch` wrapper on PATH, answering `--json <query> -n <limit>`.
+
+    Which one answered is printed, because "the wizard searched" and "the wizard used the endpoint I
+    configured" are different claims. With neither, that is said out loud and the operator names
+    publishers instead — the query feeds are built either way, since they need no search at all.
+
+    One page per site is kept: a search answer is a sample of a site, and feed discovery starts at a
+    homepage anyway. Hosts that publish no feed a tracker can read are dropped with their reason counted
+    in front of the operator, and listed at the end in case one of them is actually theirs.
     """
     exe = shutil.which("websearch")
-    if not exe:
-        print("  no web search on this machine (looked for `websearch` on PATH) — name publisher "
-              "pages or feeds yourself; the query feeds below are built either way")
+    tpl = (getattr(_wizard_web_search, "url_template", None)
+           or os.environ.get("PT_SEARCH_URL") or "").strip()
+    if tpl and "{query}" not in tpl:
+        print(f"  \u26a0 the search endpoint has no {{query}} placeholder in it, so it is not used: {tpl}")
+        tpl = ""
+    # A configured endpoint is an instruction; a binary on PATH is an accident of installation. The
+    # one that ran is printed either way, because "the wizard searched" is not the claim most people
+    # think they are making.
+    provider = "PT_SEARCH_URL" if tpl else ("websearch (on PATH)" if exe else "")
+    if tpl:
+        exe = None
+    if not provider:
+        print("  no web search on this machine (looked for PT_SEARCH_URL and a `websearch` wrapper on "
+              "PATH) \u2014 name publisher pages or feeds yourself; the query feeds below are built "
+              "either way")
         return [], []
+    print(f"  searching with: {provider}"
+          + (f"  {tpl}" if provider == "PT_SEARCH_URL" else ""))
     pages, feeds = [], []
+    seen_hosts, seen_feeds, dropped = set(), set(), {}
     for q in queries:
+        data = None
         try:
-            p = subprocess.run([exe, "--json", q, "-n", str(limit)], capture_output=True,
-                               text=True, encoding="utf-8", errors="replace", timeout=90)
+            if exe:
+                p = subprocess.run([exe, "--json", q, "-n", str(limit)], capture_output=True,
+                                   text=True, encoding="utf-8", errors="replace", timeout=90)
+                data = json.loads(p.stdout or "{}")
+            else:
+                import urllib.request
+                from urllib.parse import quote as _quote
+                req = urllib.request.Request(
+                    tpl.replace("{query}", _quote(q, safe="")),
+                    headers={"User-Agent": "papertrail pt wizard search",
+                             "Accept": "application/json"})
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    data = json.loads(resp.read().decode("utf-8", "replace"))
         except Exception as e:                                   # noqa: BLE001
-            print(f"  ⚠ search for {q!r} failed: {e}")
+            print(f"  \u26a0 search for {q!r} failed: {type(e).__name__}: {str(e)[:120]}")
             continue
-        try:
-            data = json.loads(p.stdout or "{}")
-        except ValueError:
-            print(f"  ⚠ search for {q!r} did not answer in JSON")
+        if not isinstance(data, dict):
+            print(f"  \u26a0 search for {q!r} did not answer in JSON")
             continue
-        got = 0
-        for r in data.get("results", [])[:limit]:
-            url = (r.get("url") or "").strip()
+        rows = data.get("results") or data.get("web") or []
+        got, this_run = 0, {}
+        p0, f0 = len(pages), len(feeds)          # per-query counts, not running totals
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            url = (r.get("url") or r.get("link") or r.get("href") or "").strip()
             if not url.startswith("http"):
                 continue
-            (feeds if WIZARD_FEED_HINT.search(url) else pages).append(url)
             got += 1
-        print(f"  searched {q!r}: {got} page(s)")
+            host = _host_of_url(url)
+            why = _search_noise(host, url)
+            if why:
+                dropped[why] = dropped.get(why, 0) + 1
+                this_run[why] = this_run.get(why, 0) + 1
+                continue
+            if WIZARD_FEED_HINT.search(url):
+                # Already a feed: no discovery needed, so the per-site rule does not apply to it. This
+                # is where a second language edition of a publisher survives a search answer.
+                if url in seen_feeds:
+                    continue
+                seen_feeds.add(url)
+                feeds.append(url)
+            else:
+                if host in seen_hosts:
+                    continue
+                seen_hosts.add(host)
+                pages.append(url)
+        skipped = sum(this_run.values())
+        print(f"  searched {q!r}: {got} result(s) \u2192 {len(pages) - p0} page(s), "
+              f"{len(feeds) - f0} feed(s) kept"
+              + (f", {skipped} dropped ({', '.join(f'{k}\u00d7{v}' for k, v in
+                                                  sorted(this_run.items(), key=lambda x: -x[1]))})"
+                 if skipped else ""))
+    if dropped:
+        print("  why they were dropped, in case one of those classes is yours: "
+              + ", ".join(f"{k}\u00d7{v}" for k, v in sorted(dropped.items(), key=lambda x: -x[1])))
     return pages, feeds
+
+
 def _wizard_aggregator_feeds(queries, lang):
     """Query feeds from a public news aggregator, built from the subject's own words."""
     from urllib.parse import quote
@@ -806,6 +917,7 @@ def cmd_wizard(args):
                if q.strip()]
     found_pages, found_feeds = [], []
     if not args.no_web:
+        _wizard_web_search.url_template = _wizard_search_template(args)
         found_pages, found_feeds = _wizard_web_search(queries[:2])
     given_hosts = {_host_of_url(u) for u in given_pages}
     # A search hit for a publisher the operator already named is not a new source, and a search
@@ -1467,6 +1579,10 @@ def main():
     p.add_argument("--llama-url", help="the AI endpoint to write into the new site's .env")
     p.add_argument("--template", help="which frontend to copy (default: this checkout's app/)")
     p.add_argument("--no-web", action="store_true", help="do not search the web for sources")
+    p.add_argument("--search-url",
+                   help="a metasearch endpoint that answers JSON, with {query} in it — e.g. "
+                        "https://searx.example/search?q={query}&format=json; PT_SEARCH_URL in .env is "
+                        "the same thing without the flag")
     p.add_argument("--no-search-feeds", action="store_true",
                    help="do not add the aggregator query feeds built from the subject's words")
     p.add_argument("--no-probe", action="store_true", help="do not fetch the candidates first")

@@ -206,6 +206,7 @@ PATHS = {"/": PAGE_ADVERTISING_A_FEED,
          "/weather/rss": WEATHER_RSS}
 
 ASKED = {"chat": 0}
+REQUESTS = {}                                   # every path the fixture server was actually asked for
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -220,8 +221,35 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def _search_results(self):
+        """A metasearch answer in the shape a self-hosted SearXNG answers with: {"results": [{"url"}]}.
+
+        The mix is not decorative. It is the mix a real search for "Red Sea port railway news" produced
+        on the operator's own SearXNG: two pages from one real publisher, an encyclopedia entry, a
+        WhatsApp link, and two PDFs — alongside a feed-shaped URL and a direct link to a feed. What the
+        wizard does with this answer is the whole difference between a site with six trackers' worth of
+        sources and a site built on a chat link.
+        """
+        p = self.server.server_address[1]
+        return {"query": "corridor freight", "results": [
+            {"title": "Regional Desk — corridor coverage", "url": f"http://127.0.0.1:{p}/"},
+            {"title": "A Regional Desk article", "url": f"http://127.0.0.1:{p}/press"},
+            {"title": "The corridor blog, in RSS", "url": f"http://127.0.0.1:{p}/hebrew/rss"},
+            {"title": "Encyclopedia entry about corridors",
+             "url": "https://en.wikipedia.org/wiki/Transport_corridor"},
+            {"title": "A group discussing the corridor", "url": "https://web.whatsapp.com/corridor"},
+            {"title": "An academic study of the corridor", "url": f"http://127.0.0.1:{p}/study.pdf"},
+            {"title": "The ministry's full report",
+             "url": "https://transport.example.org/reports/eilat_train.pdf"},
+        ]}
+
     def do_GET(self):
         path = self.path.split("?")[0]
+        REQUESTS[path] = REQUESTS.get(path, 0) + 1
+        if path == "/search":
+            return self._send(json.dumps(self._search_results()), "application/json")
+        if path == "/study.pdf":
+            return self._send("%PDF-1.4 a report nobody should fetch to find a feed", "application/pdf")
         if path == "/v1/models":
             return self._send(json.dumps({"data": [{"id": "stub-model"}]}), "application/json")
         if path in PATHS:
@@ -556,6 +584,57 @@ def main():
     feeds_g = json.load(io.open(os.path.join(clone, "sites", "wizg", "rss-feeds.json"), encoding="utf-8"))
     check("a source chosen by number is the one that was written, exactly",
           len(feeds_g) == 1 and feeds_g[0][1].endswith("/transport/rss"), feeds_g)
+
+    print("\nK. the wizard searches for sources, and says what it searched with")
+    k = answer_file("k", {"subject": "corridor freight and customs", "urls": [],
+                          "queries": ["corridor freight"], "keep": "all",
+                          "base_url": "https://wizk.example", "search_feeds": False})
+    rc_k, out_k = pt(clone, "wizard", "--slug", "wizk", "--answers", k,
+                     "--search-url", f"{root}/search?q={{query}}&format=json",
+                     "--no-search-feeds", "--skip-run")
+    check("the searched sources got the site to a payload-worthy set of feeds", rc_k == 0,
+          [ln.strip() for ln in out_k.splitlines() if "⚠" in ln][:4])
+    check("the endpoint the operator pointed at is named, and named as the thing that ran",
+          "search endpoint:" in out_k and "(--search-url)" in out_k
+          and "searching with: PT_SEARCH_URL" in out_k,
+          [ln.strip() for ln in out_k.splitlines() if "search" in ln.lower()][:3])
+    check("a wrapper on PATH does not quietly replace a configured endpoint",
+          "searching with: websearch" not in out_k,
+          [ln.strip() for ln in out_k.splitlines() if "searching with" in ln][:2])
+    check("one page per site, because a search hit is a sample of a site and discovery starts downstairs",
+          "advertised by 1 page(s)" in out_k,
+          [ln.strip() for ln in out_k.splitlines() if "advertised by" in ln][:1])
+    check("the classes it threw away are counted out loud, with the reason as a class",
+          "why they were dropped" in out_k and "encyclopedia" in out_k and "sharing link" in out_k
+          and f"document, not a page{chr(215)}2" in out_k,
+          [ln.strip() for ln in out_k.splitlines() if "dropped" in ln][:3])
+    feeds_k = json.load(io.open(os.path.join(clone, "sites", "wizk", "rss-feeds.json"),
+                                encoding="utf-8"))
+    urls_k = [x[1] for x in feeds_k]
+    check("the publisher found by search reached the site through its advertised feed",
+          any(u.endswith("/rss.xml") for u in urls_k), urls_k)
+    check("a search hit that is already a feed is used as one, not re-discovered",
+          any(u.endswith("/hebrew/rss") for u in urls_k), urls_k)
+    check("a PDF is never fetched on the way to finding a feed",
+          REQUESTS.get("/study.pdf", 0) == 0, f"requests for /study.pdf: {REQUESTS.get('/study.pdf', 0)}")
+    check("and the noise never reaches the site's source list",
+          not any("example.org" in u or "whatsapp" in u or "wikipedia" in u for u in urls_k), urls_k)
+
+    print("\nL. a machine with no search at all is told so, and the wizard keeps working")
+    l_ans = answer_file("l", {"subject": "corridor freight and customs",
+                              "urls": [f"{root}/rss.xml"], "queries": ["corridor freight"],
+                              "keep": "all", "base_url": "https://wizl.example"})
+    rc_l, out_l = pt(clone, "wizard", "--slug", "wizl", "--answers", l_ans, "--no-search-feeds",
+                     "--skip-run", env={"PATH": ""})
+    check("it says there is no search, and says what it looked for",
+          "no web search on this machine" in out_l and "PT_SEARCH_URL" in out_l
+          and "websearch" in out_l,
+          [ln.strip() for ln in out_l.splitlines() if "no web search" in ln][:1])
+    check("and the run is not stopped by it: the named publisher still becomes the site's source",
+          rc_l == 0 and any(u.endswith("/rss.xml") for u in
+                            [x[1] for x in json.load(io.open(
+                                os.path.join(clone, "sites", "wizl", "rss-feeds.json"),
+                                encoding="utf-8"))]), f"exit {rc_l}")
 
     srv.shutdown()
     shutil.rmtree(base, ignore_errors=True)
