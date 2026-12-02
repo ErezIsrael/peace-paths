@@ -441,6 +441,7 @@ def main():
         ok("the throwaway site is built before it can be served", built.returncode == 0,
            (built.stdout + built.stderr).strip()[:120])
         print("\npt serve answers on a port, for the site it was told to serve")
+        SITE_PUB = os.path.join(ROOT, "sites", SLUG, "public")
         import socket
         probe = socket.socket()
         probe.bind(("127.0.0.1", 0))
@@ -482,6 +483,18 @@ def main():
             c_missing, b_missing = ask("/nothing-at-all-here")
             c_fn, b_fn = ask("/sitemap.xml")
             c_q, b_q = ask("/?cb=check")
+            # Which process answered? A preview that cannot say is a preview that a stale server can
+            # satisfy: eleven leftover servers on this machine once answered a probe of a tree that had
+            # not been built, and the round read as four regressed fixes.
+            who = ""
+            try:
+                import urllib.request
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
+                    who = r.headers.get("X-Papertrail-Preview", "")
+            except Exception:
+                who = ""
+            # While this server holds the port, another preview asked for the same port must refuse.
+            busy = run("serve", "--site", SLUG, "--port", str(port))
         finally:
             proc.terminate()
             try:
@@ -505,6 +518,13 @@ def main():
            and "render-pages" in (b_fn or ""), f"status {c_fn}: {(b_fn or '')[:120]}")
         ok("a query string is not part of a filename", c_q == 200 and len(b_q) == len(body),
            f"status {c_q}: {len(b_q)}B vs {len(body)}B")
+        ok("every response says which tree it serves and which process is answering",
+           bool(who) and os.path.normcase(SITE_PUB) in os.path.normcase(who) and "#" in who,
+           f"X-Papertrail-Preview: {who[:120] or 'absent'}")
+        ok("a preview asked for a port somebody else holds refuses, instead of binding and serving nothing",
+           busy.returncode != 0 and ("already held" in (busy.stdout + busy.stderr)
+                                     or "another process" in (busy.stdout + busy.stderr)),
+           (busy.stdout + busy.stderr).strip()[-150:])
         r2 = run("serve", "--site", SLUG, "--port", str(port), "--out", "nope-missing")
         ok("an unbuilt tree is refused with the command that would build it",
            r2.returncode != 0 and "pt build" in (r2.stdout + r2.stderr),

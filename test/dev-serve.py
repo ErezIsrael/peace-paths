@@ -29,6 +29,14 @@ if sys.platform == "win32":
         import io
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 
+# A preview server that buffers its own banner is a preview that looks dead to whoever started it: the
+# prints sit in the buffer until the process exits, and for a server that is never. Four probes on this
+# machine were misread that way — the log looked empty, so a working server was assumed broken.
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+except AttributeError:
+    pass
+
 # The port comes from whoever starts this server, not from this file: `pt serve --port N` sets
 # PT_PORT (and, for one release, the older PP_PORT), and `--port N` works when it is started by
 # hand. Before this every invocation bound 8766 whatever it was asked for, so a second site's
@@ -314,6 +322,12 @@ def load_data():
         return None
 
 # ── HTTP Handler ───────────────────────────────────────
+# What every response from this server says about itself: which tree it serves, and which process is
+# answering. A probe that cannot tell which server replied is a probe that can be satisfied by a stale
+# one, and on this machine that has already happened.
+PREVIEW_ID = ""
+
+
 class TestHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, directory=None, **kwargs):
         super().__init__(*args, directory=str(SERVE_DIR), **kwargs)
@@ -326,7 +340,18 @@ class TestHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        if PREVIEW_ID:
+            self.send_header("X-Papertrail-Preview", PREVIEW_ID)
+
     def do_GET(self):
+        if self.path.split("?")[0] == "/__preview_claim__":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         # Proxy /data.json → serve raw file (fast, no JSON parse/dump)
         if self.path == "/data.json":
             if DATA_SOURCE.exists():
@@ -696,7 +721,25 @@ def data_watch():
             pass
 
 # ── Main ───────────────────────────────────────────────
+def _claims_this_port(port, token):
+    """Ask the port who is answering, and require the answer to be this process. Binding is not proof:
+    on Windows a second socket can bind a port another process is listening on."""
+    import urllib.error
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/__preview_claim__", timeout=4) as r:
+            return r.headers.get("X-Papertrail-Preview", "") == token
+    except Exception:
+        return False
+
+
+class PreviewServer(http.server.ThreadingHTTPServer):
+    # The default (True) lets this bind a port another process is already listening on, on win32.
+    allow_reuse_address = False
+
+
 if __name__ == "__main__":
+    PREVIEW_ID = f"{os.path.abspath(SERVE_DIR)}#{os.getpid()}"
     print(f"\n  local preview on http://localhost:{PORT}")
     print(f"  Data source: {DATA_SOURCE}")
     print(f"  Frontend: {SERVE_DIR}")
@@ -705,9 +748,24 @@ if __name__ == "__main__":
     # Start data watcher
     threading.Thread(target=data_watch, daemon=True).start()
 
-    server = http.server.ThreadingHTTPServer(("localhost", PORT), TestHandler)
     try:
-        server.serve_forever()
+        server = PreviewServer(("localhost", PORT), TestHandler)
+    except OSError as exc:
+        sys.exit(f"\u274c port {PORT} is already held by another process ({exc}). This preview would have "
+                 f"served {SERVE_DIR}, but a request to that port is answered by whoever holds it. "
+                 "Choose another port with --port, or stop the process that is listening.")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    if not _claims_this_port(PORT, PREVIEW_ID):
+        server.shutdown()
+        server.server_close()
+        sys.exit(f"\u274c something else answers on port {PORT} even though this process bound it. The "
+                 f"preview of {SERVE_DIR} did not start; that port belongs to another process. Choose "
+                 "another port with --port.")
+    print(f"  \u2713 this process owns port {PORT}; every response names the tree it serves "
+          f"({os.path.basename(os.path.abspath(SERVE_DIR))})")
+    try:
+        threading.Event().wait()
     except KeyboardInterrupt:
         print("\n  [test] Stopping...")
+        server.shutdown()
         server.server_close()
