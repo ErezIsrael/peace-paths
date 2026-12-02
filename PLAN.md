@@ -9,7 +9,9 @@ The plan above assumed one repository holding the engine and every site, with on
 re-pointed at a new output directory (M2). That cutover is **cancelled**, because two repositories
 make it unnecessary and remove a cap the monorepo would have hit:
 
-- **`ErezIsrael/papertrail`** — the engine. Generic pipeline, `pt`, the Pages Functions, the checkers,
+- **`ErezIsrael/papertrail`** — the engine. **Published 2026-12-03**: public, `main`, tagged
+  `v0.1.0`, and an anonymous clone of it runs the whole offline battery green (10 passed,
+  4 skipped) and serves a page from four copied `.example` files. Generic pipeline, `pt`, the Pages Functions, the checkers,
   the `.example` config files, `CONTRACT.md`, `docs/invariants.md`, the README. No corpus, no
   fixtures, no site frontend brand, no deployment of its own.
 - **`ErezIsrael/peace-paths`** (this repository, unchanged) — one deployment: its config, its corpus

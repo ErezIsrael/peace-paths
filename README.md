@@ -60,8 +60,9 @@ goes stale and a rule does not.
 ## This repository is one deployment; the engine is a separate project
 
 The machinery here (pipeline, `pt`, Pages Functions, checkers) is **papertrail**, generic on
-purpose: a site is its config files, not its code. The engine is published separately as
-`ErezIsrael/papertrail` and reaches a site as a pinned copy. `tools/papertrail-export.py` builds
+purpose: a site is its config files, not its code. The engine lives in its own public
+repository — <https://github.com/ErezIsrael/papertrail>, tagged `v0.1.0` — and reaches a site
+as a pinned copy, never fetched at runtime. `tools/papertrail-export.py` builds
 that copy and prints what left verbatim, what left transformed (the HTML shell becomes markers a
 build fills from `site.json`), and what stayed here with a reason — this site's frontend brand, its
 corpus fixtures, its diary, its deployment scripts.
