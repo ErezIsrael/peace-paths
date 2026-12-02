@@ -137,12 +137,16 @@ except ImportError:
 # UTF-8 once, here, rather than at each print.
 for _stream in (sys.stdout, sys.stderr):
     try:
-        _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        # line_buffering, not just the codec. A service run writes to a log file, where stdout is
+        # block-buffered: the whole run's progress sat in a 4 KB buffer and appeared only when the
+        # process exited, so a live run looked dead and a finished one looked like it had died at the
+        # end. Measured while proving the endpoint queue: a run mid-fetch printed nothing for minutes.
+        _stream.reconfigure(encoding="utf-8", errors="backslashreplace", line_buffering=True)
     except (AttributeError, ValueError):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.1-protocol-not-vocabulary"
+SCRIPT_VERSION = "3.14.2-a-waiting-run-says-it-is-waiting"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -850,16 +854,28 @@ def acquire_endpoint_lock(mode):
                 return True
         elif holder != {}:
             quiet = time.time() - float(holder.get("heartbeat_at") or 0)
-            if quiet > ENDPOINT_STALE_SECONDS:
+            # A heartbeat that is fresh proves the *code* is alive only if the *process* is. A run killed
+            # mid-classification — a service timeout, a laptop lid, an operator's Ctrl-C — leaves a claim
+            # whose heartbeat is minutes old, and the stale window is 15 minutes: every other site on the
+            # machine waits that long for a model that is standing idle. Measured: a holder whose process
+            # had been terminated left a claimant politely waiting, saying "busy".
+            gone = holder.get("pid") and not _pid_alive(int(holder.get("pid")))
+            if gone or quiet > ENDPOINT_STALE_SECONDS:
                 took = {"pid": holder.get("pid"), "site": holder.get("site"),
                         "stage": holder.get("stage"), "quietForSeconds": int(quiet)}
                 mine["tookOverFrom"] = took
                 if _endpoint_write(path, mine):
                     _ENDPOINT_LOCK_PATH = path
                     _ENDPOINT_STATS["tookOverFrom"] = took
-                    print(f"  \U0001f513 the endpoint queue has been quiet for {int(quiet / 60)} min "
-                          f"(holder {took['site'] or '?'} pid {took['pid'] or '?'}, stage "
-                          f"{took['stage'] or '?'}) \u2014 taking it over")
+                    if gone:
+                        print(f"  \U0001f513 the holder's process is gone (pid {took['pid'] or '?'}, "
+                              f"{took['site'] or '?'} was at stage {took['stage'] or '?'}, last heartbeat "
+                              f"{int(quiet)}s ago) \u2014 the model is idle, so the queue is taken over "
+                              "without waiting for the stale window")
+                    else:
+                        print(f"  \U0001f513 the endpoint queue has been quiet for {int(quiet / 60)} min "
+                              f"(holder {took['site'] or '?'} pid {took['pid'] or '?'}, stage "
+                              f"{took['stage'] or '?'}) \u2014 taking it over")
                     _endpoint_hint_write()
                     _endpoint_warn_other_checkouts()
                     return True
@@ -875,6 +891,11 @@ def acquire_endpoint_lock(mode):
                           f"(pid {b['pid']}, {b['mode'] or '?'}, stage {b['stage'] or '?'}, "
                           f"{_fmt_secs(b['holdingForSeconds'])} in). Waiting up to "
                           f"{ENDPOINT_WAIT_MINUTES} min rather than crowding in.")
+                    # A run waiting at the model is the one moment its own lock looks most like a stuck
+                    # fetch, because the stage in the file is still "fetching_rss". Name the real state,
+                    # and say who else is at this endpoint while the operator is reading this.
+                    _write_heartbeat(os.getpid(), mode, "queued_for_endpoint")
+                    _endpoint_warn_other_checkouts()
         if waited >= budget:
             _ENDPOINT_STATS["timedOut"] = True
             _ENDPOINT_STATS["waitedSeconds"] = waited
@@ -882,6 +903,12 @@ def acquire_endpoint_lock(mode):
         time.sleep(ENDPOINT_POLL_SECONDS)
         waited += ENDPOINT_POLL_SECONDS
         _ENDPOINT_STATS["waitedSeconds"] = waited
+        # keep this run's own lock alive: the fetch stage it last recorded is minutes old by now, and a
+        # waiting run must not look like a dead one to --status, to the next run, or to a stale-lock check
+        try:
+            _write_heartbeat(os.getpid(), mode, "queued_for_endpoint")
+        except Exception:                                       # noqa: BLE001
+            pass
 
 
 def release_endpoint_lock():
@@ -930,7 +957,15 @@ def endpoint_status_lines():
             out.append(f"  {name}: unreadable \u2014 a site is waiting rather than assuming it is free")
             continue
         quiet = int(time.time() - float(holder.get("heartbeat_at") or 0))
-        state = "STALE" if quiet > ENDPOINT_STALE_SECONDS else "active"
+        # "active" is a claim about a process, so it is answered by the process, not only by the age of
+        # its last heartbeat: a killed run looks active for the whole stale window otherwise, and an
+        # operator reading --status is told the model is busy when it is idle.
+        state = "process gone"
+        try:
+            if holder.get("pid") and _pid_alive(int(holder.get("pid"))):
+                state = "STALE" if quiet > ENDPOINT_STALE_SECONDS else "active"
+        except (TypeError, ValueError):
+            state = "STALE" if quiet > ENDPOINT_STALE_SECONDS else "active"
         out.append(f"  {holder.get('site') or '?'} holds the queue for {holder.get('url') or '?'} "
                    f"(pid {holder.get('pid')}, {holder.get('mode') or '?'}, "
                    f"stage {holder.get('stage') or '?'}, {_fmt_secs(time.time() - float(holder.get('started_at') or time.time()))} in, "
@@ -1845,12 +1880,25 @@ def load_prompts():
 # ═══════════════════════════════════════════════════════════════════════
 
 def _write_heartbeat(pid, mode, stage=""):
-    """Write heartbeat data to lock file so other processes can check status."""
+    """Write heartbeat data to lock file so other processes can check status.
+
+    `started_at` survives while the same pid holds the lock. Overwriting it made --status report a run
+    that had been going 20 minutes as "0m12s in", which is the number an operator uses to decide whether
+    a run is slow or merely long.
+    """
+    started = time.time()
+    try:
+        with open(LOCK_FILE, encoding="utf-8") as f:
+            prev = json.load(f) or {}
+        if prev.get("pid") == pid and prev.get("started_at"):
+            started = float(prev["started_at"])
+    except Exception:
+        pass
     data = {
         "pid": pid,
         "mode": mode,
         "stage": stage,
-        "started_at": time.time(),
+        "started_at": started,
         "heartbeat_at": time.time(),
     }
     try:

@@ -110,6 +110,7 @@ if got:
     print("STAGE=%s" % seen.get("stage"), flush=True)
     m.release_endpoint_lock()
 st = m._ENDPOINT_STATS
+print("TOOK=%s" % json.dumps(st.get("tookOverFrom") or {}), flush=True)
 print("STATS=%s" % json.dumps({"waited": st["waitedSeconds"], "contended": st["contended"],
                                "timedOut": st["timedOut"], "queued": st["queued"],
                                "disabled": st["disabled"], "heldByUs": bool(m._ENDPOINT_LOCK_PATH)}),
@@ -206,7 +207,11 @@ def main():
 
     print("\nB. the wait budget is a decision, and it is configuration")
     default_wait = mod.ENDPOINT_WAIT_MINUTES
-    planted = {"url": url, "site": "neighbour-site", "pid": 999999, "mode": "fast",
+    # The holder has to be a process that is actually running. "Busy" and "gone" are different states in
+    # the engine now, and a planted pid that never existed measures the wrong one — a check that passes
+    # off a nonexistent pid is a check that stops meaning anything when the engine learns to tell.
+    holderB = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(240)"])
+    planted = {"url": url, "site": "neighbour-site", "pid": holderB.pid, "mode": "fast",
                "stage": "narratives", "started_at": time.time() - 30,
                "heartbeat_at": time.time()}
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -243,6 +248,11 @@ def main():
        "quiet for" in said and "narratives" in said,
        next((l.strip() for l in said.splitlines() if "quiet for" in l), "no takeover line")[:140])
     mod.release_endpoint_lock()
+    holderB.terminate()
+    try:
+        holderB.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        holderB.kill()
 
     print("\nD. an operator can switch the queue off, and the site has to say so")
     off = run_child(child, url, "1", "5", "1", os.path.join(ROOT, "ai-analyze-prod.py"),
@@ -592,6 +602,57 @@ def main():
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+    # ── J. a holder whose process is gone is not busy ───────────────────
+    print("\nJ. a claim left by a dead process is taken over, not waited for")
+    port4 = free_port()
+    url4 = f"http://127.0.0.1:{port4}/v1"
+    j_dir = os.path.join(TMP, "j-queue")
+    saved_lockdir = os.environ.get("PT_ENDPOINT_LOCK_DIR")
+    os.environ["PT_ENDPOINT_LOCK_DIR"] = j_dir      # plant and claim must be told the same thing
+    try:
+        modJ = load_module(url4)
+        p4 = modJ.endpoint_lock_path()
+        ok("this section's plant and its claimant read the same queue file",
+           os.path.normcase(os.path.dirname(p4)) == os.path.normcase(j_dir), p4)
+        gone = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.2)"])
+        gone.wait()
+        fresh_planted = {"url": url4, "site": "crashed-neighbour", "pid": gone.pid, "mode": "daily",
+                         "stage": "classifying", "started_at": time.time() - 40,
+                         "heartbeat_at": time.time()}      # deliberately FRESH: only the process died
+        os.makedirs(os.path.dirname(p4), exist_ok=True)
+        json.dump(fresh_planted, io.open(p4, "w", encoding="utf-8"))
+        ok("the engine agrees that that process is not running", not modJ._pid_alive(gone.pid),
+           f"pid {gone.pid}, heartbeat 0s ago, stale window {modJ.ENDPOINT_STALE_SECONDS}s")
+        started = time.time()
+        took = run_child(child, url4, "0", "8", "1", PIPE, timeout=180)
+        waited = time.time() - started
+        ok("the queue is taken over at once instead of after the 15-minute stale window",
+           "ACQUIRED=True" in took.stdout and waited < 60 and "process is gone" in took.stdout,
+           f"{waited:.1f}s to acquire; the stale window is {modJ.ENDPOINT_STALE_SECONDS}s")
+        ok("and the takeover names the crashed holder and the stage it never came back from",
+           "crashed-neighbour" in took.stdout and "classifying" in took.stdout,
+           next((l.strip()[:170] for l in took.stdout.splitlines() if "process is gone" in l),
+                "not said"))
+        took_line = next((l for l in took.stdout.splitlines() if l.startswith("TOOK=")), "")
+        ok("the takeover is recorded in the run's own account of the queue",
+           "crashed-neighbour" in took_line and "classifying" in took_line
+           and f'"pid": {gone.pid}' in took_line,
+           took_line[:150] or "the child printed no TOOK= line")
+        json.dump(dict(fresh_planted, heartbeat_at=time.time()), io.open(p4, "w", encoding="utf-8"))
+        dead_status = subprocess.run([sys.executable, PIPE, "--status"], capture_output=True, text=True,
+                                     encoding="utf-8", errors="replace", cwd=ROOT, timeout=120,
+                                     env=dict(os.environ, LLAMA_CPP_URL=url4, PT_DOTENV="off"))
+        ok("--status says \"process gone\" for a claim whose process exited, rather than \"active\"",
+           "process gone" in dead_status.stdout and "crashed-neighbour" in dead_status.stdout
+           and "active)" not in dead_status.stdout,
+           next((l.strip()[:170] for l in dead_status.stdout.splitlines()
+                 if "crashed-neighbour" in l), "not reported"))
+    finally:
+        if saved_lockdir is None:
+            os.environ.pop("PT_ENDPOINT_LOCK_DIR", None)
+        else:
+            os.environ["PT_ENDPOINT_LOCK_DIR"] = saved_lockdir
 
     shutil.rmtree(TMP, ignore_errors=True)
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")

@@ -498,15 +498,26 @@ def main():
             io.open(m, "w", encoding="utf-8").write(msg)
             # A first commit needs an identity, and this machine keeps it per repository rather than
             # globally. Take it from the repository the engine came from, say whose name is being used,
-            # and do not write it into the new repository's config: that stays the operator's choice.
+            # and write it into the new repository's LOCAL config. Leaving it out was meant to keep the
+            # choice the operator's; in practice the next commit fails with "Author identity unknown"
+            # on exactly the machines that have no global identity, which is the machine a stranger on
+            # this path is most likely to be. A visible local default they can change beats that.
             ident = []
             for where in (src_of_engine, ROOT):
                 nm = run(["git", "config", "user.name"], cwd=where).stdout.strip()
                 em = run(["git", "config", "user.email"], cwd=where).stdout.strip()
                 if nm and em:
-                    ident = ["-c", f"user.name={nm}", "-c", f"user.email={em}"]
-                    print(f"  first commit authored as {nm} <{em}> — the identity configured in "
-                          f"{where}; nothing was written into the new repository's config")
+                    a = run(["git", "config", "user.name", nm], cwd=dest, capture=True)
+                    b = run(["git", "config", "user.email", em], cwd=dest, capture=True)
+                    if a.returncode == 0 and b.returncode == 0:
+                        print(f"  first commit authored as {nm} <{em}> — the identity configured in "
+                              f"{where}, written into this repository's local config. Change it with "
+                              f"`git -C {dest} config user.name ...`")
+                    else:
+                        ident = ["-c", f"user.name={nm}", "-c", f"user.email={em}"]
+                        print(f"  first commit authored as {nm} <{em}> — the identity configured in "
+                              f"{where}; this repository has no local identity, so set one before the "
+                              "next commit")
                     break
             c = run(["git"] + ident + ["commit", "-F", m, "-q"], cwd=dest, capture=True)
             if c.returncode != 0:
