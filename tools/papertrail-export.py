@@ -1,0 +1,353 @@
+"""Build the papertrail engine tree out of this repository.
+
+Why a script and not a folder copy: the seam between the engine and this deployment has to be
+reproducible and reviewable. Anything that leaves with the engine is listed here, anything that
+stays is listed with a reason, and the handful of files that leave *changed* (the HTML shell becomes
+a template) are transformed here, so a reader can see exactly what was genericised rather than
+trusting a memory.
+
+    python tools/papertrail-export.py --dest ../papertrail [--fixtures real]
+
+What the engine takes: the pipeline, the front door, the Cloudflare Functions, the checkers, the
+example config files (which are tested, not documentation), the local dev server, the contract and
+the invariants.
+
+What stays here: this site's frontend brand, its corpus fixtures, its diary (the audit log), its
+deployment helpers, and anything naming this deployment.
+"""
+import argparse
+import io
+import json
+import os
+import shutil
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# ── what leaves, verbatim
+ENGINE_FILES = [
+    ".env.example", ".gitignore", "LICENSE",
+    "ai-analyze-prod.py", "pt.py",
+    "categories.example.json", "prompts.example.json", "rss-feeds.example.json",
+    "site.example.json", "source-profiles.example.json", "stakeholders.example.json",
+    "taxonomy.example.json", "vocabulary.example.json", "wrangler.example.toml",
+]
+ENGINE_DIRS = ["functions", "tools"]           # minus the EXCLUDE entries below
+EXCLUDE = {
+    "tools/build-og.py": "draws this site's social card: its brand, its colours, its source count",
+    "tools/build-fonts.py": "subsets the fonts this site chose; a site picks its own typefaces",
+    "engine/docs/m2-cutover.md": "one deployment's Cloudflare runbook, with its project name in it",
+    "admin/index.html": "the admin panel is being rebuilt against the engine (PLAN M6); not shippable",
+    "app/og.png": "this site's social card image",
+    "app/index.html": "transformed into a template, see TRANSFORMS",
+    "app/404.html": "transformed into a template, see TRANSFORMS",
+    "app/translations.json": "two values name this site; genericised in the export",
+    "assets": "README art and full TTF sources for this site's typefaces",
+    "tests/fixtures": "1 MB of this site's real corpus — headlines, trackers, sources. The engine "
+                      "ships no corpus; a site keeps its own fixtures next to its config",
+    "start-updates.sh": "systemd unit names for this deployment",
+    "stop-updates.sh": "systemd unit names for this deployment",
+    "sync-local-config.sh": "copies this deployment's local config between laptop and server",
+    "AUDIT-2026-11.md": "this site's diary, not the engine's",
+    "PLAN.md": "the engine roadmap moves to the engine repo; this copy tracks this site",
+    "AGENTS.md": "instructions for working on this deployment",
+    "README.md": "this site's README; the engine's is written for the engine",
+}
+
+# ── what leaves changed: the HTML shell becomes a template
+BRAND_COMMENT = """    <!-- Brand and social preview tags are the one place this file still carries the site's own
+         identity, and deliberately so: a crawler that does not run JavaScript must read the real
+         name here, and app.js overwrites it from the payload's `meta` the moment data arrives. When
+         the frontend is generated from the engine template, `pt publish` substitutes these tags from
+         site.json instead of leaving a placeholder for JavaScript to fix. -->"""
+TEMPLATE_COMMENT = """    <!-- Identity lives in site.json. `pt build` substitutes these markers into static HTML before
+         a deploy, because a crawler that does not run JavaScript has to read the real name here —
+         leaving a placeholder for the browser to fix is how a site starts lying to search engines. -->"""
+
+INDEX_MARKERS = [
+    ('<html lang="he" dir="rtl">', '<html lang="{{LANG}}" dir="{{DIR}}">'),
+    (BRAND_COMMENT, TEMPLATE_COMMENT),
+    ("<title>Peace Paths — נתיבי השלום</title>", "<title>{{SITE_TITLE}}</title>"),
+    ('content="מעקב אחרי יוזמות שלום קונקרטיות במזרח התיכון: מה קרה השבוע, לאן הגיעו, ומה הצעד הבא. '
+     'Tracking concrete peace initiatives in the Middle East with layered narratives."',
+     'content="{{DESCRIPTION}}"'),
+    ('<meta property="og:site_name" content="Peace Paths">',
+     '<meta property="og:site_name" content="{{SITE_NAME}}">'),
+    ('<meta property="og:title" content="Peace Paths — נתיבי השלום">',
+     '<meta property="og:title" content="{{SITE_TITLE}}">'),
+    ('<meta property="og:description" content="מעקב אחרי יוזמות שלום קונקרטיות במזרח התיכון — מה התקדם השבוע, באיזה שלב נמצא כל מהלך, ומה הצעד הבא.">',
+     '<meta property="og:description" content="{{DESCRIPTION}}">'),
+    ('<meta property="og:image" content="https://peace-paths.pages.dev/og.png">',
+     '<meta property="og:image" content="{{BASE_URL}}/og.png">'),
+    ('<meta property="og:locale" content="he_IL">\n    <meta property="og:locale:alternate" content="en_US">\n    <meta property="og:locale:alternate" content="ar">',
+     '<meta property="og:locale" content="{{OG_LOCALE}}">\n    {{OG_LOCALE_ALTERNATES}}'),
+    ('<meta name="twitter:title" content="Peace Paths — נתיבי השלום">',
+     '<meta name="twitter:title" content="{{SITE_TITLE}}">'),
+    ('<meta name="twitter:description" content="מעקב אחרי יוזמות שלום קונקרטיות במזרח התיכון — מה התקדם השבוע, באיזה שלב נמצא כל מהלך, ומה הצעד הבא.">',
+     '<meta name="twitter:description" content="{{DESCRIPTION}}">'),
+    ('<meta name="twitter:image" content="https://peace-paths.pages.dev/og.png">',
+     '<meta name="twitter:image" content="{{BASE_URL}}/og.png">'),
+    ('    <script type="application/ld+json">\n    {"@context":"https://schema.org","@type":"WebSite"'
+     'PLACEHOLDER', None),   # never used; kept out to avoid a silent near-miss
+]
+
+JSONLD_START = '    <script type="application/ld+json">'
+JSONLD_END = '    </script>'
+
+TAIL_MARKERS = [
+    ('<link rel="preload" href="./fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>',
+     '{{FONT_PRELOAD}}'),
+    ('class="skip-link">דלגו לפתרונות<', 'class="skip-link">{{T:skipToContent}}<'),
+    ('aria-label="Peace Paths"', 'aria-label="{{SITE_NAME}}"'),
+    ('<span id="logoText">Peace Paths</span>', '<span id="logoText">{{SITE_NAME}}</span>'),
+    ('<div class="tagline" id="taglineText">לאן מכוונות מאמצי השלום</div>',
+     '<div class="tagline" id="taglineText">{{SITE_TAGLINE}}</div>'),
+    ('title="מצב כהה/בהיר"', 'title="{{T:darkMode}}"'),
+    ('ℹ איך זה עובד', 'ℹ {{T:howItWorks}}'),
+    ('title="התעדכן אוטומטי כל 15 דקות"', 'title="{{T:autoRefresh}}"'),
+    ('<span class="live-dot"></span>פעילות אחרונה<', '<span class="live-dot"></span>{{T:recentActivity}}<'),
+    ('<div class="section-header">פתרונות</div>', '<div class="section-header">{{T:solutions}}</div>'),
+    ('class="section-header collapsible-toggle quiet-header" id="quietTracksHeader" type="button">מהלכים ללא התפתחויות חדשות<',
+     'class="section-header collapsible-toggle quiet-header" id="quietTracksHeader" type="button">{{T:quietTracks}}<'),
+    ('<p>Peace Paths הוא פרויקט ניסיוני למטרות מידע בלבד.</p>', '<p>{{T:footerDisclaimer}}</p>'),
+    ('<p>נתונים מ-<span id="feedCount">72</span> מקורות RSS · סיווג בעזרת AI</p>',
+     '<p>{{T:footerDataBefore}}<span id="feedCount">{{FEED_COUNT}}</span> {{T:footerDataAfter}}</p>'),
+    ('<p>ההערכות הן אלגוריתמיות, לא תחזיות.</p>', '<p>{{T:footerAlgorithmic}}</p>'),
+    ('<button class="modal-close" id="modalClose">סגור</button>',
+     '<button class="modal-close" id="modalClose">{{T:close}}</button>'),
+]
+
+FOOTER_NAV_START = '            <nav class="footer-links" aria-label="Footer links">'
+FOOTER_NAV_END = '            </nav>'
+
+NOTFOUND_MARKERS = [
+    ('<html lang="he" dir="rtl">', '<html lang="{{LANG}}" dir="{{DIR}}">'),
+    ("<title>לא נמצא — Peace Paths</title>", "<title>{{T:notFoundTitle}} — {{SITE_NAME}}</title>"),
+    ('<link rel="preload" href="./fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>',
+     '{{FONT_PRELOAD}}'),
+    ('aria-label="Peace Paths"', 'aria-label="{{SITE_NAME}}"'),
+    ('<h1 class="logo"><a href="/">🕊 Peace Paths</a></h1>',
+     '<h1 class="logo"><a href="/">{{LOGO}} {{SITE_NAME}}</a></h1>'),
+    ('<div class="tagline">לאן מכוונות מאמצי השלום</div>', '<div class="tagline">{{SITE_TAGLINE}}</div>'),
+    ('<p class="welcome-text">הדף הזה לא נמצא.</p>', '<p class="welcome-text">{{T:notFoundBody}}</p>'),
+    ('<p class="momentum-summary">\n                    ייתכן שהקישור השתנה. אפשר לחזור למסך הראשי, שם מוצגים כל מהלכי השלום\n                    שאנחנו עוקבים אחריהם.\n                </p>',
+     '<p class="momentum-summary">{{T:notFoundExplain}}</p>'),
+    ('<a class="footer-link" href="/">חזרה למסך הראשי</a>',
+     '<a class="footer-link" href="/">{{T:backHome}}</a>'),
+    ('<a class="footer-link" href="https://github.com/ErezIsrael/peace-paths/issues">דווחו על קישור שבור</a>',
+     '<a class="footer-link" href="{{ISSUES_URL}}">{{T:reportBrokenLink}}</a>'),
+]
+
+# Values in translations.json that name this deployment, rewritten for the engine.
+TRANSLATION_FIXES = {
+    "missionText": {
+        "en": "This page tracks the concrete efforts under way on its subject: what moved this week, "
+              "how far each effort has come, and what its next step is.",
+        "he": "הדף הזה עוקב אחרי המאמצים הקונקרטיים בתחום שהוא עוסק בו: מה התקדם השבוע, באיזה שלב "
+              "נמצא כל מהלך, ומה הצעד הבא.",
+        "ar": "تتتعقب هذه الصفحة الجهود الملموسة الجارية في موضوعها: ما الذي تقدم هذا الأسبوع، وإلى أي "
+              "مرحلة وصل كل جهد، وما هي خطوته التالية.",
+    },
+    "footerDisclaimer": {
+        "en": "This site is an automated tracker, for information only.",
+        "he": "אתר זה הוא מעקב אוטומטי, למטרות מידע בלבד.",
+        "ar": "هذا الموقع متتبع آلي، لأغراض معلوماتية فقط.",
+    },
+}
+
+# Shell strings the static HTML needs before app.js runs. app.js translates its own UI; these are the
+# labels a crawler and a no-JS reader see, so they are substituted at build time instead.
+TRANSLATION_ADDITIONS = {
+    "skipToContent": {"en": "Skip to the trackers", "he": "דלגו לפתרונות", "ar": "انتقل إلى المتتبعات"},
+    "autoRefresh": {"en": "Refreshes automatically", "he": "התעדכן אוטומטי", "ar": "يتحدث تلقائياً"},
+    "footerDataBefore": {"en": "Data from", "he": "נתונים מ-", "ar": "بيانات من"},
+    "footerDataAfter": {"en": "RSS feeds · AI-assisted classification",
+                        "he": "מקורות RSS · סיווג בעזרת AI",
+                        "ar": "مصادر RSS · تصنيف بمساعدة الذكاء الاصطناعي"},
+    "notFoundTitle": {"en": "Not found", "he": "לא נמצא", "ar": "غير موجود"},
+    "notFoundBody": {"en": "This page was not found.", "he": "הדף הזה לא נמצא.",
+                     "ar": "لم يتم العثور على هذه الصفحة."},
+    "notFoundExplain": {
+        "en": "The link may have changed. The main screen lists every effort this site tracks.",
+        "he": "ייתכן שהקישור השתנה. במסך הראשי מוצגים כל המהלכים שהאתר עוקב אחריהם.",
+        "ar": "ربما تغير الرابط. الشاشة الرئيسية تسرد كل الجهود التي يتتبعها الموقع.",
+    },
+    "footerDataNoCount": {"en": "Data from RSS feeds \u00b7 AI-assisted classification",
+                        "he": "\u05e0\u05ea\u05d5\u05e0\u05d9\u05dd \u05de\u05de\u05e7\u05d5\u05e8\u05d5\u05ea RSS \u00b7 \u05e1\u05d9\u05d5\u05d5\u05d2 \u05d1\u05e2\u05d6\u05e8\u05ea AI",
+                        "ar": "بيانات من مصادر RSS \u00b7 تصنيف بمساعدة الذكاء الاصطناعي"},
+    "backHome": {"en": "Back to the main screen", "he": "חזרה למסך הראשי", "ar": "العودة إلى الشاشة الرئيسية"},
+    "reportBrokenLink": {"en": "Report a broken link", "he": "דווחו על קישור שבור",
+                         "ar": "أبلغ عن رابط معطوب"},
+}
+
+
+def load(p):
+    return io.open(os.path.join(ROOT, p), encoding="utf-8")
+
+
+def copy_to(src_rel, dest_root):
+    target = os.path.join(dest_root, src_rel)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    shutil.copyfile(os.path.join(ROOT, src_rel), target)
+    return target
+
+
+def write(dest, text):
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    io.open(dest, "w", encoding="utf-8", newline="").write(text)
+
+
+def substitute_shell(text, pairs, label, problems):
+    for old, new in pairs:
+        if old is None or new is None:
+            continue
+        n = text.count(old)
+        if n != 1:
+            problems.append(f"{label}: expected the template to find {old[:48]!r} once, found {n}")
+            continue
+        text = text.replace(old, new, 1)
+    return text
+
+
+def replace_jsonld(text, label, problems):
+    """The two hand-written JSON-LD blocks become one marker; `pt build` emits them from config."""
+    start = text.find('    <script type="application/ld+json">')
+    if start == -1:
+        problems.append(f"{label}: no JSON-LD block found to replace")
+        return text
+    end = text.rfind('    </script>')
+    if end <= start:
+        problems.append(f"{label}: JSON-LD block never closed")
+        return text
+    return text[:start] + "    {{JSON_LD}}" + text[end + len('    </script>'):]
+
+
+def replace_footer_nav(text, label, problems):
+    start = text.find(FOOTER_NAV_START)
+    end = text.find(FOOTER_NAV_END, start)
+    if start == -1 or end == -1:
+        problems.append(f"{label}: footer nav not found")
+        return text
+    inner = start + len(FOOTER_NAV_START)
+    return text[:inner] + chr(10) + "              {{FOOTER_LINKS}}" + chr(10) + text[end:]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dest", required=True)
+    ap.add_argument("--clean", action="store_true",
+                    help="wipe the destination first (default: keep local config and runtime state)")
+    ap.add_argument("--fixtures", choices=("none", "real"), default="none",
+                    help="real: copy this site's corpus too (development only — the engine ships none)")
+    a = ap.parse_args()
+
+    dest = os.path.abspath(a.dest)
+    if dest == ROOT:
+        raise SystemExit("--dest is this repository")
+    problems = []
+
+    kept = []
+    if os.path.isdir(dest):
+        if a.clean:
+            shutil.rmtree(dest)
+        else:
+            # A re-export must not wipe the local config of a checkout that has been used: site.json,
+            # .env, the runtime state and any build output are the operator's, and a tool that erases
+            # them on every run trains people to be afraid of their own tooling.
+            for name in ("site.json", ".env", ".state", ".locks", "build",
+                         os.path.join("app", "data.json")):
+                if os.path.exists(os.path.join(dest, name)):
+                    kept.append(name)
+    os.makedirs(dest, exist_ok=True)
+
+    copied, changed, skipped = [], [], []
+    for name in ENGINE_FILES:
+        shutil.copyfile(os.path.join(ROOT, name), os.path.join(dest, name))
+        copied.append(name)
+
+    for d in ENGINE_DIRS:
+        for base, _dirs, names in os.walk(os.path.join(ROOT, d)):
+            for n in names:
+                rel = os.path.relpath(os.path.join(base, n), ROOT).replace("\\", "/")
+                if rel in EXCLUDE:
+                    skipped.append(rel)
+                    continue
+                copy_to(rel, dest)
+                copied.append(rel)
+
+    # The frontend: generic code, templated shell, genericised translation values.
+    for rel in ("app/app.js", "app/styles.css", "app/_headers", "app/_routes.json",
+                "app/robots.txt"):
+        copy_to(rel, dest)
+        copied.append(rel)
+    for rel in ("app/fonts/heebo-hebrew.woff2", "app/fonts/heebo-latin.woff2",
+                "app/fonts/arabic.woff2"):
+        if os.path.exists(os.path.join(ROOT, rel)):
+            copy_to(rel, dest)
+            copied.append(rel)
+
+    idx = substitute_shell(load("app/index.html").read(), INDEX_MARKERS + TAIL_MARKERS,
+                           "app/index.html", problems)
+    idx = replace_jsonld(idx, "app/index.html", problems)
+    idx = replace_footer_nav(idx, "app/index.html", problems)
+    write(os.path.join(dest, "app/index.html"), idx)
+    nf = substitute_shell(load("app/404.html").read(), NOTFOUND_MARKERS, "app/404.html", problems)
+    write(os.path.join(dest, "app/404.html"), nf)
+    changed += ["app/index.html → markers ({{SITE_NAME}}, {{JSON_LD}}, {{FOOTER_LINKS}}, {{T:…}})",
+                "app/404.html → markers"]
+
+    tr = json.load(load("app/translations.json"))
+    for key, langs in TRANSLATION_FIXES.items():
+        for lang, val in langs.items():
+            if key in tr.get(lang, {}):
+                tr[lang][key] = val
+    for key, langs in TRANSLATION_ADDITIONS.items():
+        for lang, val in langs.items():
+            tr.setdefault(lang, {})[key] = val
+    write(os.path.join(dest, "app/translations.json"),
+          json.dumps(tr, ensure_ascii=False, indent=4) + "\n")
+    changed.append("app/translations.json → this site's name removed from missionText/footerDisclaimer; "
+                   "shell labels added")
+
+    # Docs: the contract and the invariants travel; the README is written for the engine.
+    for src, target in (("engine/CONTRACT.md", "CONTRACT.md"),
+                        ("engine/docs/invariants.md", "docs/invariants.md"),
+                        ("engine/README.md", "README.md")):
+        if os.path.exists(os.path.join(ROOT, src)):
+            write(os.path.join(dest, target), load(src).read())
+            copied.append(target)
+
+    if a.fixtures == "real":
+        shutil.copytree(os.path.join(ROOT, "tests"), os.path.join(dest, "tests"))
+        changed.append("tests/fixtures copied — real corpus, do not publish this")
+    else:
+        write(os.path.join(dest, "tests", "fixtures", "README.md"),
+              "The engine ships no corpus. The fixtures that make the checkers bite belong to a site: "
+              "they are that site's own published archive, captured on a date, with the fold-pairs and "
+              "no-fold pairs named beside them. A site repo keeps them next to its config; the engine's "
+              "checkers skip loudly when they are absent, so nothing passes that has not been measured.\n")
+        skipped.append("tests/fixtures/*")
+
+    print(f"engine tree at {dest}")
+    if kept:
+        print("  kept the checkout's own local files: " + ", ".join(kept))
+    print(f"  {len(copied)} files copied, {len(changed)} transformed, {len(skipped)} left behind\n")
+    for line in changed:
+        print(f"  changed  {line}")
+    print()
+    for name, why in sorted(EXCLUDE.items()):
+        print(f"  stays    {name:34} {why}")
+    if problems:
+        print("\nFAILURES — the export did not find what it expected:")
+        for p in problems:
+            print("  ✗ " + p)
+        return 1
+    print("\nexport clean")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

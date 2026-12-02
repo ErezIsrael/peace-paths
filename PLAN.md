@@ -3,6 +3,37 @@
 Locked 2026-12-01. This is the deployment's copy of the plan; the engine repo carries its own
 version once the split happens (M1).
 
+## Revised 2026-12-03: two repositories, and the live site does not move
+
+The plan above assumed one repository holding the engine and every site, with one Pages project
+re-pointed at a new output directory (M2). That cutover is **cancelled**, because two repositories
+make it unnecessary and remove a cap the monorepo would have hit:
+
+- **`ErezIsrael/papertrail`** — the engine. Generic pipeline, `pt`, the Pages Functions, the checkers,
+  the `.example` config files, `CONTRACT.md`, `docs/invariants.md`, the README. No corpus, no
+  fixtures, no site frontend brand, no deployment of its own.
+- **`ErezIsrael/peace-paths`** (this repository, unchanged) — one deployment: its config, its corpus
+  fixtures, its frontend, its admin panel, its diary. Its Pages project keeps its production branch
+  (`main`), its output directory (`app`) and its URL. Nothing about the live site changes.
+
+Consequences:
+
+- M2's risky half (moving this site to `sites/peace` and re-pointing the Pages project) disappears.
+  What remains of M2 is already true: `pt` resolves root and `sites/<slug>` layouts side by side.
+- Each site gets its own Pages project and its own quota: a git-connected repository counts toward
+  **5 Pages projects**, so one repository for everything would have capped me at five sites;
+  one repository per site does not.
+- A second site can be created, built and served locally without touching this deployment at all —
+  which is what M5 (`pt new`) will automate.
+- The engine reaches a site as a **pinned copy**, never fetched at runtime. Tonight the copy is made
+  by `tools/papertrail-export.py --dest <dir>`: it lists what leaves verbatim, what leaves
+  transformed (the HTML shell becomes markers), and what stays behind *with a reason*. Until that
+  repository exists upstream, engine code is edited here and re-exported; afterwards engine edits
+  happen there and arrive here as a version bump that must pass `python tools/run-checks.py`.
+- M3 (shared corpus) becomes the next real milestone, and it belongs to the **engine**: a shared
+  `corpus/articles.sqlite` is the only place a missed fetch can still be recovered, which is the
+  lesson of audit 34 (276 rows of history were unrecoverable because RSS returns about a week).
+
 ## The five decisions
 
 1. **Name.** Product/engine: `papertrail`. Sites keep their own names everywhere a reader or

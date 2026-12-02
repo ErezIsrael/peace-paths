@@ -57,6 +57,21 @@ archive is, what attestation means, what config decides, what a check owes you. 
 experiments that led to each rule are in `AUDIT-2026-11.md`; the rules are here because a measurement
 goes stale and a rule does not.
 
+## This repository is one deployment; the engine is a separate project
+
+The machinery here (pipeline, `pt`, Pages Functions, checkers) is **papertrail**, generic on
+purpose: a site is its config files, not its code. The engine is published separately as
+`ErezIsrael/papertrail` and reaches a site as a pinned copy. `tools/papertrail-export.py` builds
+that copy and prints what left verbatim, what left transformed (the HTML shell becomes markers a
+build fills from `site.json`), and what stayed here with a reason — this site's frontend brand, its
+corpus fixtures, its diary, its deployment scripts.
+
+    python tools/papertrail-export.py --dest ../papertrail
+
+The seam is written down in `engine/CONTRACT.md` (config in, payload out, who deploys); the rules the
+engine will not trade away, each with the measurement that taught it, are in
+`engine/docs/invariants.md`. Nothing about this site's Pages project, URL or KV keys changes.
+
 ## Getting Started
 
 ### Prerequisites

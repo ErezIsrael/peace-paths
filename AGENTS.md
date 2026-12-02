@@ -81,6 +81,28 @@ which read example config, and which read a fixture.
 
 ---
 
+## ⚠️ Two repositories, one seam (decided 2026-12-03)
+
+- **`ErezIsrael/papertrail`** = the generic engine: pipeline, `pt`, Pages Functions, checkers,
+  `.example` configs, `CONTRACT.md`, `docs/invariants.md`, one default template. No corpus, no site
+  brand, no deployment of its own.
+- **This repository** = one live deployment: its Pages project (`main` → output dir `app` →
+  `peace-paths.pages.dev`), its local config, its corpus fixtures, its frontend, its admin panel,
+  its diary.
+- **The live site does not move.** Do not re-point this Pages project, change its output directory,
+  rename its KV keys, or add `sites/<slug>` here. New sites get their own repositories and their own
+  Pages projects — one git connection counts toward **5 Pages projects**, which is why the engine is
+  not a monorepo.
+- The engine reaches a site as a **pinned copy**, never fetched at runtime:
+  `python tools/papertrail-export.py --dest <dir>`. Until the engine repository has an upstream,
+  engine code is edited **here** and re-exported; once it has one, engine edits happen **there** and
+  arrive here as a version bump that must pass `python tools/run-checks.py`.
+- Engine code must not name this deployment: no `peace-paths.pages.dev`, no Pages project name, no
+  KV namespace id, no tracker ids. Tools read `base_url` from `site.json` and trackers from
+  `categories.json`.
+- A check with no corpus **skips loudly** and says what to bring; it never crashes and never passes
+  an unmeasured rule.
+
 ## Project Structure
 
 ```
