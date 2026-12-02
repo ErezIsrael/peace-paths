@@ -7,6 +7,16 @@
     "en": "Who is doing what about the example subject, and what changed this week"
   },
   "base_url": "https://papertrail-example.pages.dev",
+  "logo": "\ud83d\udd4a",
+  "issues_url": "https://github.com/your-name/example-tracker/issues",
+  "contact_email": "owner@example.org",
+  "donate_url": "https://donate.example/example-tracker",
+  "dataset_name": {
+    "en": "Example Tracker \u2014 event archive"
+  },
+  "dataset_description": {
+    "en": "Dates, publishers and changes, one row per development, with the sources that reported each one."
+  },
   "languages": [
     "en"
   ],

@@ -399,6 +399,25 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
     logo = cfg.get("logo") or "🕊"
     issues = cfg.get("issues_url") or ""
     contact = cfg.get("contact_email") or ""
+    donate = cfg.get("donate_url") or ""
+    # A social card is a picture. Either this site has one — named in site.json, or sitting in its own
+    # frontend as the file the template names — or the page must say nothing about one. A tag naming a
+    # file that is not there is a promise a crawler collects as a 404.
+    card_cfg = (cfg.get("og_image") or "").strip()
+    if "{site}" in card_cfg:
+        card_cfg = card_cfg.replace("{site}", base)
+    card_tree = ""
+    for cand in ("og.png", "og-card.png"):
+        if os.path.exists(os.path.join(out_dir, cand)):
+            card_tree = (base + "/" + cand) if base else ("/" + cand)
+            break
+    # Which of the two a copied page may use is decided where the copy is detected: a picture sitting in
+    # a frontend that belongs to another site is not this site's card just because it is in the tree.
+    card = card_cfg or card_tree
+    card_tags = ""
+    if card:
+        card_tags = ('<meta property="og:image" content="%s">' % card
+                     + chr(10) + '    <meta name="twitter:image" content="%s">' % card)
     jsonld = []
     site_obj = {"@context": "https://schema.org", "@type": "WebSite", "name": name,
                 "url": (base + "/") if base else "/"}
@@ -432,6 +451,11 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
             footer_links.append({"label_key": "reportBug", "url": issues, "target": "_blank"})
         if contact:
             footer_links.append({"label_key": "contactEmail", "url": "mailto:" + contact})
+        # A donation link is the one footer link that asks the reader for something, so it appears only
+        # when this site's own config asks for it. The copied-page path already restates or removes one;
+        # without this line, setting donate_url on a template build would do nothing at all.
+        if donate:
+            footer_links.append({"label_key": "donateLink", "url": donate, "target": "_blank"})
     nav = []
     for link in footer_links:
         url = link.get("url", "#")
@@ -459,20 +483,26 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
             for l in langs if l != default),
         "{{JSON_LD}}": jsonld_block, "{{FOOTER_LINKS}}": footer_block,
         "{{FONT_PRELOAD}}": font_block, "{{FEED_COUNT}}": str(feeds),
+        "{{OG_IMAGE_TAGS}}": card_tags,
         "{{ISSUES_URL}}": issues or (base + "/404" if base else "#"),
     }
     def tkey_marker(html):
         import re as _re
         return _re.sub(r"\{\{T:([A-Za-z0-9_]+)\}\}", lambda m: tkey(m.group(1)), html)
-    def rewrite_identity(html):
+    def rewrite_identity(html, restate_body=False):
         """Fill the identity of a shell that carries no markers at all.
         A marker-free page is another site's finished front end — that is what a deployment
         repository keeps in `app/`. Its crawler-visible identity still has to say who *this* site is,
         or a built page hands every search engine and every link preview the site the template came
         from. So the fields that carry identity are rewritten from site.json: the title, the social
-        card, the description, the canonical URL and the structured data. What this cannot fix is
-        everything else — the footer links, the UI strings, the logo — which is why the command that
-        copies such a template says so out loud.
+        card, the description, the canonical URL, the structured data, the accessible name of the page's
+        own landmark and the logo text a crawler reads before app.js runs. So are the footer links that
+        point at whoever wrote the copied page — an issue tracker, a mailbox, and above all a donation
+        link to a person who is not this site's owner: each is restated from site.json, and removed when
+        this site names nothing to put in its place.
+
+        What is still not fixed: the UI strings themselves. The build says so out loud rather than
+        guessing at them, because the copied page has no markers to map a string back to a key.
         """
         changed, replaced = [], set()
         pairs = [
@@ -504,6 +534,22 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
                 if n and new_html != html:
                     html = new_html
                     changed.append(what)
+        # The accessible name of the page's own landmark, and the logo text a crawler reads before
+        # app.js has run: both say who the page is, in the same sense the title does. Gated on
+        # restate_body, which is the caller's judgement that this page is a copy rather than the site's
+        # own finished frontend — without that gate, a deployment's own build would edit its own page.
+        for old in (sorted(x for x in replaced if x) if restate_body else []):
+            esc = re.escape(old)
+            new_html, n = re.subn(r'(?i)(aria-label=")' + esc + r'(")',
+                                  lambda m: m.group(1) + name + m.group(2), html)
+            if n:
+                html = new_html
+                changed.append(f"landmark name ({old!r} → {name!r})")
+            new_html, n = re.subn(r'(?is)(<(?:span|div|a|b)[^>]*id="logoText"[^>]*>)' + esc + r'(</)',
+                                  lambda m: m.group(1) + name + m.group(2), html)
+            if n:
+                html = new_html
+                changed.append(f"logo text ({old!r} → {name!r})")
         # Structured data is regenerated rather than patched: a hand-written block names its own
         # site, and a promise about a site the page is not is worse than no block at all.
         new_html, n = re.subn(r'(?is)<script\s+type="application/ld\+json".*?</script>',
@@ -511,6 +557,77 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
         if n:
             html = new_html
             changed.append(f"structured data x{n}")
+        # A copied page's footer is the previous owner's contact sheet. The kinds are matched by href
+        # shape rather than by id, because ids belong to one design; each is restated from site.json if
+        # this site names a replacement, and removed if it does not. A donation link is the starkest:
+        # money asking a reader to send it to a stranger.
+        for what, href_shape, replacement in (
+                ("donation", r"https?://(?:www\.)?(?:ko-fi\.com|buymeacoffee\.com|paypal\.me"
+                             r"|patreon\.com|liberapay\.com)/[^\"]*",
+                 cfg.get("donate_url") or ""),
+                ("contact", r"mailto:[^\"]*", ("mailto:" + contact) if contact else ""),
+                ("issue tracker",
+                 r"https?://(?:github|gitlab)\.com/[^\"]*(?:/issues|/issues/new|/issues#)[^\"]*",
+                 issues),
+        ):
+            if not restate_body:
+                break
+            open_pat = r'(?is)<a\b[^>]*href="' + href_shape + r'"[^>]*>.*?</a>'
+            if not re.search(open_pat, html):
+                continue
+            if replacement:
+                html, n = re.subn(r'(?is)(<a\b[^>]*href=")(' + href_shape + r')("[^>]*>)',
+                                  lambda m, v=replacement: m.group(1) + v + m.group(3), html)
+                if n:
+                    changed.append(f"{what} link → {replacement}")
+            else:
+                html, n = re.subn(open_pat, "", html)
+                if n:
+                    changed.append(f"{what} link removed ({n}: site.json names nothing for it)")
+        # A copied page's card tag names the picture somebody drew for the site it came from, at that
+        # site's address. Restated when this site names a card of its own; otherwise the two tags are
+        # taken out, because a preview showing another site's branded card is a false statement about
+        # who is speaking.
+        card_tags_here = []
+        # og:image, its width/height/alt companions and the twitter equivalent describe one picture, so
+        # they travel together or not at all. Orphan width/height tags next to no image are the kind of
+        # detail only a crawler notices.
+        card_probes = (r'(?is)[ \t]*<meta\s+(?:property|name)="(?:og|twitter):image(?::[a-z]+)?"'
+                       r'\s+content="[^"]*"\s*/?>[ \t]*\n?')
+        card_tags_here = re.findall(card_probes, html)
+        if card_tags_here:
+            if card_cfg:
+                html = re.sub(r'(?is)(<(?:meta)\s+(?:property|name)="(?:og|twitter):image"\s+content=")[^"]*(")',
+                              lambda m, v=card_cfg: m.group(1) + v + m.group(2), html)
+                changed.append(f"card image -> {card_cfg}")
+            else:
+                html, n = re.subn(card_probes, "", html)
+                changed.append(f"card image tags removed, all {n} of them "
+                               "(this site has no card of its own)")
+        # The name, in prose. A copied page may still say "X is an experimental project..." in a
+        # sentence app.js replaces at runtime — a reader with script never reads it, a crawler, a link
+        # preview and a no-JS browser all do. Only the name itself is touched: the old one is known
+        # exactly, the new one is known exactly, and the sentence around it is not ours to rewrite.
+        if restate_body:
+            for old in sorted(x for x in replaced if x and x.strip()):
+                parts = re.split(r"(?is)(<script\b.*?</script>|<style\b.*?</style>)", html)
+                hit = 0
+                for i, chunk in enumerate(parts):
+                    if i % 2:
+                        continue        # a script or style block: its strings belong to the code
+
+                    def _text_only(m, _old=old, _new=name):
+                        nonlocal hit
+                        seg = m.group(1)
+                        if _old in seg:
+                            hit += seg.count(_old)
+                            return ">" + seg.replace(_old, _new) + "<"
+                        return m.group(0)
+
+                    parts[i] = re.sub(r">(.*?)<", _text_only, chunk)
+                if hit:
+                    html = "".join(parts)
+                    changed.append(f"prose naming the copied site ({old!r} → {name!r}) x{hit}")
         return html, changed, replaced
     touched, notes = [], []
     # The identities this build had to replace. If a comment block in a copied robots.txt names one of
@@ -532,8 +649,37 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
             continue
         html = io.open(path, encoding="utf-8").read()
         if "{{" not in html:
-            # the site brings its own shell; its identity fields are still this site's business
-            html, changed, replaced = rewrite_identity(html)
+            # A marker-free page is either another site's finished front end, or this site's own. The
+            # difference decides whether the body's identity slots and footer links may be touched: a
+            # deployment's own page keeps its own donation, repository and contact links even when its
+            # site.json names nothing for them. Decided by what the page calls itself, in any language
+            # the site writes its name in.
+            calls_itself = []
+            for probe in (r"(?is)<title>(.*?)</title>",
+                          r'(?is)<meta\s+property="og:site_name"\s+content="([^"]*)"',
+                          r'(?is)<[^>]*id="logoText"[^>]*>([^<]*)<'):
+                m = re.search(probe, html)
+                if m and (m.group(1) or "").strip():
+                    calls_itself.append(m.group(1).strip())
+            restate_body = bool(calls_itself) and any(
+                not any(w in s.lower() or s.lower() in w for w in own_words) for s in calls_itself)
+            html, changed, replaced = rewrite_identity(html, restate_body=restate_body)
+            # The strings themselves cannot be mapped back to keys — a copied page has no markers — so
+            # this is said out loud instead of guessed at. It matters because a reader with JavaScript
+            # sees this site's language while a crawler, a link preview and a no-JS browser see the
+            # language of whoever wrote the page.
+            unwanted = [(_HEBREW, "Hebrew"), (_ARABIC, "Arabic")]
+            unwanted = [(rng, nm) for rng, nm in unwanted if nm.lower() not in langs]
+            if unwanted:
+                wrong = [t for t in _text_nodes(html)
+                         if any(_in_script(t, rng) for rng, _ in unwanted)]
+                if wrong:
+                    notes.append(
+                        f"{fname}: {len(wrong)} static string(s) are in a language this site does not "
+                        f"publish — e.g. {wrong[0][:34]!r}. app.js replaces most of them at runtime, so "
+                        "a reader sees this site's language while a crawler, a link preview and a no-JS "
+                        "browser see the copied page's. Edit app/translations.json, or build from the "
+                        "engine's template, to fix it properly.")
             # What the copied page used to call itself. A comment block naming one of those is the old
             # site's prose; a comment naming this site's own name is not, which is why the deployment's
             # own robots.txt — whose old and new names are the same string — is never rewritten.
@@ -545,6 +691,28 @@ def render_shell(out_dir, cfg, site_dir, translations_path=None):
                 touched.append(fname)
                 notes.append(f"{fname}: identity fields taken from site.json "
                              f"({', '.join(changed)})")
+            if restate_body:
+                gone = []
+                for cand in ("og.png", "og-card.png", "og-quoted.png"):
+                    p = os.path.join(out_dir, cand)
+                    if card_cfg and (card_cfg.endswith("/" + cand) or card_cfg == cand):
+                        continue        # this site named this picture: it is the site's own
+                    if os.path.exists(p):
+                        try:
+                            os.remove(p)
+                            gone.append(cand)
+                        except OSError:
+                            pass
+                if gone:
+                    notes.append(
+                        f"{', '.join(gone)} removed from the deploy tree: that picture belongs to the "
+                        "site this frontend came from, and a preview of this site must not show it. "
+                        "pt build cannot draw one — put a 1200x630 image named og.png in the site's "
+                        "app/, or name one with og_image in site.json.")
+                elif not card_cfg:
+                    notes.append("this site has no social-card image, so its link previews will show "
+                                 "no picture: add a 1200x630 og.png to the site's app/, or name one "
+                                 "with og_image in site.json")
             continue
         # A checkout with no feeds configured must not publish "Data from 0 sources": the count
         # sentence is dropped rather than zeroed. app.js writes the real number from feedsStatus the

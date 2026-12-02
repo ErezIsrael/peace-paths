@@ -37,6 +37,10 @@ for _stream in (sys.stdout, sys.stderr):
 PT = os.path.join(ROOT, "pt.py")
 SLUG = "ptnew-quiet"
 SITE = os.path.join(ROOT, "sites", SLUG)
+# A second planted site, whose whole purpose is to be a site whose name already matches the page it
+# was copied from: the build must not treat that page as a copy and edit the site's own links.
+OWN_SLUG = "ownpage"
+OWN = os.path.join(ROOT, "sites", OWN_SLUG)
 fails = []
 
 
@@ -114,16 +118,26 @@ def free_port():
     return port
 
 
-def wipe():
-    if not os.path.isdir(SITE):
+def clean_planted():
+    """Every site this check plants, by slug. Two cleanup loops that had drifted apart is how a planted
+    site started surviving one run into the next."""
+    for junk in ("no-name", "Bad Slug!", OWN_SLUG):
+        wipe(os.path.join(ROOT, "sites", junk))
+
+
+def wipe(path=None):
+    """Remove a planted site. Nothing the check plants may survive into the next run: a stale planted
+    site made one of these checks pass off another run's work."""
+    path = path or SITE
+    if not os.path.isdir(path):
         return
-    for base, dirs, names in os.walk(SITE):
+    for base, dirs, names in os.walk(path):
         for n in names:
             try:
                 os.chmod(os.path.join(base, n), 0o600)
             except OSError:
                 pass
-    shutil.rmtree(SITE, ignore_errors=True)
+    shutil.rmtree(path, ignore_errors=True)
 
 
 def main():
@@ -279,6 +293,90 @@ def main():
         ok("while keeping the directives it was handed",
            "User-agent: *" in robots and "Allow: /" in robots,
            " | ".join([l for l in robots.splitlines() if not l.startswith("#") and l.strip()][:3]))
+        # What a copied front end still carries once the crawler-visible fields are right: the accessible
+        # name of the page's own landmark, the logo text read before app.js runs, and the previous owner's
+        # contact links — among them a donation link to a person who is not this site's owner.
+        build_note = b.stdout + b.stderr
+        marks = " | ".join(re.findall(r'aria-label="([^"]*)"', html))[:60]
+        ok("the copied page's landmark is named for this site, not for the one it came from",
+           'aria-label="Quiet Corridor"' in html and 'aria-label="Peace Paths"' not in html, marks)
+        ok("the logo text a crawler reads before app.js runs is this site's",
+           bool(re.search(r'id="logoText"[^>]*>\s*Quiet Corridor\s*<', html)),
+           " | ".join(re.findall(r'id="logoText"[^>]*>([^<]*)<', html))[:60])
+        # The social card: the copied page names another site's branded picture, at another site's
+        # address. Neither the tag nor the file may travel, and the build must say what it could not do.
+        cards = re.findall(r'<meta[^>]*(?:og|twitter):image[^>]*>', html)
+        ok("the copied page's card tags, and the picture they named, do not travel to this site",
+           not cards and not os.path.exists(os.path.join(pub, "og.png")),
+           f"{len(cards)} card tag(s) left; og.png in the tree: "
+           f"{os.path.exists(os.path.join(pub, 'og.png'))}")
+        ok("and the build says what it could not do rather than leaving the site silently cardless",
+           "no social-card image" in build_note and "pt build cannot draw one" in build_note,
+           " | ".join(l.strip()[:70] for l in build_note.splitlines()
+                      if "card" in l.lower())[:140])
+        # A crawler, a link preview and a no-JS browser read what the page says about itself, not what
+        # app.js will substitute later. The name in prose is part of that.
+        outside = re.sub(r"(?is)<script.*?</script>|<style.*?</style>", " ", html)
+        ok("and no prose a crawler reads still names the site this page came from",
+           "Peace Paths" not in outside and "נתיבי השלום" not in outside,
+           " | ".join(l.strip()[:80] for l in outside.splitlines() if "Peace" in l or "נתיבי" in l)[:130])
+        ok("the copied page's own sentence about itself is still that sentence, with only the name changed",
+           bool(re.search(r">\s*Quiet Corridor [^<]*ניסיוני", outside)) or "Quiet Corridor" in outside,
+           " | ".join(l.strip()[:80] for l in outside.splitlines() if "Quiet Corridor" in l)[:130])
+        ok("the previous owner's donation, mailbox and repository links do not survive",
+           "ko-fi.com" not in html and "mailto:" not in html and "ErezIsrael" not in html,
+           " | ".join(re.findall(r'<a [^>]*class="footer-link"[^>]*>([^<]*)</a>', html))[:90])
+        ok("and the build says why they went, rather than leaving a quiet hole in the footer",
+           all(x in build_note for x in ("donation link removed", "contact link removed",
+                                         "issue tracker link removed")),
+           " | ".join(l.strip() for l in build_note.splitlines() if "link " in l)[:130])
+        ok("the language mismatch in the copied page is said out loud, with its count and its cure",
+           bool(re.search(r"\d+ static string\(s\) are in a language this site does not publish",
+                          build_note)),
+           " | ".join(l.strip()[:70] for l in build_note.splitlines()
+                      if "static string" in l)[:150])
+
+        # The same links are not deleted when this site names its own: they are restated. A build that
+        # only ever deletes has taught the operator to fear the build.
+        cfg_path = os.path.join(SITE, "site.json")
+        cfg = json.load(io.open(cfg_path, encoding="utf-8"))
+        cfg["donate_url"] = "https://donate.example/corridor"
+        cfg["contact_email"] = "owner@corridor.example"
+        cfg["issues_url"] = "https://git.example/corridor/issues"
+        io.open(cfg_path, "w", encoding="utf-8").write(json.dumps(cfg, ensure_ascii=False, indent=2))
+        b2 = run("build", "--site", SLUG)
+        html2 = io.open(os.path.join(pub, "index.html"), encoding="utf-8").read()
+        ok("a site that names its own donate, mailbox and tracker keeps those links, restated",
+           'href="https://donate.example/corridor"' in html2
+           and 'href="mailto:owner@corridor.example"' in html2
+           and 'href="https://git.example/corridor/issues"' in html2,
+           " | ".join(re.findall(r'<a [^>]*class="footer-link"[^>]*href="([^"]*)"', html2))[:130])
+        ok("and none of them is dropped on the floor",
+           "donation link removed" not in (b2.stdout + b2.stderr),
+           " | ".join(l.strip() for l in (b2.stdout + b2.stderr).splitlines()
+                      if "link " in l)[:120])
+
+        # A page that already calls itself this site's name is not a copy, and its links are its own.
+        # Without this, building a deployment would edit the deployment: its Ko-fi, its repository, its
+        # mailbox — because its site.json names no replacement for things it already chose.
+        own = OWN
+        wipe(own)
+        r_own = run("new", OWN_SLUG, "--name", "Peace Paths", "--tagline", "what moved",
+                    "--languages", "en", "--default-language", "en",
+                    "--base-url", "https://ownpage.example", "--feeds", feeds, "--no-probe")
+        b_own = run("build", "--site", OWN_SLUG)
+        own_html = io.open(os.path.join(own, "public", "index.html"), encoding="utf-8").read() \
+            if os.path.exists(os.path.join(own, "public", "index.html")) else ""
+        ok("a build of a site's own page leaves that page's own links and landmark alone",
+           "ko-fi.com" in own_html and 'aria-label="Peace Paths"' in own_html
+           and "logo text" not in (b_own.stdout + b_own.stderr)
+           and "donation link removed" not in (b_own.stdout + b_own.stderr),
+           f"ko-fi={('ko-fi.com' in own_html)} label={'aria-label=\"Peace Paths\"' in own_html} "
+           f"slug={r_own.returncode}")
+        ok("while the page's identity fields still come from site.json",
+           f"<title>Peace Paths" in own_html and "https://ownpage.example" in own_html,
+           " | ".join(l.strip()[:70] for l in own_html.splitlines() if "<title>" in l))
+
         ok("the site's memory did not leak into its deploy tree",
            not os.path.exists(os.path.join(pub, "data.json")))
         report = os.path.join(SITE, "app", "health.json")
@@ -397,15 +495,11 @@ def main():
         r = run("new", "no-name", "--feeds", feeds, "--no-probe")
         ok("a site with no name is refused", r.returncode != 0 and "needs --name" in
            (r.stdout + r.stderr), " ".join((r.stdout + r.stderr).strip().splitlines()[-1:])[:110])
-        for junk in ("no-name", "Bad Slug!"):
-            shutil.rmtree(os.path.join(ROOT, "sites", junk), ignore_errors=True)
+        clean_planted()
     finally:
         srv.shutdown()
         wipe()
-        for junk in ("no-name", "Bad Slug!"):
-            shutil.rmtree(os.path.join(ROOT, "sites", junk), ignore_errors=True)
-        for junk in ("no-name",):
-            shutil.rmtree(os.path.join(ROOT, "sites", junk), ignore_errors=True)
+        clean_planted()
 
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     return 1 if fails else 0

@@ -103,6 +103,40 @@ The site's **name in git is not its name in the world**: the Pages project, the 
 server directory keep whatever they were created with, while the reader-facing name lives only in
 `site.json`.
 
+### The links a site points at
+
+These are optional. Every one of them is a choice the operator makes, and the page says nothing about
+them if the operator says nothing.
+
+| key | what it is for | what happens when it is absent |
+|---|---|---|
+| `logo` | the glyph beside the wordmark (default `🕊`) | — |
+| `issues_url` | the "report a problem" link, and the tracker named in the sitemap of a copied page | no report-a-bug link |
+| `contact_email` | the `mailto:` in the footer, and the `email` in the structured data | no contact link |
+| `donate_url` | a donation link, **only ever** asked for by the site's own config | no donation link at all |
+| `dataset_name` / `dataset_description` | the `Dataset` in the structured data, which otherwise falls back to a sentence the engine wrote | the engine's own sentence is used |
+| `footer_links` | replaces the whole footer link list; `{site}` in a url expands to `base_url` | privacy / terms / accessibility, plus report-a-bug and contact when those keys are set |
+
+**What a build does when the frontend in the site directory is another site's finished page.** A site
+directory may carry its own `app/` instead of the engine's template — that is how this deployment works.
+When such a page calls itself a name that is not this site's, `pt build`:
+
+- restates the crawler-visible identity: title, description, social card, canonical, `og:url`, structured data;
+- restates the **accessible name of the page's landmark** and the **wordmark text**, which a crawler and a
+  link preview read before any script runs;
+- restates the previous owner's **donation, mailbox and repository links** from `site.json`, or removes
+  them when this site names nothing to put in their place. A donation link is the starkest case: money,
+  asking a reader to send it to a stranger;
+- says all of this in the build note, and says out loud how many static strings are in a language this
+  site does not publish — a reader with JavaScript sees this site's language, while a crawler, a preview
+  and a no-JS browser see the copied page's.
+
+Two things it will not do. It will not rewrite the copied page's **UI strings**: the page has no markers
+for the build to work from, so guessing at them would change meaning. And it will not touch any of this
+when the page already calls itself this site's name — otherwise building a deployment would edit the
+deployment, removing links its owner chose. `tools/check-new-site.py` tests that pair: a copied page gets
+restated, a site's own page does not.
+
 ### The languages a site publishes
 
 `site.json → languages` is not a display preference; it is what the pipeline is allowed to produce.

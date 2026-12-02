@@ -88,8 +88,11 @@ INDEX_MARKERS = [
      '<meta property="og:title" content="{{SITE_TITLE}}">'),
     ('<meta property="og:description" content="מעקב אחרי יוזמות שלום קונקרטיות במזרח התיכון — מה התקדם השבוע, באיזה שלב נמצא כל מהלך, ומה הצעד הבא.">',
      '<meta property="og:description" content="{{DESCRIPTION}}">'),
+    # A social card is a picture this site must own. The template asks the build for the tags rather
+    # than naming a file: a site with no card gets no tags, and naming a file that is not there is a
+    # promise a crawler collects as a 404.
     ('<meta property="og:image" content="https://peace-paths.pages.dev/og.png">',
-     '<meta property="og:image" content="{{BASE_URL}}/og.png">'),
+     '{{OG_IMAGE_TAGS}}'),
     ('<meta property="og:locale" content="he_IL">\n    <meta property="og:locale:alternate" content="en_US">\n    <meta property="og:locale:alternate" content="ar">',
      '<meta property="og:locale" content="{{OG_LOCALE}}">\n    {{OG_LOCALE_ALTERNATES}}'),
     ('<meta name="twitter:title" content="Peace Paths — נתיבי השלום">',
@@ -97,7 +100,7 @@ INDEX_MARKERS = [
     ('<meta name="twitter:description" content="מעקב אחרי יוזמות שלום קונקרטיות במזרח התיכון — מה התקדם השבוע, באיזה שלב נמצא כל מהלך, ומה הצעד הבא.">',
      '<meta name="twitter:description" content="{{DESCRIPTION}}">'),
     ('<meta name="twitter:image" content="https://peace-paths.pages.dev/og.png">',
-     '<meta name="twitter:image" content="{{BASE_URL}}/og.png">'),
+     ''),
     ('    <script type="application/ld+json">\n    {"@context":"https://schema.org","@type":"WebSite"'
      'PLACEHOLDER', None),   # never used; kept out to avoid a silent near-miss
 ]

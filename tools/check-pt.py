@@ -199,7 +199,8 @@ def main():
                      "<p>{{T:footerDataBefore}}<span id=\"feedCount\">{{FEED_COUNT}}</span> "
                      "{{T:footerDataAfter}}</p></head><body>"
                      "<a class=\"skip-link\">{{T:skipToContent}}</a>"
-                     "<nav class=\"footer-links\">{{FOOTER_LINKS}}</nav></body></html>")
+                     "<nav class=\"footer-links\">{{FOOTER_LINKS}}</nav>"
+                     "{{OG_IMAGE_TAGS}}</body></html>")
             src_note = "a synthetic shell standing in for this deployment's own frontend"
 
         def render(site_cfg, feeds=None):
@@ -227,7 +228,9 @@ def main():
 
         en_cfg = {"slug": "quiet", "name": {"en": "Quiet Ledger"}, "tagline": {"en": "what moved"},
                   "base_url": "https://quiet.example", "languages": ["en"], "default_language": "en",
-                  "issues_url": "https://quiet.example/issues", "contact_email": "owner@quiet.example"}
+                  "issues_url": "https://quiet.example/issues", "contact_email": "owner@quiet.example",
+                  "donate_url": "https://donate.example/quiet",
+                  "og_image": "https://quiet.example/cards/open.png"}
         try:
             touched = render(en_cfg, feeds=[{"name": "a", "url": "https://a"},
                                             {"name": "b", "url": "https://b"}])
@@ -248,6 +251,46 @@ def main():
         ok("footer links follow site config: report-bug and contact appear",
            'href="https://quiet.example/issues"' in built
            and 'href="mailto:owner@quiet.example"' in built, "")
+        ok("a site that names a donate url gets that link, in its own footer",
+           'href="https://donate.example/quiet"' in built,
+           " | ".join(re.findall(r'<a [^>]*class="footer-link"[^>]*href="([^"]*)"', built))[:120])
+        ok("and an outside link opened in a new tab cannot be reached back from",
+           'rel="noopener"' in built,
+           " | ".join(re.findall(r'<a [^>]*target="_blank"[^>]*>', built))[:130])
+        # The same build with the key taken away: a donation link is asked for, never assumed.
+        en_no_donate = {k: v for k, v in en_cfg.items() if k != "donate_url"}
+        render(en_no_donate, feeds=[{"name": "a", "url": "https://a"},
+                                    {"name": "b", "url": "https://b"}])
+        built_nd = io.open(os.path.join(shell_dir, "index.html"), encoding="utf-8",
+                           newline="").read()
+        ok("a site that names no donate url gets no donation link, and no money asked of its readers",
+           "donateLink" not in built_nd and "donate.example" not in built_nd,
+           " | ".join(re.findall(r'<a [^>]*class="footer-link"[^>]*href="([^"]*)"', built_nd))[:120])
+        ok("a site that names a card image gets the card tags, and nothing else about a picture",
+           '<meta property="og:image" content="https://quiet.example/cards/open.png">' in built
+           and '<meta name="twitter:image" content="https://quiet.example/cards/open.png">' in built,
+           " | ".join(re.findall(r'<meta[^>]*(?:og|twitter):image[^>]*>', built))[:130])
+        # The same build with no card at all, from either source.
+        en_no_card = {k: v for k, v in en_cfg.items() if k != "og_image"}
+        render(en_no_card, feeds=[{"name": "a", "url": "https://a"},
+                                  {"name": "b", "url": "https://b"}])
+        built_nc = io.open(os.path.join(shell_dir, "index.html"), encoding="utf-8",
+                           newline="").read()
+        ok("a site with no card image says nothing about one, instead of naming a file that is not there",
+           "og:image" not in built_nc and "twitter:image" not in built_nc
+           and "{{OG_IMAGE_TAGS}}" not in built_nc,
+           " | ".join(re.findall(r'<meta[^>]*(?:og|twitter):image[^>]*>', built_nc))[:130]
+           + " | markers: " + str(built_nc.count("{{")))
+        # A picture sitting in the site's own frontend is picked up without being named in site.json.
+        io.open(os.path.join(shell_dir, "og.png"), "wb").write(b"not really a png")
+        render(en_no_card, feeds=[{"name": "a", "url": "https://a"},
+                                  {"name": "b", "url": "https://b"}])
+        built_tree = io.open(os.path.join(shell_dir, "index.html"), encoding="utf-8",
+                             newline="").read()
+        ok("a picture that is actually in the site's frontend is used without being named in site.json",
+           '<meta property="og:image" content="https://quiet.example/og.png">' in built_tree,
+           " | ".join(re.findall(r'<meta[^>]*(?:og|twitter):image[^>]*>', built_tree))[:130])
+        os.remove(os.path.join(shell_dir, "og.png"))
         ok("no marker survives the build", "{{SITE_NAME}}" not in built and "{{T:" not in built,
            re.findall(r"\{\{[^}]*\}\}", built)[:4])
         ok("the static shell of an English site holds no Hebrew text",

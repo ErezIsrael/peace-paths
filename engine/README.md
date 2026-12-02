@@ -126,6 +126,12 @@ what moves with a site and what stays with the engine.
 
 - **One template.** Its identity, languages, footer links and shell labels come from `site.json`, but
   it is a single visual design. A second template is the first thing this engine needs.
+- **No social-card picture, and the build will not fake one.** A built page names a card only when this
+  site actually has one — `og.png` (1200x630) in the site's `app/`, or a url in `site.json → og_image` —
+  and says nothing about a picture when it does not, rather than naming a file that is not there. The
+  engine tracks no card image at all. When the frontend in a site directory was copied from another
+  deployment, the build removes that deployment's card file instead of showing its brand on this site's
+  links, and says so. Drawing your own is a human act, or your own tool: `pt build` cannot do it.
 - **`X-Papertrail-Data` is declared in `CONTRACT.md` and not yet emitted.** The Functions still set
   only the header name this engine grew up with (`X-Peace-Paths-Data`), which readers already act on.
   Adding it is a measured change to a live response, not a rename.
