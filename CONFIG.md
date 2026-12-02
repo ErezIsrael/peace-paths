@@ -188,6 +188,7 @@ them.
 | `archive_sim_threshold` | `0.55` | 0.05…1.0 | rows merge into one development more easily — and a false merge deletes an event |
 | `archive_window_hours` | `192` | 1…1440 | rows further apart in time can still be recognised as one development |
 | `articles_per_feed` | `8` | 1…50 | more rows arrive from each feed |
+| `corpus_retention_days` | `30` | 7…365 | how long a fetched item stays in the shared corpus, which is how far back a feed that **stops answering** can still be recovered from. It is not the site's history (that is `archive_retention_days`) — it is the safety net under a fetch |
 | `cross_list_max` | `2` | 1…6 | one event may name more facets it can be read from |
 | `cross_list_min_terms` | `2` | 1…8 | an event is read from another facet on fewer matching terms — measured, 1 would cross-list half a corpus |
 | `cross_list_phrase_words` | `3` | 2…8 | a shorter phrase from another facet is enough to cross-list |
@@ -245,6 +246,33 @@ answer cannot survive a new decision. Only terms with a known better word are in
 ban in `rules` with no replacement deliberately does not evict, because it would evict, be
 retranslated into the same word, and churn forever. `check-vocabulary.py` reports which forbidden
 terms have a repair pair and which rely on the model alone.
+
+## The shared corpus (`corpus/articles.sqlite`)
+
+RSS answers with roughly a week of items, so a fetch that failed is gone for good: audit 34 measured 276 rows of a site's published history deleted by one nightly run that published exactly what a 7-day window happened to return. The corpus is the safety net under the fetch — one SQLite file **per engine checkout**, shared by every site in it.
+
+```
+corpus/articles.sqlite
+  articles   one row per item as it arrived: feed url, publisher, title, snippet, published, fetched_at
+  feeds      one row per feed url: the ETag / Last-Modified the host gave us, when we last asked,
+             what status it answered, and how many failures that is in a row
+```
+
+Three behaviours follow, and each is asserted by `tools/check-corpus.py`:
+
+- **A second ask is a question, not a download.** The stored `ETag` goes out as `If-None-Match`; a host that has nothing new answers `304`, which is **not** recorded as a feed failure and does not grow the corpus. This is what makes several sites reading the same wire without a 429 epidemic possible — the second site pays a few hundred bytes.
+- **A feed that goes quiet is not amnesia.** A feed that answers with nothing — an error, an empty document, a `304` — gets back the items it gave earlier, within `corpus_retention_days`. They re-enter as ordinary articles, so they pass the same age, title-hygiene and dedupe filters as a live fetch, and the site's own seen-store decides whether they were already judged. The run says where they came from: `corpus: 3 item(s) recovered for 1 feed(s) that gave nothing this run`.
+- **A brand-new site in an existing checkout does not start from zero.** If a feed it wants is already in the corpus, its first run gets those items back. Otherwise its history still starts today — nothing here reaches further back than the oldest item any feed ever gave.
+
+**What is shared is raw text. Judgements are not.** Categories, keyword priors, vocabulary, signal levels, milestones and the translation cache stay per site: the same item can be on-topic for one tracker and off-topic for another, and no site's opinion is inherited by a neighbour. The KV keys are unchanged and still not namespaced by site, so each site keeps its own namespace.
+
+```bash
+python ai-analyze-prod.py --corpus-status     # what it holds, and what each feed last did
+PT_CORPUS=off      python ai-analyze-prod.py --fast --skip-upload   # no corpus this run
+PT_CORPUS=/path/to/articles.sqlite …                                # or point it elsewhere
+```
+
+An unwritable or missing corpus path is **reported and survived**: the run continues and prints that it keeps no memory, and `health.json → warnings` says so too. A safety net that crashes the run it is supposed to protect would be worse than none.
 
 ## More than one site in one checkout
 

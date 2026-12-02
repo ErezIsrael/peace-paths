@@ -57,6 +57,7 @@ The engine's code stays where it is installed. A **site is a directory of its ow
 | the eight config files above, plus a `.env` of its own | `ai-analyze-prod.py`, `pt.py`, `tools/`, the frontend template, `functions/` |
 | `.state/` (seen store, translation cache), `.locks/`, `staging/` | the model endpoint (`LLAMA_CPP_URL`), which is usually shared |
 | `app/data.json` (its memory), `public/` (its deploy tree) | the KV **key names** (`data.json`, `events/<id>.json`, `health.json`) |
+| its `.state/` seen-store, verdicts, categories and translation cache | the corpus (`corpus/articles.sqlite`), which is shared by every site in the checkout |
 
 Unset, `PT_SITE_DIR` changes nothing: the site is the folder the pipeline script lives in, which is
 how every deployment of this engine has always run. Two consequences are not enforced in code, so
@@ -67,6 +68,10 @@ they are stated here:
   and says why in a comment.
 - **The endpoint is shared and nothing schedules it.** The lock lives inside the site directory, so it
   protects a site from itself and not from its neighbours. Stagger the timers.
+
+### The corpus is shared text, never shared judgement
+
+`corpus/articles.sqlite` sits with the engine checkout: raw items as they arrived, plus each feed's validators (`ETag`, `Last-Modified`, last status, failure count). A second ask for a feed is conditional, a `304` is not a feed failure, and a feed that answers with nothing gets back what it gave within `corpus_retention_days`. What the corpus may never carry is a verdict: categories, keyword priors, vocabulary, signal levels, milestones and translations stay per site, because the same item is on-topic for one tracker and off-topic for another.
 - **The work files of building a site belong to the checkout that ran the command, not to the site**
   (`.state/probe-<slug>.json`, `.state/wizard-<slug>/`): the evidence about the feeds is gathered
   before the site directory exists, and refusing to scaffold must not leave a directory behind. No run

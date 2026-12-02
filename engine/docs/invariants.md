@@ -98,6 +98,12 @@ implied.
   subject, the sources, the vocabulary bans and the thresholds are the site's. Enforced by review,
   measured by `tools/check-vocabulary.py` (deployment-only parts skip on a clone).
 
+## A fetch is worth keeping, and a shared fetch is worth keeping once
+- **The corpus stores raw items and never a judgement.** Verdicts (category, relevance, tier, signal, translation) are per site and live in that site's own state. Enforced by review and visible in the schema: the corpus has no category column. `tools/check-corpus.py` proves two sites reading one wire store it **once** while publishing separate payloads.
+- **A `304 Not Modified` is not a feed failure.** It does not enter `feeds.failing`, does not raise a warning, and does not grow the corpus. Enforced: `tools/check-corpus.py`.
+- **A feed that gave nothing gets back what it gave before** (within `corpus_retention_days`), through the same age, title-hygiene and dedupe filters as a live fetch, never twice in one run, and the run prints where the items came from. Enforced: `tools/check-corpus.py`, including the case that matters: the page still carries the day a feed can no longer serve.
+- **A corpus that cannot be opened is reported and survived**, never fatal, and it appears in `health.json → warnings` so a missing safety net cannot be mistaken for health.
+
 ## A site is a directory, and its memory is its own
 - **A run pointed at a site may not read or write another site's files.** Config, `.env`, `.state/`,
   `.locks/`, `staging/` and `app/data.json` all live in the site's directory (`PT_SITE_DIR`); unset,

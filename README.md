@@ -208,7 +208,18 @@ python ai-analyze-prod.py --fast --skip-upload
 
 # Keyword only — skip LLM inference
 python ai-analyze-prod.py --fast --fetch-only
+
+# What the fetch corpus holds, and what each feed last did
+python ai-analyze-prod.py --corpus-status
 ```
+
+Fetches are remembered. `corpus/articles.sqlite` — one file per engine checkout, shared by every site
+in it — keeps each item as it arrived plus each feed's `ETag` / `Last-Modified`. A second ask for the
+same feed is conditional and usually answered `304 Not Modified`, and a feed that answers with nothing
+(an error, an empty document, a `304`) gets back what it gave earlier, within
+`corpus_retention_days`. That is what audit 34 cost: RSS returns about a week, so a fetch that failed
+and was not kept cannot be re-fetched later. Verdicts are never shared between sites — only the raw
+text and the fetch validators are.
 
 ### Deploy Data to Cloudflare KV
 

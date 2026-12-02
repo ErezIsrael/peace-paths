@@ -129,9 +129,13 @@ what moves with a site and what stays with the engine.
   Adding it is a measured change to a live response, not a rename.
 - **The feed-fetching user-agent is still the engine's old name.** A UA decides which feeds answer;
   this one already sees 429s on some hosts, so renaming it needs its own measurement.
-- **A fetch window is not a memory.** History is preserved deliberately (retention, merge, cap), but
-  anything missed while the engine was down is unrecoverable from RSS, which returns about a week.
-  The shared-corpus milestone (a fetch shared across sites) is what fixes that; it is not built.
+- **A fetch window is not a memory, and a shared corpus now catches part of what falls through it.**
+  History is preserved deliberately (retention, merge, cap). `corpus/articles.sqlite` keeps every
+  fetched item and each feed's validators: a feed that errors, answers empty or says `304` gets back
+  what it gave within `corpus_retention_days`, and a second site asking the same wire is answered in
+  a few hundred bytes instead of another 429. What it cannot do: reach an item no run ever fetched.
+  While the engine is down, that item is still lost — RSS returns about a week, and nothing here
+  grows the horizon a publisher offers.
 - **The front door is `pt wizard`, and it measures instead of guessing.** It asks what the site is
   about, what to call it, which languages, which endpoint; it then finds the feeds the publishers you
   name advertise, adds query feeds built from the subject's own words, fetches every candidate with

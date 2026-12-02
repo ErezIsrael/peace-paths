@@ -95,8 +95,8 @@ which read example config, and which read a fixture.
   Pages projects — one git connection counts toward **5 Pages projects**, which is why the engine is
   not a monorepo.
 - **`sites/<slug>/` in this checkout is for *running* a second site locally, not for publishing one.**
-  `pt new` and `pt wizard` scaffold there; `pt run --site <slug>` points the pipeline at that directory through
-  `PT_SITE_DIR`; the checkers plant throwaway sites under `sites/` and remove them. A site's config
+  `pt new` and `pt wizard` scaffold there; `pt run --site <slug>` points the pipeline at that directory
+  through `PT_SITE_DIR`; the checkers plant throwaway sites under `sites/` and remove them. A site's config
   under `sites/` is source, while its `public/` deploy tree, `.state`, `.locks`, `staging/`, `.env`
   and `app/data.json` are runtime and ignored.
 - The engine reaches a site as a **pinned copy**, never fetched at runtime:
@@ -106,8 +106,12 @@ which read example config, and which read a fixture.
 - Engine code must not name this deployment: no `peace-paths.pages.dev`, no Pages project name, no
   KV namespace id, no tracker ids. Tools read `base_url` from `site.json` and trackers from
   `categories.json`.
-- A check with no corpus **skips loudly** and says what to bring; it never crashes and never passes
-  an unmeasured rule.
+- A check with no fixture data **skips loudly** and says what to bring; it never crashes and never
+  passes an unmeasured rule.
+- **The fetch corpus is shared, verdicts are not.** `corpus/articles.sqlite` belongs to the engine
+  checkout, so every site in it reads and writes one file: conditional GET, and a feed that answers
+  with nothing is refilled from within `corpus_retention_days`. What the second site inherits is the
+  text and the fetch validators — never a category, a tier, a vocabulary or a translation.
 
 ## Project Structure
 
@@ -161,11 +165,12 @@ peace-paths/
 | AI model | `AI_MODEL` env var; if empty, `_resolve_model()` asks the server (`/v1/models`) and prints its choice. No model name is baked into the code |
 | Translation | LLM-based; the whole ask is local config — `prompts.json → translation.system` / `.rules` / `.he_glossary` / `.ar_glossary`, optional `.user`; terms the site also repairs live in `vocabulary.json → calque_repairs` |
 | Categories | `categories.json` (local only) — see `categories.example.json` |
+| Fetch corpus | `corpus/articles.sqlite`, **one per engine checkout, shared by every site in it**: every fetched item as it arrived, plus each feed's `ETag` / `Last-Modified` / last status / failure streak. Asks are conditional (`304` is not a feed failure), and a feed that answers with nothing — error, empty, `304` — is refilled from it within `corpus_retention_days`. Verdicts are never shared: category, tier, vocabulary and translation stay per site. `python ai-analyze-prod.py --corpus-status`, `PT_CORPUS=off` to disable, pinned by `python tools/check-corpus.py`. "Fetch corpus" means this file; the saved payload/article files under `tests/fixtures/` are **fixture data**, which is what a checker means when it says it has none |
 | KV namespace | `peace-data`; the id is local config — `CLOUDFLARE_KV_NAMESPACE_ID` in `.env`, and `wrangler.toml` (gitignored) |
 | Default language | `he` (RTL) — set in `site.json`, published as `meta.defaultLanguage` |
 | Site identity | `site.json` (gitignored, example `site.example.json`): `slug`, `name`, `tagline`, `base_url`, `languages`, `default_language`, optional `language_names` — published as `data.json → meta` and read by `app/app.js`, `functions/s/[id].js` and `functions/sitemap.xml.js`. **No name, address or language list is hardcoded in the engine or the functions** |
 | Tracker frame | A `categories.json` row may carry `"frame": "facet"` — a slice of the subject with no stage ladder. Absent means `process`. A facet publishes `phases: []` / `phaseIndex: null`, is never asked what stage it reached, and cannot report a stage change. The narrative ask gets one sentence, `{STAGE_LINE}`, that states either the rung or that there is none. `python tools/check-frames.py` pins it |
-| Tuning | `site.json → tuning` sets the 17 numbers that decide what a reader sees (run windows, the archive/milestone merge cuts, cross-listing thresholds, inline row counts, translation cache size, `staleAfterHours`). Absent means the default; `site.example.json` lists every one at its default. `python tools/check-tuning.py` proves the knobs are wired and that a bad value is reported and ignored |
+| Tuning | `site.json → tuning` sets the 23 numbers that decide what a reader sees (run windows, the archive/milestone merge cuts, cross-listing thresholds, inline row counts, translation cache size, `staleAfterHours`). Absent means the default; `site.example.json` lists every one at its default. `python tools/check-tuning.py` proves the knobs are wired and that a bad value is reported and ignored |
 | Cross-listing | An event may carry `also_in` — up to two other published subjects it is **read** from — and a solution carries `sharedWith`. Membership stays single: the row belongs to one tracker, so `keyMetric`/`initiativeCount`/`signalCounts`/`sourceMix` count rows once. Decided by the keyword prior at measured thresholds, recomputed over the whole archive at the publish boundary, rendered as a chip in the archive and on `/s/<id>` |
 | Languages | `site.json → languages` drives everything language-shaped: the fields a text carries, the translator's ask and answer shape, the term lists it reads (`prompts.json → translation.<lang>_glossary`), and which scripts count as contamination. The engine writes in English (`WORK_LANG`) and keeps that field internally, even on a site that publishes no English. `python tools/check-languages.py` pins it; `tools/check-vocabulary.py` fails on a language-code literal anywhere in the engine except four named tables |
 | Env vars | `LLAMA_CPP_URL`, `AI_MODEL`, `LLAMA_API_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_KV_NAMESPACE_ID` |
