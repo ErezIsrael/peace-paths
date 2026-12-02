@@ -53,6 +53,7 @@ IMPORTANT — WHERE THIS RUNS:
   Lock file: .locks/ai-update.lock (fast waits for daily, stale detection at 5min)
 """
 
+import atexit
 import json
 import sys
 import os
@@ -124,7 +125,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.11.1-corpus-one-connection-one-lock"
+SCRIPT_VERSION = "3.12.0-one-model-one-queue"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -501,6 +502,275 @@ def cmd_corpus_status():
     return 0
 
 
+# ═══════════════════════════════════════════════════════════════════════
+# The endpoint queue — one model, more than one site
+# ═══════════════════════════════════════════════════════════════════════
+# The lock above belongs to a site and stops that site racing itself. It says nothing about a
+# neighbour: two sites in one checkout, pointed at one LLAMA_CPP_URL, both fetch (cheap, and the
+# corpus makes the second fetch nearly free) and then both start sending batches to one GPU. What
+# that costs is not visible from a dashboard: a run whose model pass takes three times as long, and
+# which is then killed by the timeout of its own service unit, mid-publish.
+#
+# So the stages that ask the model a question take a second lock, keyed by the endpoint rather than by
+# the site, and kept in the engine checkout rather than in the site directory. Fetching is not covered
+# by it: fetch touches no model, and serialising it would make every site wait for the slowest
+# publisher. `--fetch-only` makes no model call, so it does not join the queue either.
+#
+# The key is the host rather than the whole URL, because the contended resource is the machine
+# serving the weights: http://host:8080 and http://host:8080/v1 share one queue. A checkout's sites
+# share a queue; two separate checkouts on one machine pointing at one endpoint do not, which is what
+# the "sites live in one checkout" shape of this engine is for.
+ENDPOINT_LOCK_OFF = (os.environ.get("PT_ENDPOINT_LOCK") or "").strip().lower() in ("off", "none", "0")
+# How long a site waits its turn before it stops rather than crowds in. Tunable:
+# endpoint_wait_minutes. Keep it below the timeout of your shortest service unit, or the queue's
+# patience is replaced by a kill and nobody is told which happened.
+ENDPOINT_WAIT_MINUTES = 8
+ENDPOINT_POLL_SECONDS = 15
+# A model pass can be slow, so a holder that has been quiet this long is dead rather than busy.
+ENDPOINT_STALE_SECONDS = 900
+_ENDPOINT_LOCK_PATH = ""            # the queue file we hold; "" when we hold nothing
+_ENDPOINT_STATS = {"url": "", "queued": False, "disabled": False, "contended": False,
+                   "waitedSeconds": 0, "heldForSeconds": 0, "timedOut": False,
+                   "blockedBy": None, "tookOverFrom": None}
+
+
+def _fmt_secs(seconds):
+    seconds = int(max(0, seconds))
+    return f"{seconds // 60}m{seconds % 60:02d}s"
+
+
+def _endpoint_url():
+    return str(globals().get("LLAMA_CPP_URL") or "").strip()
+
+
+def endpoint_lock_path():
+    """The queue file for this endpoint, or "" when there is nothing to queue for."""
+    if ENDPOINT_LOCK_OFF:
+        return ""
+    url = _endpoint_url()
+    if not url:
+        return ""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url if "//" in url else "//" + url)
+    host = (parts.netloc or parts.path).lower().strip("/")
+    if not host:
+        return ""
+    digest = hashlib.sha1(host.encode("utf-8")).hexdigest()[:10]
+    return os.path.join(_SCRIPT_DIR, ".locks", f"ai-endpoint-{digest}.lock")
+
+
+def _endpoint_read(path):
+    """None when nobody holds it, {} when something holds it that we cannot read."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return None
+    except (json.JSONDecodeError, OSError, ValueError):
+        return {}
+
+
+def _endpoint_write(path, payload):
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+
+
+def _endpoint_claim(path, payload):
+    """Take the file in one atomic step. Two processes that both saw it empty cannot both win."""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except (FileExistsError, OSError):
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(payload, f)
+    return True
+
+
+def _endpoint_held_by_us(data):
+    return bool(data) and data.get("pid") == os.getpid()
+
+
+def acquire_endpoint_lock(mode):
+    """Wait for the model, then hold the queue while this run asks it questions.
+
+    True means we may make model calls. False means the endpoint stayed busy past this site's wait
+    budget, and the caller must stop rather than crowd in — the run has already fetched, and stopping
+    loses nothing that a later run cannot ask for again.
+    """
+    global _ENDPOINT_LOCK_PATH
+    path = endpoint_lock_path()
+    _ENDPOINT_STATS["url"] = _endpoint_url()
+    _ENDPOINT_STATS["queued"] = bool(path)
+    _ENDPOINT_STATS["disabled"] = not path
+    if not path:
+        reason = "switched off (PT_ENDPOINT_LOCK=off)" if ENDPOINT_LOCK_OFF else "no AI endpoint configured"
+        print(f"  \u2139 the endpoint queue is {reason} \u2014 this run will not wait for a neighbour")
+        return True
+    try:
+        site = _site_meta().get("slug") or "site"
+    except Exception:
+        site = "site"
+    mine = {"url": _ENDPOINT_STATS["url"], "site": site, "mode": mode, "pid": os.getpid(),
+            "stage": "starting", "started_at": time.time(), "heartbeat_at": time.time()}
+    budget = max(0, int(ENDPOINT_WAIT_MINUTES)) * 60
+    waited = 0
+    while True:
+        holder = _endpoint_read(path)
+        if holder is None:
+            if _endpoint_claim(path, mine):
+                _ENDPOINT_LOCK_PATH = path
+                held = _ENDPOINT_STATS["waitedSeconds"]
+                if held:
+                    who = (_ENDPOINT_STATS.get("blockedBy") or {}).get("site") or "a neighbour"
+                    print(f"  \U0001f512 AI endpoint ours after waiting {_fmt_secs(held)} "
+                          f"(last held by {who})")
+                else:
+                    print(f"  \U0001f512 AI endpoint queued: {site} holds the queue for "
+                          f"{_ENDPOINT_STATS['url']} (pid {os.getpid()})")
+                return True
+        elif holder != {}:
+            quiet = time.time() - float(holder.get("heartbeat_at") or 0)
+            if quiet > ENDPOINT_STALE_SECONDS:
+                took = {"pid": holder.get("pid"), "site": holder.get("site"),
+                        "stage": holder.get("stage"), "quietForSeconds": int(quiet)}
+                mine["tookOverFrom"] = took
+                if _endpoint_write(path, mine):
+                    _ENDPOINT_LOCK_PATH = path
+                    _ENDPOINT_STATS["tookOverFrom"] = took
+                    print(f"  \U0001f513 the endpoint queue has been quiet for {int(quiet / 60)} min "
+                          f"(holder {took['site'] or '?'} pid {took['pid'] or '?'}, stage "
+                          f"{took['stage'] or '?'}) \u2014 taking it over")
+                    return True
+            else:
+                _ENDPOINT_STATS["blockedBy"] = {
+                    "site": holder.get("site"), "pid": holder.get("pid"),
+                    "mode": holder.get("mode"), "stage": holder.get("stage"),
+                    "holdingForSeconds": int(time.time() - float(holder.get("started_at") or time.time()))}
+                if not _ENDPOINT_STATS["contended"]:
+                    _ENDPOINT_STATS["contended"] = True
+                    b = _ENDPOINT_STATS["blockedBy"]
+                    print(f"  \u23f3 the AI endpoint is busy \u2014 held by {b['site'] or 'a neighbour'} "
+                          f"(pid {b['pid']}, {b['mode'] or '?'}, stage {b['stage'] or '?'}, "
+                          f"{_fmt_secs(b['holdingForSeconds'])} in). Waiting up to "
+                          f"{ENDPOINT_WAIT_MINUTES} min rather than crowding in.")
+        if waited >= budget:
+            _ENDPOINT_STATS["timedOut"] = True
+            _ENDPOINT_STATS["waitedSeconds"] = waited
+            return False
+        time.sleep(ENDPOINT_POLL_SECONDS)
+        waited += ENDPOINT_POLL_SECONDS
+        _ENDPOINT_STATS["waitedSeconds"] = waited
+
+
+def release_endpoint_lock():
+    """Give the queue back, and only if it is still ours."""
+    global _ENDPOINT_LOCK_PATH
+    path, _ENDPOINT_LOCK_PATH = _ENDPOINT_LOCK_PATH, ""
+    if not path:
+        return
+    holder = _endpoint_read(path)
+    if holder is None or _endpoint_held_by_us(holder):
+        started = float((holder or {}).get("started_at") or time.time())
+        _ENDPOINT_STATS["heldForSeconds"] = int(time.time() - started)
+        try:
+            os.remove(path)
+            print(f"  \U0001f513 AI endpoint released after {_fmt_secs(_ENDPOINT_STATS['heldForSeconds'])}")
+        except OSError as e:
+            print(f"  \u26a0 could not release the endpoint queue: {e}")
+
+
+atexit.register(release_endpoint_lock)
+
+
+def endpoint_status_lines():
+    """Who is at the model right now, in this checkout. `--status` and `pt doctor` read this."""
+    out = []
+    folder = os.path.join(_SCRIPT_DIR, ".locks")
+    try:
+        names = sorted(n for n in os.listdir(folder)
+                       if n.startswith("ai-endpoint-") and n.endswith(".lock"))
+    except OSError:
+        return out
+    for name in names:
+        holder = _endpoint_read(os.path.join(folder, name))
+        if holder is None:
+            continue
+        if holder == {}:
+            out.append(f"  {name}: unreadable \u2014 a site is waiting rather than assuming it is free")
+            continue
+        quiet = int(time.time() - float(holder.get("heartbeat_at") or 0))
+        state = "STALE" if quiet > ENDPOINT_STALE_SECONDS else "active"
+        out.append(f"  {holder.get('site') or '?'} holds the queue for {holder.get('url') or '?'} "
+                   f"(pid {holder.get('pid')}, {holder.get('mode') or '?'}, "
+                   f"stage {holder.get('stage') or '?'}, {_fmt_secs(time.time() - float(holder.get('started_at') or time.time()))} in, "
+                   f"heartbeat {quiet}s ago, {state})")
+    return out
+
+
+def _endpoint_health_block():
+    return {k: v for k, v in _ENDPOINT_STATS.items()}
+
+
+def _stopped_run_health(mode, start, articles, skip_upload):
+    """What health.json says when a run stopped before publishing, and why.
+
+    health.json describes the last run, not the last publish; `published: false` and
+    `stillPublishedAt` are what make that readable. A reader's page keeps the previous payload, and
+    an operator reading /health.json sees both facts side by side instead of inferring one from the
+    absence of the other.
+    """
+    live = None
+    try:
+        with open(DATA_JSON_FILE, "r", encoding="utf-8") as f:
+            live = (json.load(f) or {}).get("lastUpdated")
+    except Exception:
+        live = None
+    blocked = _ENDPOINT_STATS.get("blockedBy") or {}
+    reason = (f"the AI endpoint stayed busy for {_fmt_secs(_ENDPOINT_STATS['waitedSeconds'])} "
+              f"(held by {blocked.get('site') or 'another site'}, stage {blocked.get('stage') or '?'})")
+    health = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "mode": mode,
+        "scriptVersion": SCRIPT_VERSION,
+        "durationSec": round(time.time() - start, 1),
+        "stopped": reason,
+        "published": False,
+        "stillPublishedAt": live,
+        "classificationMethod": "not-run",
+        "counts": {"articles": len(articles), "relevant": 0, "dropped": 0, "refusals": 0,
+                   "keywordFallback": 0, "prefiltered": 0, "llmJudged": 0, "keywordHints": 0,
+                   "solutions": 0, "events": 0},
+        "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
+        "corpus": _corpus_health(),
+        "endpoint": _endpoint_health_block(),
+        "staleAfterHours": STALE_AFTER_HOURS,
+        "warnings": [reason, f"{len(articles)} fetched item(s) were left unjudged on purpose"],
+    }
+    if _FEED_ERRORS:
+        health["warnings"].append(f"{len(_FEED_ERRORS)} feeds failed to fetch")
+    if _CORPUS_STATS["error"]:
+        health["warnings"].append(f"the corpus is unusable: {_CORPUS_STATS['error']}")
+    print(f"\n\u26d4 stopped: {reason}")
+    print("  nothing was published, and the page keeps the payload from the last run that did.")
+    print("  the fetched items are in the corpus and none of them was marked seen, so the next run")
+    print("  asks for them again and is answered from the corpus.")
+    if not skip_upload:
+        _kv_put("health.json", json.dumps(health, ensure_ascii=False,
+                                          separators=(",", ":")).encode("utf-8"), max_retries=2)
+    else:
+        print("  (upload skipped, so health.json was not written to KV either)")
+    return health
+
+
 SEEN_MAX_AGE_DAYS = 30          # an article key is forgotten after a month
 STALE_AFTER_HOURS = 26          # a daily runs every 24 h; past this something is broken
 _seen = {}                      # article key -> {"ts": iso, "outcome": ...}
@@ -638,6 +908,9 @@ TUNABLES = {
     "corpus_retention_days":        {"const": "CORPUS_RETENTION_DAYS", "default": 30, "range": (7, 365),
                                   "kind": int,
                                   "up": "how long a fetched item stays in the shared corpus, which is how far back a feed that stops answering can still be recovered from"},
+    "endpoint_wait_minutes":        {"const": "ENDPOINT_WAIT_MINUTES", "default": 8, "range": (0, 180),
+                                  "kind": int,
+                                  "up": "how long a site waits its turn at the AI endpoint before it stops the run instead of crowding in beside another site. Keep it below the timeout of your shortest service unit, or the queue's patience is replaced by a kill"},
     "archive_retention_days":    {"const": "ARCHIVE_RETENTION_DAYS", "default": 45, "range": (7, 365), "kind": int,
                                   "up": "how long an event row stays in the pipeline's memory — this is the "
                                         "site's history, so a short value is a short memory, not a smaller page"},
@@ -1264,6 +1537,18 @@ def _write_heartbeat(pid, mode, stage=""):
             json.dump(data, f)
     except Exception:
         pass  # non-critical
+    # The endpoint queue is kept alive by the same pulse, so its stage is never a guess and a holder
+    # that dies mid-narrative goes stale on schedule rather than looking busy for another 15 minutes.
+    if _ENDPOINT_LOCK_PATH:
+        try:
+            ours = _endpoint_read(_ENDPOINT_LOCK_PATH)
+            if _endpoint_held_by_us(ours):
+                ours["stage"] = stage or ours.get("stage", "")
+                ours["heartbeat_at"] = time.time()
+                ours["heldForSeconds"] = int(time.time() - float(ours.get("started_at") or time.time()))
+                _endpoint_write(_ENDPOINT_LOCK_PATH, ours)
+        except Exception:
+            pass
 
 
 def _heartbeat_thread(pid, mode, stages, interval=LOCK_HEARTBEAT_INTERVAL):
@@ -6329,6 +6614,15 @@ def main():
             print(f"Lock: {lock_data.get('mode','?')} | PID: {lock_data.get('pid','?')} | Stage: {lock_data.get('stage','?')} | Last heartbeat: {age}s ago {stale}")
         else:
             print("No lock file — no update running")
+        if ENDPOINT_LOCK_OFF:
+            print("Endpoint queue: switched off (PT_ENDPOINT_LOCK=off)")
+        else:
+            lines = endpoint_status_lines()
+            if lines:
+                print("Endpoint queue (this checkout):")
+                print("\n".join(lines))
+            else:
+                print("Endpoint queue: free")
         return
     
     global all_kws, source_profiles
@@ -6455,6 +6749,14 @@ def main():
                 print(f"  {cat.get('icon', '📌')} {cat['id']:25s} → {cat['name']}")
         return
     
+    # 2.6 One model, several sites: join the queue before anything asks it a question. Fetching is
+    # already done and is not covered by the queue, because fetch touches no model and would make
+    # every site wait for the slowest publisher. --fetch-only makes no model call at all.
+    if not args.fetch_only and not acquire_endpoint_lock(mode):
+        _stopped_run_health(mode, start, articles, args.skip_upload)
+        release_lock(mode)
+        sys.exit(3)
+
     # 3. AI Classification
     _write_heartbeat(os.getpid(), mode, "classifying")
     if args.fetch_only:
@@ -6612,6 +6914,9 @@ def main():
     # so they need the reader's language, not just the pipeline's English.
     _localize_memory(data["solutions"], budget_s=(900 if mode == "daily" else 240))
     _save_translation_cache()
+    # That was the last question this run asks the model. Give the queue back before writing and
+    # uploading, so a neighbour can start while we are still pushing bytes to KV.
+    release_endpoint_lock()
 
     # AI health metadata — honestly report partial keyword fallback when LLM is busy/down
     if args.fetch_only:
@@ -6682,6 +6987,7 @@ def main():
         "archive": {**{k: v for k, v in _ARCHIVE_MERGE.items()}, **_ARCHIVE_PUBLISH},
         "frames": _frame_stats(data),
         "corpus": _corpus_health(),
+        "endpoint": _endpoint_health_block(),
         "staleAfterHours": STALE_AFTER_HOURS,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
     }
@@ -6689,6 +6995,10 @@ def main():
         health["warnings"].append(f"{len(_FEED_ERRORS)} feeds failed to fetch")
     if _CORPUS_STATS["error"]:
         health["warnings"].append(f"the corpus is unusable: {_CORPUS_STATS['error']}")
+    if _ENDPOINT_STATS["disabled"]:
+        health["warnings"].append(
+            "the endpoint queue is off, so this run asked the model without checking whether a "
+            "neighbour site was already there")
     if ai_refusals:
         health["warnings"].append(f"{ai_refusals} LLM refusals")
     if classification_method != "ai":

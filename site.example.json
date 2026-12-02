@@ -23,6 +23,7 @@
     "cross_list_min_terms": 2,
     "cross_list_phrase_words": 3,
     "daily_window_days": 7,
+    "endpoint_wait_minutes": 8,
     "fast_window_hours": 6,
     "milestone_shared_entities": 3,
     "milestone_sim_threshold": 0.2,

@@ -466,6 +466,55 @@ def cmd_doctor(args):
 
         print("  · no endpoint configured")
 
+
+    # One model can be wanted by several sites in this checkout. Saying who wants it, and who is
+    # standing in front of it right now, is the difference between "a run was slow" and "two runs
+    # killed each other on a service timeout and nobody knew why".
+    def _dotenv_value(path, key):
+        try:
+            for line in io.open(path, encoding="utf-8", errors="replace"):
+                line = line.strip()
+                if line.startswith(key + "="):
+                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+        except OSError:
+            pass
+        return ""
+
+    def _host_of(value):
+        value = (value or "").strip()
+        if "//" in value:
+            value = value.split("//", 1)[1]
+        return value.split("/", 1)[0].lower()
+
+    here = _host_of(os.environ.get("LLAMA_CPP_URL") or "")
+    neighbours = []
+    env_paths = [os.path.join(ROOT, ".env")]
+    sites_dir = os.path.join(ROOT, "sites")
+    if os.path.isdir(sites_dir):
+        for name in sorted(os.listdir(sites_dir)):
+            env_paths.append(os.path.join(sites_dir, name, ".env"))
+    for env_path in env_paths:
+        host = _host_of(_dotenv_value(env_path, "LLAMA_CPP_URL"))
+        if host and here and host == here:
+            folder = os.path.dirname(env_path)
+            neighbours.append("this checkout" if folder == ROOT else os.path.basename(folder))
+    if len(neighbours) > 1:
+        print(f"  ✓ {len(neighbours)} sites in this checkout want the same machine "
+              f"({', '.join(neighbours)}) — they take turns at it, one run asking at a time")
+    elif neighbours:
+        print("  ✓ one site here wants this endpoint, so its queue is normally uncontended")
+
+    if os.path.exists(os.path.join(ROOT, "ai-analyze-prod.py")):
+        try:
+            asked = subprocess.run([sys.executable, os.path.join(ROOT, "ai-analyze-prod.py"),
+                                    "--status"], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", timeout=40, cwd=ROOT)
+            for line in (asked.stdout or "").splitlines():
+                if "Endpoint queue" in line or "holds the queue" in line:
+                    print("  " + line.strip())
+        except Exception:                                     # noqa: BLE001
+            notes.append("could not ask the pipeline who holds the endpoint queue")
+
     print("\nstate")
 
     p = state_paths(site, cfg)
