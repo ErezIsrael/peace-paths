@@ -20,6 +20,7 @@ import io
 import json
 import os
 import shutil
+import stat
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -34,9 +35,14 @@ ENGINE_FILES = [
     "categories.example.json", "prompts.example.json", "rss-feeds.example.json",
     "site.example.json", "source-profiles.example.json", "stakeholders.example.json",
     "taxonomy.example.json", "vocabulary.example.json", "wrangler.example.toml",
+    "CONFIG.md",
 ]
+# the local dev server: pt serve runs it, and it is generic (it reads PP_DATA_FILE
+# and PT_AI_SERVER rather than any address of mine)
+ENGINE_LOOSE = ["test/dev-serve.py"]
 ENGINE_DIRS = ["functions", "tools"]           # minus the EXCLUDE entries below
 EXCLUDE = {
+    "tools/papertrail-export.py": "it builds an engine tree out of a deployment repository; inside the engine repository it would have nothing to export",
     "tools/build-og.py": "draws this site's social card: its brand, its colours, its source count",
     "tools/build-fonts.py": "subsets the fonts this site chose; a site picks its own typefaces",
     "engine/docs/m2-cutover.md": "one deployment's Cloudflare runbook, with its project name in it",
@@ -188,11 +194,40 @@ def load(p):
     return io.open(os.path.join(ROOT, p), encoding="utf-8")
 
 
+def wipe_except_history(path):
+    """Delete a previous export, but never the destination's git history, and never a
+    read-only bit that would make the delete fail: an engine checkout that has become a
+    repository must survive a re-export of the files inside it.
+    """
+    for base, dirs, names in os.walk(path, topdown=False):
+        if os.path.relpath(base, path).split(os.sep)[0] == ".git":
+            continue
+        for n in names:
+            f = os.path.join(base, n)
+            try:
+                os.chmod(f, stat.S_IWRITE)
+            except OSError:
+                pass
+            os.remove(f)
+        for d in dirs:
+            if d == ".git":
+                continue
+            try:
+                os.rmdir(os.path.join(base, d))
+            except OSError:
+                pass
+
+
 def copy_to(src_rel, dest_root):
     target = os.path.join(dest_root, src_rel)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(os.path.join(ROOT, src_rel), target)
     return target
+
+
+def copy_text(dest, text):
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    io.open(dest, "w", encoding="utf-8", newline="").write(text)
 
 
 def write(dest, text):
@@ -252,7 +287,7 @@ def main():
     kept = []
     if os.path.isdir(dest):
         if a.clean:
-            shutil.rmtree(dest)
+            wipe_except_history(dest)
         else:
             # A re-export must not wipe the local config of a checkout that has been used: site.json,
             # .env, the runtime state and any build output are the operator's, and a tool that erases
@@ -267,6 +302,10 @@ def main():
     for name in ENGINE_FILES:
         shutil.copyfile(os.path.join(ROOT, name), os.path.join(dest, name))
         copied.append(name)
+
+    for rel in ENGINE_LOOSE:
+        copy_to(rel, dest)
+        copied.append(rel)
 
     for d in ENGINE_DIRS:
         for base, _dirs, names in os.walk(os.path.join(ROOT, d)):
@@ -298,6 +337,21 @@ def main():
     write(os.path.join(dest, "app/404.html"), nf)
     changed += ["app/index.html → markers ({{SITE_NAME}}, {{JSON_LD}}, {{FOOTER_LINKS}}, {{T:…}})",
                 "app/404.html → markers"]
+
+    appjs = load("app/app.js").read()
+    header_old = "/* \u2500\u2500 Peace Paths \u2500 Frontend App v5 (Narrative Pipeline) \u2500*" + "*"
+    if header_old in appjs:
+        appjs = appjs.replace(header_old,
+                              "/* \u2500\u2500 papertrail frontend (default template) \u2500*", 1)
+        changed.append("app/app.js \u2192 file header names the engine, not one site")
+    copy_text(os.path.join(dest, "app", "app.js"), appjs)
+
+    appjs = load("app/app.js").read()
+    head, sep, rest = appjs.partition(chr(10))
+    if "Peace Paths" in head:
+        appjs = "/* papertrail frontend - the default template */" + sep + rest
+        changed.append("app/app.js -> its file header names the engine, not one site")
+    copy_text(os.path.join(dest, "app", "app.js"), appjs)
 
     tr = json.load(load("app/translations.json"))
     for key, langs in TRANSLATION_FIXES.items():

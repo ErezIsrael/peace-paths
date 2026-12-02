@@ -50,6 +50,8 @@ def plant_site():
         raise SystemExit(f"refusing to run: {d} already exists and this check would delete it")
     os.makedirs(os.path.join(d, "app"))
     os.makedirs(os.path.join(d, "functions"))
+    # the Functions are the engine's own and generic: a site that cannot be built cannot be served,
+    # and `pt build` is right to refuse a deploy tree missing four of the five
     example = json.load(open(os.path.join(ROOT, "site.example.json"), encoding="utf-8"))
     example.update(slug=SLUG, name="Quiet Subject", base_url=f"https://{SLUG}.example",
                    languages=["en"], default_language="en")
@@ -60,8 +62,15 @@ def plant_site():
                        ("app/translations.json", '{"en": {}}'), ("app/_headers", "/* */"),
                        ("app/_routes.json", '{"version":1,"include":["/data.json"],"exclude":[]}'),
                        ("app/robots.txt", "User-agent: *\n"),
-                       ("functions/data.json.js", "export function onRequest() {}")):
+                       ("app/favicon.svg", "<svg/>")):
         open(os.path.join(d, name.replace("/", os.sep)), "w", encoding="utf-8").write(body)
+    for base, _dirs, names in os.walk(os.path.join(ROOT, "functions")):
+        rel = os.path.relpath(base, os.path.join(ROOT, "functions"))
+        for n in names:
+            src = os.path.join(base, n)
+            dst = os.path.join(d, "functions", rel if rel != "." else "", n)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            io.open(dst, "w", encoding="utf-8", newline="").write(io.open(src, encoding="utf-8").read())
     # runtime state that must never reach a deploy tree
     json.dump({"lastUpdated": "2026-12-02T00:00:00+00:00",
                "solutions": [{"id": "quiet-track", "events": [{"date": "2026-12-01",
@@ -234,7 +243,7 @@ def main():
         nameless["name"] = {}
         import contextlib
         try:  # the refusal prints its reason; the battery line stays a single verdict
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 render(nameless)
             ok("a site that names itself nowhere is refused, not published blank", False, "it built anyway")
         except SystemExit as exc:
@@ -242,6 +251,139 @@ def main():
             ok("a site that names itself nowhere is refused, not published blank",
                exc.code == 2, "exited %s" % exc.code)
         shutil.rmtree(shell_dir, ignore_errors=True)
+
+        # ── the front door's own wiring: `pt serve` used to raise AttributeError on every call
+        # because its handler read args.out and its parser never declared one. No check had ever run
+        # it. This compares, from the source, what each handler asks the namespace for against what
+        # argparse was told to put there — a class of bug, not one instance.
+        print("\npt's declared arguments are the ones its handlers read")
+        import ast
+        tree = ast.parse(io.open(PT, encoding="utf-8").read())
+
+        def dests_of(call_args, call_kwargs):
+            out = set()
+            for a in call_args:
+                if isinstance(a, ast.Constant) and isinstance(a.value, str):
+                    if a.value.startswith("--"):
+                        out.add(a.value.lstrip("-").replace("-", "_"))
+                    else:
+                        out.add(a.value)
+            for kw in call_kwargs:
+                if kw.arg == "dest" and isinstance(kw.value, ast.Constant):
+                    out.add(kw.value.value)
+            return out
+
+        # `p = sub.add_parser("build")` binds a name; the add_argument calls that follow use it.
+        # Walk the assignments in source order so each parser's options land on the right subcommand.
+        declared, var_of, inherited = {}, {}, set()
+        flat = []
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call):
+                flat.append(n.value)          # a subcommand declared without a variable
+            else:
+                flat.append(n)
+        nodes = sorted(flat, key=lambda n: (getattr(n, "lineno", 0),
+                                                  getattr(n, "col_offset", 0)))
+        for node in nodes:
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) \
+                    and isinstance(node.value.func, ast.Attribute) \
+                    and node.value.func.attr == "add_parser" \
+                    and node.value.args and isinstance(node.value.args[0], ast.Constant) \
+                    and node.targets and isinstance(node.targets[0], ast.Name):
+                name = node.value.args[0].value
+                var_of[node.targets[0].id] = name
+                declared.setdefault(name, set())
+                if any(k.arg == "parents" for k in node.value.keywords):
+                    declared[name] |= inherited
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr == "add_parser" \
+                    and node.args and isinstance(node.args[0], ast.Constant):
+                name = node.args[0].value
+                declared.setdefault(name, set())
+                if any(k.arg == "parents" for k in node.keywords):
+                    declared[name] |= inherited
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr == "add_argument" \
+                    and isinstance(node.func.value, ast.Name):
+                ident = node.func.value.id
+                d = dests_of(node.args, node.keywords)
+                if ident == "common":
+                    inherited |= d
+                    for name in declared:
+                        declared[name] |= d
+                elif ident in var_of:
+                    declared[var_of[ident]] |= d
+        for name in list(declared):
+            declared[name] |= inherited
+
+        handlers = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("cmd_"):
+                attrs = {n.attr for n in ast.walk(node)
+                         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                         and n.value.id == "args"}
+                handlers[node.name[4:]] = attrs
+
+        for name in sorted(handlers):
+            if name not in declared:
+                ok(f"pt {name}: the CLI declares a subcommand for it", False, "handler without a parser")
+                continue
+            missing = handlers[name] - declared[name] - {"cmd"}
+            ok(f"pt {name}: everything its handler reads is something argparse declares",
+               not missing, "undeclared: " + ", ".join(sorted(missing)) if missing else
+               "%d argument(s)" % len(declared[name]))
+
+        # ── and serve, which that bug hid: start it on a port of its own and ask it a question.
+        built = run("build", "--site", SLUG)
+        ok("the throwaway site is built before it can be served", built.returncode == 0,
+           (built.stdout + built.stderr).strip()[:120])
+        print("\npt serve answers on a port, for the site it was told to serve")
+        import socket
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        # The server's own log goes to a file, never a pipe: reading a pipe to EOF waits for the
+        # server to exit, which is the opposite of what this check does.
+        logpath = os.path.join(tempfile.gettempdir(), "pt-check-serve.log")
+        logfile = io.open(logpath, "w", encoding="utf-8", newline="")
+        proc = subprocess.Popen([sys.executable, PT, "serve", "--site", SLUG, "--port", str(port)],
+                                cwd=ROOT, stdout=logfile, stderr=subprocess.STDOUT, text=True)
+        body, code, log = "", None, ""
+        try:
+            import time
+            import urllib.error
+            import urllib.request
+            deadline = time.time() + 25
+            while time.time() < deadline:
+                if proc.poll() is not None:
+                    break
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=2) as r:
+                        code, body = r.status, r.read().decode("utf-8", "replace")
+                    break
+                except (urllib.error.URLError, ConnectionError, OSError):
+                    time.sleep(0.5)
+            pass
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            logfile.close()
+            try:
+                log = io.open(logpath, encoding="utf-8").read()[:400]
+            except OSError:
+                log = ""
+        ok("it comes up and answers", code == 200, log.strip()[:180] or f"status {code}")
+        ok("it serves the built tree of the site that was named, not this checkout's root",
+           "quiet" in body, body[:120])
+        r2 = run("serve", "--site", SLUG, "--port", str(port), "--out", "nope-missing")
+        ok("an unbuilt tree is refused with the command that would build it",
+           r2.returncode != 0 and "pt build" in (r2.stdout + r2.stderr),
+           (r2.stdout + r2.stderr).strip()[:150])
+
         return 0
     finally:
         if planted:

@@ -29,7 +29,19 @@ if sys.platform == "win32":
         import io
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 
-PORT = 8766
+# The port comes from whoever starts this server, not from this file: `pt serve --port N` sets
+# PT_PORT (and, for one release, the older PP_PORT), and `--port N` works when it is started by
+# hand. Before this every invocation bound 8766 whatever it was asked for, so a second site's
+# preview either failed to start or quietly served the wrong site.
+PORT = int(os.environ.get("PT_PORT") or os.environ.get("PP_PORT") or 8766)
+if "--port" in sys.argv:
+    try:
+        PORT = int(sys.argv[sys.argv.index("--port") + 1])
+    except (IndexError, ValueError):
+        raise SystemExit("--port wants a number")
+if "-h" in sys.argv or "--help" in sys.argv:
+    print(__doc__)
+    raise SystemExit(0)
 PROJECT_ROOT = Path(__file__).parent.parent
 DATA_SOURCE = Path(os.environ.get("PP_DATA_FILE") or (PROJECT_ROOT / "app" / "data.json"))
 SERVE_DIR = Path(os.environ.get("PP_SERVE_DIR") or (PROJECT_ROOT / "app"))
@@ -619,7 +631,7 @@ def data_watch():
 
 # ── Main ───────────────────────────────────────────────
 if __name__ == "__main__":
-    print(f"\n  Serving Peace Paths (test) on http://localhost:{PORT}")
+    print(f"\n  local preview on http://localhost:{PORT}")
     print(f"  Data source: {DATA_SOURCE}")
     print(f"  Frontend: {SERVE_DIR}")
     print(f"  Press Ctrl+C to stop\n")
