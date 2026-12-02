@@ -82,10 +82,18 @@ def main():
     voc = P.load_vocabulary()
     vocab_path = P.VOCAB_FILE if os.path.exists(P.VOCAB_FILE) else os.path.join(ROOT, "vocabulary.example.json")
     raw = json.load(io.open(vocab_path, encoding="utf-8"))
-    # Some assertions describe this deployment's measured numbers — a keyword prior, a pinned
-    # sentence. They mean nothing over the example vocabulary, so they are stated as skipped rather
-    # than quietly passing over a mock.
+    # Some assertions describe one deployment's measured numbers — a keyword prior over 266 real
+    # articles, a pinned Hebrew sentence, the calque repairs this site applies. They mean nothing over
+    # another site's vocabulary, so they are stated as skipped rather than quietly passing over a mock
+    # or, worse, failing over a configuration that is simply not theirs.
+    #
+    # `real_site` answers "is the vocabulary a real one or the shipped example". It is not the question
+    # these pins ask. A second site has a real vocabulary of its own — and it publishes one language,
+    # so a pin demanding a Hebrew sentence is wrong there, not a defect. The gate for another site's
+    # numbers is the fixture those numbers were measured on: a site keeps its own fixtures next to its
+    # config, and this file's constants are keyed to the one its author pinned.
     real_site = os.path.basename(vocab_path) == "vocabulary.json"
+    measured_here = os.path.exists(FIXTURE)
     for key in ("exclude_terms", "subject_terms", "outlet_names"):
         check(f"{key} exists and is a list", isinstance(raw.get(key), list))
         bad = [t for t in raw.get(key, []) if not isinstance(t, str) or t != t.lower()]
@@ -105,11 +113,28 @@ def main():
                 + raw.get("outlet_names", []) if len(t) >= 4}
     kw_terms = {str(k).lower() for c in cat_map.values() if c.get("keywords") for k in c["keywords"]}
     offenders = []
+    # Protocol value sets are named constants in the engine, and they are allowed to be ordinary English
+    # words: "diplomatic" and "military" are payload values the frontend renders, and they are also the
+    # sort of word a site's own keywords contain. The rule is about the engine *holding* a vocabulary —
+    # a module-level list of terms, which is how _EXPANDED_KEYWORDS and EXCLUDE_KW began — so the named
+    # protocol constants are exempt, and the exemption is checked: every name below must exist.
+    protocol_names = ("SIGNAL_LEVELS", "SHIFT_TYPES", "FRAMES")
+    absent = [n for n in protocol_names if getattr(P, n, None) is None]
+    check("the protocol value sets this check exempts really exist in the engine", not absent,
+          f"missing: {absent}")
+    protocol_vals = set()
+    for n in protocol_names:
+        v = getattr(P, n, None)
+        if v is not None:
+            protocol_vals |= {str(x).lower() for x in v}
     for node in ast.walk(tree):
         if isinstance(node, (ast.List, ast.Set, ast.Tuple)):
             vals = [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
             if len(vals) >= 3:
-                hits = [v for v in vals if v.lower() in term_set or v.lower() in kw_terms]
+                hits = [v for v in vals
+                        if v.lower() in term_set or v.lower() in kw_terms]
+                # every hit is a protocol word: the engine naming a payload value, not holding a term list
+                hits = [v for v in hits if v.lower() not in protocol_vals]
                 if len(hits) >= 2:
                     offenders.append((getattr(node, "lineno", "?"), hits[:4]))
     check("no term list of three or more config/keyword strings inside the pipeline", not offenders,
@@ -151,7 +176,7 @@ def main():
                   "vocabulary they would describe the example")
 
     print("anchors")
-    if real_site:
+    if measured_here:
         for title, want in ANCHORS:
             text = title.lower()
             excluded = any(k in text for k in voc["exclude_terms"])
@@ -159,7 +184,9 @@ def main():
             got = "prefilter" if (excluded and not rescued) else "kept"
             check(f"{title[:46]!r} → {want}", got == want, f"got {got}")
     else:
-        print("  skip  the pinned headlines — they name this deployment's excluded subjects")
+        print("  skip  the pinned headlines — they name the excluded subjects of the deployment that "
+              "wrote this file, and were measured against its vocabulary. A site with its own "
+              "vocabulary should write its own anchors beside its own fixture.")
 
     # The same mechanism, judged with whatever words this checkout configures. These run on a clone
     # and on a deployment, and they are what makes pass 1 testable at all outside this site.
@@ -235,18 +262,39 @@ def main():
           len(ui.get("default_phases", [])) == 5
           and len({frozenset(p) for p in ui.get("default_phases", [])}) == 1
           and all("en" in p for p in ui.get("default_phases", [])))
+    # Site-derived rather than three-script-derived: a tracker published in Hebrew and English needs
+    # Hebrew and English sentences, and needs nothing else. Asking for ar here would push an operator
+    # into writing a language their site does not publish.
+    pub = list(P._langs())
+    for key in ("phase_change", "direction_improved", "direction_worsened", "momentum_summary"):
+        tmpl = ui.get(key) or {}
+        if tmpl:
+            missing_langs = [l for l in pub if l not in tmpl]
+            check(f"{key}: covers every language this site publishes",
+                  not missing_langs, f"site publishes {pub}, template has {sorted(tmpl)}")
 
-    print("pinned renderings (what the reader actually gets)")
-    # The trilingual pins describe the live site's own words; on the generic English example they
-    # would be vacuous. A wrong letter in one of these words is invisible everywhere else.
+    print("the momentum summary, in the languages this site publishes")
     cnt = {"advancing": 3, "stable": 1, "stalling": 3}
+    for active in (6, 1, 0):
+        _d, _lab, s_all = P._momentum(cnt, active=active)
+        check(f"the summary carries exactly this site's languages (active={active})",
+              set(s_all) == set(pub),
+              f"summary keys {sorted(s_all)}, this site publishes {sorted(pub)}")
     _d, _lab, summ = P._momentum(cnt, active=6)
+    shape_bad = []
+    for lang in sorted(summ):
+        digits = re.findall(r"\d+", summ[lang])
+        if digits[:3] != ["3", "1", "3"] or "6" not in digits[3:]:
+            shape_bad.append(f"{lang}: {summ[lang]!r}")
+    check("every published language counts the three directions and names the active total",
+          not shape_bad, " | ".join(shape_bad))
+
+    print("pinned sentences (the words the author of this file measured, on its own vocabulary)")
     want = {"en": "3 advancing, 1 stable, 3 stalling (6 active)."}
-    if real_site:
+    if measured_here:
         want["he"] = "3 \u05de\u05ea\u05e7\u05d3\u05dd, 1 \u05d9\u05e6\u05d9\u05d1, 3 \u05de\u05ea\u05e2\u05db\u05d1 (6 \u05e4\u05e2\u05d9\u05dc)."
         want["ar"] = "3 \u0645\u062a\u0642\u062f\u0645\u060c 1 \u0645\u0633\u062a\u0642\u0631\u060c 3 \u0645\u062a\u0648\u0642\u0641 (6 \u0646\u0634\u0637)."
-    eq("momentum summary, active form", summ, want)
-    if real_site:
+        eq("momentum summary, active form", summ, want)
         eq("phase change sentence, he",
            P._connect("phase_change", {"he": "\u05e0\u05d5\u05d4\u05dc \u05de\u05e9\u05d0 \u05d5\u05de\u05ea\u05df"}, {"he": "\u05e0\u05d7\u05ea\u05dd"}),
            {"he": "\u05e9\u05d9\u05e0\u05d5\u05d9 \u05e9\u05dc\u05d1: \u05e0\u05d5\u05d4\u05dc \u05de\u05e9\u05d0 \u05d5\u05de\u05ea\u05df \u05d0\u05dc \u05e0\u05d7\u05ea\u05dd"})
@@ -256,10 +304,16 @@ def main():
         eq("direction worsened, he",
            P._connect("direction_worsened", {"he": "\u05de\u05ea\u05e7\u05d3\u05dd"}, {"he": "\u05de\u05ea\u05e2\u05db\u05d1"}),
            {"he": "\u05d4\u05de\u05e6\u05d1 \u05d4\u05d7\u05de\u05d9\u05e8: \u05de\u05ea\u05e7\u05d3\u05dd \u05d0\u05dc \u05de\u05ea\u05e2\u05db\u05d1"})
-        eq("keyMetric label", P._developments_metric([1, 2, 3])["label"],
+        eq("keyMetric label",
+           P._developments_metric([1, 2, 3])["label"],
            {"en": "developments", "he": "\u05d4\u05ea\u05e4\u05ea\u05d7\u05d5\u05d9\u05d5\u05ea", "ar": "\u062a\u0637\u0648\u0631\u0627\u062a"})
     else:
-        eq("keyMetric label", P._developments_metric([1, 2, 3])["label"], {"en": "developments"})
+        print("  skip  the pinned sentences — that Hebrew, that Arabic, that phase-change wording and "
+              "that label are the deployment that wrote this file's own words. A site with its own "
+              "vocabulary writes its own pins beside its own fixture.")
+        lab = P._developments_metric([1, 2, 3])["label"]
+        check("keyMetric label covers exactly this site's languages",
+              set(lab) == set(pub), f"label keys {sorted(lab)}, site publishes {sorted(pub)}")
 
     print("calque repairs (the site's word, enforced after translation)")
     rep = voc["calque_repairs"]
@@ -270,7 +324,7 @@ def main():
         lo, hi = (0x590, 0x5ff) if lang == "he" else (0x600, 0x6ff)
         check(f"calque_repairs.{lang}: the replacement is written in {lang}",
               all(any(lo <= ord(c) <= hi for c in p[1]) for p in pairs))
-    if real_site:
+    if measured_here:
         eq("the live site's repairs are the three it has always applied", rep,
            {"he": [["\u05d0\u05e0\u05e7\u05e1\u05d9\u05d4", "\u05e1\u05d9\u05e4\u05d5\u05d7"],
                    ["\u05d0\u05e0\u05e7\u05e1\u05d9\u05d5\u05ea", "\u05e1\u05d9\u05e4\u05d5\u05d7\u05d9\u05dd"]],

@@ -149,6 +149,146 @@ def site_gitignore():
     return "\n".join(lines) + "\n"
 
 
+def report_unread(dest, tag, envp=None):
+    """Name the keys in this site's .env that the pinned copy has never heard of.
+
+    Bumping a pin is exactly when this matters in both directions: a key the old copy ignored may now
+    be read, and a key written by a newer tool may still outrun this copy. Silence here is how two
+    queue files and one model happen.
+    """
+    envp = envp or os.path.join(dest, ".env")
+    names = set()
+    for f in ("ai-analyze-prod.py", "pt.py"):
+        try:
+            with open(os.path.join(dest, f), encoding="utf-8", errors="replace") as fh:
+                names |= set(re.findall(r"\b((?:PT|PP)_[A-Z][A-Z0-9_]{2,})\b", fh.read()))
+        except OSError:
+            pass
+    keys = []
+    if os.path.exists(envp):
+        for line in io.open(envp, encoding="utf-8", errors="replace"):
+            s = line.strip()
+            if s and not s.startswith("#") and "=" in s:
+                k = s.split("=", 1)[0].strip()
+                if k.startswith(("PT_", "PP_")):
+                    keys.append(k)
+    unread = sorted(k for k in keys if k not in names)
+    if unread:
+        print(f"  \u26a0 {len(unread)} key(s) in this site's .env that engine {tag} does not read: "
+              + ", ".join(unread) + " \u2014 this copy ignores them. Bump the pin or drop the key.")
+    elif keys:
+        print(f"  \u2713 every PT_/PP_ key in this site's .env is read by engine {tag}")
+    return unread
+
+
+def _same_bytes(a, b):
+    try:
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            return fa.read() == fb.read()
+    except OSError:
+        return False
+
+
+def _tree_at(src, ref, label):
+    """An engine tree as one ref had it, or None if that ref cannot be had."""
+    if not src or not ref:
+        return None
+    if run(["git", "cat-file", "-e", f"{ref}^{{commit}}"], cwd=src).returncode != 0:
+        run(["git", "fetch", "--quiet", "--tags"], cwd=src)
+    out = tempfile.mkdtemp(prefix=f"papertrail-{label}-")
+    r = run(["git", "archive", "--format=tar", ref], cwd=src, binary=True)
+    if r.returncode != 0:
+        shutil.rmtree(out, ignore_errors=True)
+        return None
+    tar_tmp = os.path.join(out, "_tree.tar")
+    io.open(tar_tmp, "wb").write(r.stdout)
+    with tarfile.open(tar_tmp, "r") as tf:
+        tf.extractall(out, filter="data")
+    os.remove(tar_tmp)
+    return out
+
+
+def _walk_files(root):
+    out = set()
+    for base, _dirs, names in os.walk(root):
+        for n in names:
+            rel = os.path.relpath(os.path.join(base, n), root).replace("\\", "/")
+            out.add(rel)
+    return out
+
+
+# The engine ships a .gitignore because an engine checkout needs one. A site's ignore rules are the
+# site's own — the vendor tool writes a deliberately different set, covering this site's config, state
+# and build output — so an update must not treat that file as engine code, and must not nag about it
+# every time the pin moves.
+SITE_OWNED = {".gitignore"}
+
+
+def revendor(args, dest, prev):
+    """Move the engine in a site repository from one pin to another, without destroying site work.
+
+    Two trees and the working copy decide what happens to each file: did the engine change it between
+    the pins, and did this site change it since the last pin. Without the second question the answer to
+    "update the engine" means "overwrite whatever the operator customised", and the file a site changed
+    is exactly the file it will notice missing.
+    """
+    tree, pin = engine_tree(args)
+    src = os.path.abspath(args.engine) if args.engine else None
+    old_ref = prev.get("commit") or prev.get("tag")
+    old = _tree_at(src, old_ref, "oldpin")
+    if old is None:
+        print(f"  \u26a0 the engine files as {old_ref or prev.get('tag')} had them are not obtainable "
+              f"from {src or 'this checkout'}, so this update cannot tell an engine change from a "
+              "site edit. Nothing that differs will be overwritten without --force.")
+
+    updated, unchanged, added, edited, dropped = [], [], [], [], []
+    for rel in sorted(_walk_files(tree) - SITE_OWNED):
+        src_p = os.path.join(tree, *(rel.split("/")))
+        dst_p = os.path.join(dest, *(rel.split("/")))
+        if not os.path.exists(dst_p):
+            os.makedirs(os.path.dirname(dst_p), exist_ok=True)
+            shutil.copyfile(src_p, dst_p)
+            added.append(rel)
+            continue
+        if _same_bytes(src_p, dst_p):
+            unchanged.append(rel)
+            continue
+        old_p = os.path.join(old, *(rel.split("/"))) if old else None
+        site_touched = bool(old_p) and os.path.exists(old_p) and not _same_bytes(old_p, dst_p)
+        if site_touched and not args.force:
+            with open(src_p, "rb") as fh:
+                new_bytes = fh.read()
+            with open(dst_p, "rb") as fh:
+                if fh.read() != new_bytes:
+                    io.open(dst_p + ".new", "wb").write(new_bytes)
+            edited.append(rel)
+        else:
+            shutil.copyfile(src_p, dst_p)
+            updated.append(rel)
+
+    if old:
+        for rel in sorted((_walk_files(old) - _walk_files(tree)) - SITE_OWNED):
+            if os.path.exists(os.path.join(dest, *(rel.split("/")))):
+                dropped.append(rel)
+
+    io.open(os.path.join(dest, "ENGINE.lock"), "w", encoding="utf-8").write(
+        json.dumps(pin, ensure_ascii=False, indent=2))
+    print(f"re-vendored: {prev.get('tag')} -> {pin['tag']}; {len(updated)} updated, "
+          f"{len(unchanged)} unchanged, {len(added)} added, {len(edited)} left because this site "
+          f"edited them, {len(dropped)} no longer shipped by the engine")
+    if edited:
+        print("  left alone, the new version written beside as <file>.new:")
+        for rel in edited[:12]:
+            print(f"    {rel}    -> {rel}.new")
+        print("  read the diff and merge by hand: this site changed those files, so the engine may not.")
+    if dropped:
+        print("  the engine no longer ships these, and they are still here:")
+        for rel in dropped[:12]:
+            print(f"    {rel}")
+        print("  nothing was deleted. If this site does not use one, delete it yourself.")
+    return pin
+
+
 def start_here(site, slug, base, tag, langs, carried, missing, unread=()):
     L = []
     L.append(f"# {site} — a site built from the papertrail engine\n")
@@ -214,9 +354,12 @@ def main():
     ap.add_argument("--config-from", dest="config_from",
                     help="a site directory whose config (site.json, categories.json, rss-feeds.json…) to carry")
     ap.add_argument("--no-git", action="store_true", help="do not `git init` and commit")
-    ap.add_argument("--force", action="store_true", help="overwrite a non-empty destination")
+    ap.add_argument("--force", action="store_true",
+                    help="create: overwrite a non-empty destination. revendor: replace engine files even "
+                         "where this site edited them")
     ap.add_argument("--revendor", action="store_true",
-                    help="replace the engine files in --dest with those at --tag, keeping the site's own files")
+                    help="move the engine in --dest from its pin to --tag. A file this site edited is "
+                         "left alone and the new version written beside it as <file>.new")
     args = ap.parse_args()
 
     if not args.dest:
@@ -228,27 +371,19 @@ def main():
             sys.exit(f"❌ {dest} has no ENGINE.lock — it is not a vendored site repository, so there is "
                      "nothing to re-vendor")
         prev = json.load(io.open(os.path.join(dest, "ENGINE.lock"), encoding="utf-8"))
-        tree, pin = engine_tree(args)
-        kept, changed = [], []
-        # Copy every engine file, and report the ones whose contents actually move: an operator deciding
-        # whether to commit an engine update wants the diff, not a reassurance.
-        for base, dirs, names in os.walk(tree):
-            rel_dir = os.path.relpath(base, tree)
-            for n in names:
-                rel = n if rel_dir == "." else os.path.join(rel_dir, n)
-                src_p, dst_p = os.path.join(tree, rel), os.path.join(dest, rel)
-                if os.path.exists(dst_p):
-                    same = io.open(src_p, encoding="utf-8", errors="replace").read() == \
-                        io.open(dst_p, encoding="utf-8", errors="replace").read()
-                    (kept if same else changed).append(rel.replace("\\", "/"))
-                else:
-                    changed.append(rel.replace("\\", "/"))
-                os.makedirs(os.path.dirname(dst_p), exist_ok=True)
-                shutil.copyfile(src_p, dst_p)
-        io.open(os.path.join(dest, "ENGINE.lock"), "w", encoding="utf-8").write(
-            json.dumps(pin, ensure_ascii=False, indent=2))
-        print(f"re-vendored: {prev.get('tag')} -> {pin['tag']}; {len(changed)} file(s) changed, "
-              f"{len(kept)} unchanged")
+        revendor(args, dest, prev)
+        unread = report_unread(dest, json.load(io.open(os.path.join(dest, "ENGINE.lock"),
+                                                       encoding="utf-8"))["tag"])
+        if unread and os.path.exists(os.path.join(dest, "START-HERE.md")):
+            # START-HERE is what an operator reads; a gap named once on a console they scrolled past is
+            # not a gap named.
+            pin_now = json.load(io.open(os.path.join(dest, "ENGINE.lock"), encoding="utf-8"))
+            note = ("\n\n## Configuration this pinned engine cannot read\n\n"
+                    + "\n".join(f"- `{k}`" for k in unread)
+                    + f"\n\nEngine pin is **{pin_now['tag']}**. Either bump the pin again or drop the "
+                      "key; a run of 3.14.0 or later also says this on every run.\n")
+            with open(os.path.join(dest, "START-HERE.md"), "a", encoding="utf-8") as fh:
+                fh.write(note)
         print("run `python tools/run-checks.py` in the site repository, then commit the change as an "
               "engine update")
         return 0
@@ -332,29 +467,7 @@ def main():
     # ignoring it. Measured, not imagined: PT_ENDPOINT_LOCK_DIR on a v0.8.0 copy produced two queue
     # files and one model, each run printing "AI endpoint queued". The pin is right and the instruction
     # is right, so the tool that makes the pin says which of the site's keys the copy cannot read.
-    def engine_env_names(dirpath):
-        names = set()
-        for f in ("ai-analyze-prod.py", "pt.py"):
-            try:
-                with open(os.path.join(dirpath, f), encoding="utf-8", errors="replace") as fh:
-                    names |= set(re.findall(r"\b((?:PT|PP)_[A-Z][A-Z0-9_]{2,})\b", fh.read()))
-            except OSError:
-                pass
-        return names
-
-    known = engine_env_names(dest)
-    site_keys = []
-    if os.path.exists(envp):
-        for line in io.open(envp, encoding="utf-8"):
-            s = line.strip()
-            if s and not s.startswith("#") and "=" in s:
-                k = s.split("=", 1)[0].strip()
-                if k.startswith(("PT_", "PP_")):
-                    site_keys.append(k)
-    unread = sorted(k for k in site_keys if k not in known)
-    if unread:
-        print(f"  \u26a0 {len(unread)} key(s) in this site's .env that engine {pin['tag']} does not read: "
-              + ", ".join(unread) + " \u2014 this copy ignores them. Bump the pin or drop the key.")
+    unread = report_unread(dest, pin["tag"], envp)
 
     io.open(os.path.join(dest, "START-HERE.md"), "w", encoding="utf-8").write(
         start_here(args.name or slug, slug, args.base or "(unset)", pin["tag"], langs, carried, missing,

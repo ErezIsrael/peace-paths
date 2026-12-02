@@ -142,7 +142,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.0-config-it-has-never-heard-of"
+SCRIPT_VERSION = "3.14.1-protocol-not-vocabulary"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -3336,6 +3336,11 @@ def propose_taxonomy(articles, core_cats=None):
 
 SIGNAL_LEVELS = ("major", "notable", "minor")
 SIGNAL_VALUE = {"major": 9, "notable": 5, "minor": 2}   # internal ranking weight only
+# What kind of thing a momentum shift was. Protocol, not vocabulary: the payload publishes one of these
+# words and the frontend renders it, so it is named here rather than left inline where it reads like a
+# term list. A site's own keywords are allowed to be ordinary English words — "diplomatic", "military" —
+# and this list must not be mistaken for the site's vocabulary having crept back into the code.
+SHIFT_TYPES = ("policy", "diplomatic", "military", "economic", "humanitarian", "political")
 
 
 def _level_from_score(score, tier=None):
@@ -4290,9 +4295,7 @@ def _validate_prose(obj):
                 break
             shifts.append({
                 "desc": _text_map(_scrub_marks(en), {l: _scrub_marks(v) for l, v in others.items()}),
-                "type": s.get("type") if s.get("type") in (
-                    "policy", "diplomatic", "military", "economic", "humanitarian", "political")
-                else "political",
+                "type": s.get("type") if s.get("type") in SHIFT_TYPES else "political",
                 "direction": s.get("direction") if s.get("direction") in ("positive", "negative") else "negative",
                 "date": str(s.get("date") or "")[:10],
             })
