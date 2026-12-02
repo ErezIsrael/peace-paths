@@ -380,8 +380,34 @@ can still say what its first run did. In that preview, `/sitemap.xml`, `/s/*` an
 with the Function that owns them and the local way to render them, and a path that does not exist is a 404
 naming the tree it searched — the preview is not allowed to look fine when it is not.
 
-The queue is per checkout: sites in one checkout share it, two checkouts on one machine pointing at
-one endpoint do not. Switch it off with `PT_ENDPOINT_LOCK=off` (health then says the queue is off).
+The queue lives at `.locks/ai-endpoint-<hash of host>.lock` — **with the checkout**, because the site
+is the thing with a service-unit timeout. That is right for several sites in one checkout, and wrong
+for one machine holding more than one checkout, which is the normal shape once a site repository
+carries its own pinned copy of the engine: two checkouts, two `.locks`, two queues, one model. Nothing
+fails; the model passes interleave, and a run can still be killed by its own timeout for a reason no
+log names. So:
+
+```bash
+# one directory per MACHINE, set in every checkout on it, and the two checkouts queue as one
+PT_ENDPOINT_LOCK_DIR=/home/you/.papertrail/endpoint-queue
+```
+
+`PT_ENDPOINT_LOCK_DIR` is the operator's instruction; `PT_ENDPOINT_HINT_DIR` (default
+`~/.papertrail/endpoint-holders`) is where each run leaves a breadcrumb naming its checkout while it
+holds the endpoint. The breadcrumb exists because a shared queue cannot be assumed: a site repository
+whose engine predates the key will not take part, and silence about that is worse than a warning. So a
+run reads the breadcrumbs and says, out loud and in `health.json → warnings`, either
+
+- *"N other checkout(s) … queue directory X, so these checkouts are taking turns: <site> in <dir>"*, or
+- *"… each queue in its own .locks, so they are **not** taking turns … set PT_ENDPOINT_LOCK_DIR on every
+  checkout"*.
+
+A breadcrumb whose process has exited is litter, not a neighbour: the engine asks the OS for the
+process's **exit code**, because on Windows `OpenProcess` succeeds for a process that already exited
+while someone still holds a handle to it — which is exactly what `subprocess.Popen` does. Measured: a
+child that had been waited on still answered "alive".
+
+`PT_ENDPOINT_LOCK=off` switches the queue off, and health then says it is off.
 
 The arithmetic for *this* deployment, so the advice above can be checked rather than trusted: the fast
 unit has a 15-minute timeout and a fast run takes about 1–2 minutes here (measured 51 s on 72 feeds),
@@ -451,3 +477,30 @@ Three places can hold the same variable, in this precedence order:
 
 A stale value in the user environment is invisible while `.env` exists, and takes over the moment
 `.env` is removed. Check both when a run talks to an unexpected model or server.
+
+`PT_DOTENV` is the switch that makes "which file did this run read?" answerable, because the order
+above cannot otherwise be broken: `PT_DOTENV=off` reads only the environment, `PT_DOTENV=/path/.env`
+reads that file, and a run **prints which it read** — including the case where the named file does not
+exist, which it refuses to resolve by quietly reading this checkout's instead. The offline battery runs
+every engine child with `PT_DOTENV=off`, and so must any automation that wants a result that survives
+someone editing `.env`. Measured, in the battery itself: two children of one check reading two
+different configs queued in two different folders, and the check passed off a coincidence.
+
+**A key the engine has never heard of is reported, not ignored.** A site repository carries a pinned
+copy of the engine, so the copy in front of an operator can be older than the tool that configured it.
+Measured on two real checkouts: `PT_ENDPOINT_LOCK_DIR` was written into the `.env` of a site pinned at
+engine v0.8.0, which has no such knob — both sites printed "🔒 AI endpoint queued", both believed they
+were queueing, and each queued in its own `.locks`. The pin is correct and the instruction is correct,
+so the silence is the defect: 3.14.0+ scans its own source and the CLI beside it for the `PT_`/`PP_`
+names it reads and prints
+
+```
+⚠ 1 environment variable(s) this engine does not read: PT_ENDPOINT_LOCK_DIR — this checkout is engine
+3.13.0-…. If a setup tool wrote them, this copy is older than that tool: check ENGINE.lock and bump the pin.
+```
+
+— in the run log, in `pt doctor`, and in `health.json → environment.unread` plus `warnings`. The scan
+is used rather than a hand-written list because a hand-written list drifts from the code, and a
+drifting list produces this same failure one release later. An *old* copy still cannot be made honest
+after the fact; `tools/papertrail-vendor.py` now names the unread keys when it makes or bumps a pin,
+and writes them into `START-HERE.md`.

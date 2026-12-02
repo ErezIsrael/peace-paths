@@ -61,14 +61,30 @@ def free_port():
 
 
 def load_module(url):
-    """The engine, pointed at an endpoint nobody answers."""
+    """The engine, pointed at an endpoint nobody answers.
+
+    PT_DOTENV=off because this checkout has a real .env, and load_dotenv(override=True) means that file
+    would otherwise move the queue directory, the endpoint and the model out from under this check. A
+    checker that measures whatever the machine happens to be configured to do is not measuring.
+    """
     os.environ["LLAMA_CPP_URL"] = url
     import importlib.util
-    spec = importlib.util.spec_from_file_location("pt_ep_" + str(len(sys.modules)),
-                                                  os.path.join(ROOT, "ai-analyze-prod.py"))
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
+    saved_dotenv = os.environ.get("PT_DOTENV")
+    os.environ["PT_DOTENV"] = "off"
+    try:
+        spec = importlib.util.spec_from_file_location("pt_ep_" + str(len(sys.modules)),
+                                                      os.path.join(ROOT, "ai-analyze-prod.py"))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+    finally:
+        # Not leaving PT_DOTENV in this process's environment matters: later sections ask the *real*
+        # CLI what it reads, and a switch set here would answer for them. One check measured that the
+        # plant went to the wrong folder for exactly this reason.
+        if saved_dotenv is None:
+            os.environ.pop("PT_DOTENV", None)
+        else:
+            os.environ["PT_DOTENV"] = saved_dotenv
     mod.LLAMA_CPP_URL = url
     return mod
 
@@ -80,6 +96,7 @@ os.environ["LLAMA_CPP_URL"] = url
 spec = importlib.util.spec_from_file_location("m", sys.argv[5])
 m = importlib.util.module_from_spec(spec); sys.modules["m"] = m; spec.loader.exec_module(m)
 m.LLAMA_CPP_URL = url
+print("QUEUE=%s" % m.endpoint_lock_path(), flush=True)
 m.ENDPOINT_WAIT_MINUTES = wait
 m.ENDPOINT_POLL_SECONDS = poll
 got = m.acquire_endpoint_lock("fast")
@@ -99,9 +116,15 @@ print("STATS=%s" % json.dumps({"waited": st["waitedSeconds"], "contended": st["c
 '''
 
 
-def run_child(script, *argv, env=None, timeout=120):
+def run_child(script, *argv, env=None, drop=(), keep_dotenv=False, timeout=120):
     e = dict(os.environ)
     e.pop("PT_ENDPOINT_LOCK", None)
+    if keep_dotenv:
+        e.pop("PT_DOTENV", None)      # this run reads this checkout's .env, like a real deployment run
+    else:
+        e["PT_DOTENV"] = "off"        # see load_module: this checkout's .env is not an input to this check
+    for k in drop:
+        e.pop(k, None)
     if env:
         e.update(env)
     return subprocess.run([sys.executable, script] + list(argv), capture_output=True,
@@ -114,6 +137,13 @@ def stats_of(out):
         if line.startswith("STATS="):
             return json.loads(line[6:])
     return {}
+
+
+def queue_of(out):
+    for line in out.splitlines():
+        if line.startswith("QUEUE="):
+            return line[6:].strip()
+    return ""
 
 
 def main():
@@ -129,15 +159,25 @@ def main():
     mod = load_module(url)
     path = mod.endpoint_lock_path()
     print(f"\nA. two processes, one endpoint: the second waits its turn")
-    ok("the queue file lives with the engine, not with the site",
-       bool(path) and os.path.dirname(path) == os.path.join(mod._SCRIPT_DIR, ".locks")
+    # The rule is about *per-site* queues, not about one fixed location: an operator running several
+    # checkouts on one machine sets PT_ENDPOINT_LOCK_DIR and the queue then lives with the machine. The
+    # check names which of the two it is looking at, because a checker that quietly passes off a
+    # deployment's own .env is a checker that changes meaning between machines.
+    shared_dir = getattr(mod, "ENDPOINT_LOCK_DIR", "") or ""
+    expect = (os.path.normcase(mod.ENDPOINT_LOCK_DIR) if shared_dir
+              else os.path.normcase(os.path.join(mod._SCRIPT_DIR, ".locks")))
+    ok("the queue file lives with the engine, or with the machine when the operator said so — never with one site",
+       bool(path) and os.path.normcase(os.path.dirname(path)) == expect
        and os.sep + "sites" + os.sep not in path,
-       os.path.relpath(path, ROOT) if path else "no path")
+       (os.path.relpath(path, ROOT) if path else "no path")
+       + (f" \u2014 PT_ENDPOINT_LOCK_DIR is set here, so the queue is the machine's"
+          if shared_dir else " \u2014 the checkout's own .locks, which is the default"))
 
     a = subprocess.Popen([sys.executable, child, url, "4", "5", "1",
                           os.path.join(ROOT, "ai-analyze-prod.py")],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                         text=True, encoding="utf-8", errors="replace", cwd=ROOT)
+                         text=True, encoding="utf-8", errors="replace", cwd=ROOT,
+                         env=dict(os.environ, PT_DOTENV="off"))
     time.sleep(1.5)                      # let A take the queue and start holding it
     exists = os.path.exists(path)
     holder = mod._endpoint_read(path) or {}
@@ -305,7 +345,11 @@ def main():
     st = subprocess.run([sys.executable, os.path.join(ROOT, "ai-analyze-prod.py"), "--status"],
                         capture_output=True, text=True, encoding="utf-8", errors="replace",
                         cwd=ROOT, timeout=120,
-                        env=dict(os.environ, LLAMA_CPP_URL=url))
+                        # every engine child in this file gets the same policy: no .env. Two children
+                        # reading two different configs queue in two different folders, and the check
+                        # then measures a coincidence. Measured: with one child reading this checkout's
+                        # .env, the plant landed in .locks and --status looked in the shared directory.
+                        env=dict(os.environ, LLAMA_CPP_URL=url, PT_DOTENV="off"))
     ok("--status prints the holder, its stage and how long it has been held",
        "neighbour-site" in st.stdout and "narratives" in st.stdout,
        next((l.strip() for l in st.stdout.splitlines() if "neighbour-site" in l),
@@ -346,10 +390,19 @@ def main():
     elif seen_url:
         host = seen_url.group(0).split("//", 1)[1].split("/", 1)[0].lower()
         import hashlib
-        planted_path = os.path.join(mod._SCRIPT_DIR, ".locks",
+        # Plant where doctor itself says the queue is. That directory is a fact about the .env files in
+        # play, and pt.py loads .env into its own process before shelling out to the pipeline, so a
+        # checker that guessed the folder (or set its own switches) planted where nothing would look.
+        # Reading the answer back from the same command that has to act on it is the only version that
+        # cannot go out of date.
+        qdir_m = re.search(r"queue directory:\s*(.+?)(?:\s+\(|\n|$)", doc_out)
+        qdir = (qdir_m.group(1).strip() if qdir_m
+                else os.path.join(mod._SCRIPT_DIR, ".locks"))
+        planted_path = os.path.join(qdir,
                                     "ai-endpoint-" + hashlib.sha1(host.encode("utf-8")).hexdigest()[:10]
                                     + ".lock")
         os.makedirs(os.path.dirname(planted_path), exist_ok=True)
+        print(f"  [note] planted in the queue directory doctor named: {qdir}")
         # The plant is deliberately almost-stale: its heartbeat is 890 s old against a 900 s stale
         # threshold. A check that writes into a running deployment's lock folder must not be able to
         # leave behind a lock that makes the next update wait, and if this process is killed between
@@ -369,6 +422,176 @@ def main():
                 os.remove(planted_path)
             except OSError:
                 pass
+
+    # ── I. one machine, more than one checkout of the engine ────────────────
+    # The pinned-copy workflow makes this ordinary: a site repository carries its own copy of the engine,
+    # so two sites on one machine have two .locks and therefore two queues for the same model. Nothing
+    # fails; the model passes simply interleave. This section measures that the queue can be made one
+    # queue, and that a neighbour is visible when it has not been.
+    print("\nI. one machine, more than one checkout: one queue is possible, and a neighbour is named")
+
+    def h10(u):
+        from urllib.parse import urlsplit
+        return hashlib.sha1((urlsplit(u).netloc or "").encode("utf-8")).hexdigest()[:10]
+
+    PIPE = os.path.join(ROOT, "ai-analyze-prod.py")
+    shared = os.path.join(TMP, "shared-queue")
+    hints = os.path.join(TMP, "hints")
+    env_shared = {"PT_ENDPOINT_LOCK_DIR": shared, "PT_ENDPOINT_HINT_DIR": hints}
+    port2 = free_port()
+    url2 = f"http://127.0.0.1:{port2}/v1"
+    saved = {k: os.environ.get(k) for k in env_shared}
+    os.environ.update(env_shared)
+    try:
+        mod2 = load_module(url2)
+        p2 = mod2.endpoint_lock_path()
+        ok("PT_ENDPOINT_LOCK_DIR moves the queue out of the checkout, where a second checkout can see it",
+           bool(p2) and os.path.normcase(p2).startswith(os.path.normcase(shared))
+           and os.path.normcase(mod2._SCRIPT_DIR) not in os.path.normcase(p2),
+           p2)
+        default_child = run_child(child, f"http://127.0.0.1:{free_port()}/v1", "0", "1", "0.4", PIPE,
+                                  drop=("PT_ENDPOINT_LOCK_DIR",))
+        q_default = queue_of(default_child.stdout)
+        ok("and with the key absent the queue is the checkout's own, which is what a single checkout expects",
+           q_default and os.path.normcase(os.path.dirname(q_default))
+           == os.path.normcase(os.path.join(mod2._SCRIPT_DIR, ".locks")),
+           f"{q_default} \u2014 no PT_ENDPOINT_LOCK_DIR in that run's environment")
+
+        # PT_DOTENV: the one switch that makes "what did this run read?" answerable. The engine loads
+        # .env with override=True, so a file can move an endpoint, a model and a queue directory out
+        # from under a shell, a test or a second site, and say nothing about it.
+        deploy_shared = ""
+        env_here = os.path.join(ROOT, ".env")
+        if os.path.exists(env_here):
+            for _l in open(env_here, encoding="utf-8", errors="replace"):
+                _s = _l.strip()
+                if _s.startswith("PT_ENDPOINT_LOCK_DIR="):
+                    deploy_shared = _s.split("=", 1)[1].strip()
+        off = run_child(child, url2, "0", "1", "0.4", PIPE, drop=("PT_ENDPOINT_LOCK_DIR",))
+        q_off = queue_of(off.stdout)
+        ok("a run told to read no .env says so, and this checkout's .env cannot move its queue anyway",
+           "switched off" in off.stdout and os.path.normcase(q_off).startswith(
+               os.path.normcase(os.path.join(mod2._SCRIPT_DIR, ".locks"))),
+           (f"the .env here names {deploy_shared} and it was not used \u2014 {q_off}" if deploy_shared
+            else f"this .env sets no queue directory, so only the switch was measured \u2014 {q_off}"))
+        if deploy_shared:
+            on = run_child(child, url2, "0", "1", "0.4", PIPE, keep_dotenv=True,
+                           drop=("PT_ENDPOINT_LOCK_DIR",))
+            ok("the same run with the checkout's .env in play does take that directory, which is why the switch had to exist",
+               os.path.normcase(os.path.dirname(queue_of(on.stdout))) == os.path.normcase(deploy_shared)
+               and os.path.normcase(env_here) in os.path.normcase(on.stdout),
+               f"the file outranked the shell: {queue_of(on.stdout)}")
+        else:
+            print("  [skip] this checkout's .env sets no PT_ENDPOINT_LOCK_DIR, so a file outranking a "
+                  "shell has nothing to be true of here; the switch itself was still measured")
+        named = os.path.join(TMP, "named.env")
+        open(named, "w", encoding="utf-8").write(
+            f"PT_ENDPOINT_LOCK_DIR={shared}{chr(10)}LLAMA_CPP_URL={url2}{chr(10)}")
+        pointed = run_child(child, url2, "0", "1", "0.4", PIPE,
+                            env={"PT_DOTENV": named, "PT_ENDPOINT_LOCK_DIR": os.path.join(TMP, "from-shell")})
+        ok("a run can be pointed at another .env, and names the file it read rather than this checkout's",
+           f".env loaded from {named}" in pointed.stdout and env_here not in pointed.stdout
+           and os.path.normcase(queue_of(pointed.stdout)).startswith(os.path.normcase(shared)),
+           f"{queue_of(pointed.stdout)} \u2014 the named file outranked the shell, and said which file it was")
+        absent = run_child(child, url2, "0", "1", "0.4", PIPE,
+                           env={"PT_DOTENV": os.path.join(TMP, "not-there.env")})
+        ok("a run pointed at a .env that is not there says so, instead of reading this checkout's and claiming otherwise",
+           "no such file" in absent.stdout and env_here not in absent.stdout,
+           next((l.strip()[:150] for l in absent.stdout.splitlines() if "no such file" in l), "not said"))
+        hb = mod2._endpoint_health_block()
+        ok("the health block names the queue directory and says whether it is shared",
+           hb.get("queueShared") is True and hb.get("queueDir", "").endswith("shared-queue"),
+           f"queueDir={hb.get('queueDir')} shared={hb.get('queueShared')}")
+        a = subprocess.Popen([sys.executable, child, url2, "4", "5", "1", PIPE],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             encoding="utf-8", errors="replace", cwd=ROOT,
+                             env=dict(os.environ, PT_DOTENV="off", **env_shared))
+        time.sleep(1.5)                      # let A take the shared queue and start holding it
+        held_there = os.path.exists(p2)
+        b = run_child(child, url2, "1", "5", "1", PIPE, env=env_shared)
+        aout, _ = a.communicate(timeout=120)
+        sb = stats_of(b.stdout)
+        ok("two processes queueing through one shared directory still take turns",
+           "ACQUIRED=True" in aout and "ACQUIRED=True" in b.stdout and sb.get("contended")
+           and sb.get("waited", 0) >= 1 and "ours after waiting" in b.stdout,
+           next((l.strip() for l in b.stdout.splitlines()
+                 if "ours after waiting" in l), f"waited {sb.get('waited')}s")[:150])
+        ok("and the queue they met at is in the shared directory, while the checkout's own .locks stayed empty",
+           held_there and not [n for n in os.listdir(os.path.join(mod2._SCRIPT_DIR, ".locks"))
+                               if f"{h10(url2)}" in n]
+           if os.path.isdir(os.path.join(mod2._SCRIPT_DIR, ".locks")) else held_there,
+           os.path.relpath(p2, ROOT))
+
+        # A neighbour that has not been told to share: its breadcrumb must be named, in the log and in
+        # health. Simulated by planting the record a second checkout would write, with a live pid.
+        keeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(40)"])
+        os.makedirs(hints, exist_ok=True)
+        other_ck = os.path.join(TMP, "another-checkout")
+        os.makedirs(other_ck, exist_ok=True)
+        ckey = hashlib.sha1(os.path.abspath(other_ck).encode("utf-8")).hexdigest()[:10]
+
+        def plant(host, crumb_path, pid):
+            hkey = hashlib.sha1(host.encode("utf-8")).hexdigest()[:10]
+            json.dump({"host": host, "checkout": other_ck, "site": "neighbour-checkout",
+                       "pid": pid, "at": time.time(),
+                       "queue_dir": os.path.join(other_ck, ".locks")},
+                      io.open(os.path.join(crumb_path, f"{hkey}-{ckey}.json"), "w",
+                              encoding="utf-8"))
+            return os.path.join(crumb_path, f"{hkey}-{ckey}.json")
+
+        crumb = plant(f"127.0.0.1:{port2}", hints, keeper.pid)
+        nb = run_child(child, url2, "0", "1", "0.4", PIPE, env=env_shared)
+        ok("a neighbour checkout asking the same endpoint is named in the run log, by site and directory",
+           "other checkout(s)" in nb.stdout and "neighbour-checkout" in nb.stdout
+           and "another-checkout" in nb.stdout,
+           next((l.strip() for l in nb.stdout.splitlines() if "other checkout" in l),
+                "not said")[:200])
+        ok("and it names the breadcrumb the neighbour left, not a guess about who might be there",
+           os.path.exists(crumb), "the record the neighbour wrote is what was read")
+        keeper.terminate()
+        try:
+            keeper.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            keeper.kill()
+        gone = run_child(child, url2, "0", "1", "0.4", PIPE, env=env_shared)
+        ok("a breadcrumb whose process is gone is treated as litter, not as a neighbour",
+           "other checkout(s)" not in gone.stdout and not os.path.exists(crumb),
+           f"warning said: {'other checkout(s)' in gone.stdout}; breadcrumb left on disk: "
+           f"{os.path.exists(crumb)}")
+
+        # Unshared: the warning exists to point at exactly this state, and --status says which queue a
+        # checkout is using.
+        port3 = free_port()
+        url3 = f"http://127.0.0.1:{port3}/v1"
+        keeper2 = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(40)"])
+        crumb3 = plant(f"127.0.0.1:{port3}", hints, keeper2.pid)
+        unshared = run_child(child, url3, "0", "1", "0.4", PIPE,
+                             env={"PT_ENDPOINT_HINT_DIR": hints}, drop=("PT_ENDPOINT_LOCK_DIR",))
+        ok("when no shared directory is set, the neighbour is reported as not taking turns, with the fix named",
+           "each queue in its own .locks" in unshared.stdout and "PT_ENDPOINT_LOCK_DIR" in unshared.stdout,
+           next((l.strip() for l in unshared.stdout.splitlines()
+                 if "own .locks" in l or "PT_ENDPOINT_LOCK_DIR" in l), "not said")[:170])
+        keeper2.terminate()
+        try:
+            keeper2.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            keeper2.kill()
+        st = subprocess.run([sys.executable, PIPE, "--status"], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", cwd=ROOT, timeout=120,
+                            env={k: v for k, v in os.environ.items()
+                                 if k != "PT_ENDPOINT_LOCK_DIR"} | {"LLAMA_CPP_URL": url3,
+                                                                   "PT_ENDPOINT_HINT_DIR": hints,
+                                                                   "PT_DOTENV": "off"})
+        ok("--status names the queue directory and says plainly that it is this checkout's own",
+           "queue directory" in st.stdout and "this checkout only" in st.stdout,
+           next((l.strip() for l in st.stdout.splitlines() if "queue directory" in l),
+                "not said")[:170])
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
 
     shutil.rmtree(TMP, ignore_errors=True)
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")

@@ -170,6 +170,22 @@ def _last_updated(path):
         return json.load(open(path, encoding="utf-8")).get("lastUpdated")
     except Exception:                                        # noqa: BLE001
         return "unreadable"
+def _is_copy_of(real, example):
+    """Is this file still byte-for-byte the example that shipped with the engine?
+
+    `pt new` and the vendoring tool copy the examples into place so a first run has something to read.
+    A doctor that reports a copied mock as "✓ present" tells the operator their site is configured when
+    it is running on somebody else's subject, sources and words. Only an edit earns the ✓.
+    """
+    if not real or not example or not os.path.exists(example):
+        return False
+    try:
+        with open(real, "rb") as a, open(example, "rb") as b:
+            return a.read() == b.read()
+    except OSError:
+        return False
+
+
 def _doctor_endpoint(notes, problems):
     """The endpoint questions a checkout can answer without being told which site you mean.
 
@@ -240,7 +256,13 @@ def _doctor_endpoint(notes, problems):
                                     "--status"], capture_output=True, text=True,
                                    encoding="utf-8", errors="replace", timeout=40, cwd=ROOT)
             for line in (asked.stdout or "").splitlines():
-                if "Endpoint queue" in line or "holds the queue" in line:
+                if ("Endpoint queue" in line or "holds the queue" in line
+                        or "queue directory" in line
+                        or "this engine does not read" in line):
+                    # the queue directory and the unread-configuration line belong here too: the first
+                    # says which folder a neighbour would have to be found in, the second says this
+                    # checkout is older than whatever wrote its .env. Both are things an operator with a
+                    # pinned engine copy most needs to know.
                     print("  " + line.strip())
         except Exception:                                     # noqa: BLE001
             notes.append("could not ask the pipeline who holds the endpoint queue")
@@ -274,22 +296,29 @@ def cmd_doctor(args):
             root_example = os.path.join(ROOT, name.replace(".json", ".example.json"))
             if os.path.exists(root_example):
                 example = root_example
-        if os.path.exists(real):
+        if os.path.exists(real) and not _is_copy_of(real, example):
             print(f"  ✓ {name}")
         elif os.path.exists(example):
             # Which files a run cannot start without is measured, not assumed: the pipeline dies
             # without categories.json and rss-feeds.json, so an example sitting in their place is a
             # mock subject or a mock source list, and that is a blocking problem, not a note. The
             # other files only change what the site says about sources, terms and wording.
+            #
+            # Present is not the same as written: `pt new` copies the examples into place so a first run
+            # has something to read, and a copy of a mock is still a mock. The comparison is
+            # byte-for-byte against the example, so an operator who edited even one line gets the ✓.
+            where = (f"{os.path.relpath(real, ROOT)} is a byte-for-byte copy of "
+                     f"{os.path.relpath(example, ROOT)}" if os.path.exists(real)
+                     else f"only the shipped example ({os.path.relpath(example, ROOT)})")
             if name in ("categories.json", "rss-feeds.json"):
                 problems.append(f"{name} is only the shipped example \u2014 a run would follow "
                                 f"someone else's subject from someone else's sources; copy "
                                 f"{os.path.relpath(example, ROOT)} and write your own")
-                print(f"  ✗ {name}: only the shipped example ({os.path.relpath(example, ROOT)})")
+                print(f"  ✗ {name}: {where}")
             else:
                 notes.append(f"{name} is only the shipped example \u2014 copy and edit it to track "
                              "your own subject")
-                print(f"  … {name}: example only ({os.path.relpath(example, ROOT)})")
+                print(f"  … {name}: {where}")
         else:
             problems.append(f"{name} is missing and no example is present")
             print(f"  ✗ {name}: missing")
@@ -303,6 +332,23 @@ def cmd_doctor(args):
         problems.append("LLAMA_CPP_URL is not set, so there is no AI endpoint to run against")
     if not os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID"):
         notes.append("CLOUDFLARE_KV_NAMESPACE_ID unset — the pipeline will write data.json locally and refuse to publish")
+    # The address a site claims to live at, measured rather than trusted. base_url wins over the request
+    # host in the pages, the sitemap and every canonical, so a placeholder or a disagreeing host becomes
+    # a public statement about a site that is not there.
+    base = (cfg.get("base_url") or "").strip()
+    project = os.environ.get("CLOUDFLARE_PAGES_PROJECT", "").strip()
+    host = re.sub(r"^https?://", "", base).split("/")[0].split(":")[0].lower() if base else ""
+    if base and (host.endswith((".example", ".test", ".local", ".invalid"))
+                 or host in ("example.com", "localhost", "127.0.0.1")):
+        notes.append(f"site.json base_url names a placeholder host ({host}) — the pipeline ignores "
+                        "it, and when this site is published every canonical, hreflang and <loc> would "
+                        "name a domain that does not exist. Set base_url to the address it is really "
+                        "served from")
+    elif base and not base.startswith(("http://", "https://")):
+        problems.append("site.json base_url is not an absolute URL — the pipeline ignores it")
+    elif host and project and host != (project + ".pages.dev"):
+        notes.append(f"base_url host {host} is not {project}.pages.dev — fine if this site has a custom "
+                     "domain, worth checking if it does not")
     _doctor_endpoint(notes, problems)
     print("\nstate")
     p = state_paths(site, cfg)
@@ -1642,6 +1688,21 @@ def cmd_new(args):
     if carried:
         print(f"  the shipped examples came along: {carried} .example.json file(s) \u2014 copy the one "
               "you need and edit it")
+    # A first run should read this site's own files rather than the engine's compiled-in fallbacks. The
+    # optional config therefore starts as a copy of the shipped example, in place, and `pt doctor` keeps
+    # calling it "example only" until the operator edits it — which is the honest report, not a complaint.
+    seeded = []
+    for name in ("prompts.json", "vocabulary.json", "source-profiles.json", "stakeholders.json",
+                 "taxonomy.json"):
+        ex = os.path.join(target, name.replace(".json", ".example.json"))
+        dst = os.path.join(target, name)
+        if os.path.exists(ex) and not os.path.exists(dst):
+            shutil.copyfile(ex, dst)
+            seeded.append(name)
+    if seeded:
+        print(f"  seeded from the shipped example so a first run has files to read: {', '.join(seeded)}")
+        print("  `pt doctor` will name each of those 'example only' until you write your own — that is a "
+              "report, not a complaint")
     static = os.path.join(target, "app", "index.html")
     if os.path.exists(static):
         head = io.open(static, encoding="utf-8", errors="replace").read(4000)

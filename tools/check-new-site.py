@@ -50,9 +50,13 @@ def ok(name, cond, detail=""):
         fails.append(name)
 
 
-def run(*argv, timeout=180):
+def run(*argv, env=None, timeout=180):
+    e = None
+    if env:
+        e = dict(os.environ)
+        e.update(env)
     p = subprocess.run([sys.executable, PT] + list(argv), capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", cwd=ROOT, timeout=timeout)
+                       encoding="utf-8", errors="replace", cwd=ROOT, timeout=timeout, env=e)
     return p
 
 
@@ -419,6 +423,38 @@ def main():
         ok("and the run report does not travel into the deploy tree either",
            not os.path.exists(os.path.join(pub, "health.json")),
            "a static copy would be a second, quieter source of truth next to the Function")
+
+        # A site repository carries a pinned engine copy, so the engine in front of an operator can be
+        # older than the tool that configured it. Measured with two real checkouts: a key the pinned copy
+        # had never heard of produced two queue files and one model, both runs saying "AI endpoint
+        # queued". The pin cannot be made honest after the fact, so a current copy says out loud which
+        # of this site's keys it cannot read.
+        skew = run("run", "--site", SLUG, "--fast", "--skip-upload", "--fetch-only",
+                   env=dict(os.environ, PT_ENPOINT_LOCK_DIR="shared", PT_SITE_TYPO="1"))
+        skew_log = (skew.stdout or "") + (skew.stderr or "")
+        ok("a key this engine does not read is named in the run's own log, and the cure is named with it",
+           "does not read" in skew_log and "PT_ENPOINT_LOCK_DIR" in skew_log
+           and "PT_SITE_TYPO" in skew_log and "ENGINE.lock" in skew_log,
+           next((l.strip()[:150] for l in skew_log.splitlines() if "does not read" in l), "not said"))
+        if os.path.exists(report):
+            hp2 = json.load(io.open(report, encoding="utf-8"))
+            unread = (hp2.get("environment") or {}).get("unread")
+            ok("and the same keys are in the run report, where the operator reads what went wrong",
+               isinstance(unread, list) and "PT_ENPOINT_LOCK_DIR" in unread and "PT_SITE_TYPO" in unread,
+               json.dumps(unread)[:150])
+            ok("and they are listed as a warning, not only as a field",
+               any("does not read" in w for w in (hp2.get("warnings") or [])),
+               next((w[:150] for w in (hp2.get("warnings") or []) if "does not read" in w), "no warning"))
+        clean = run("run", "--site", SLUG, "--fast", "--skip-upload", "--fetch-only")
+        clean_log = (clean.stdout or "") + (clean.stderr or "")
+        ok("an environment this engine can read is met with silence, which is the only way that check stays useful",
+           "does not read" not in clean_log,
+           next((l.strip()[:120] for l in clean_log.splitlines() if "does not read" in l), "nothing said"))
+        if os.path.exists(report):
+            hp3 = json.load(io.open(report, encoding="utf-8"))
+            ok("and the run report of a clean run reports none",
+               (hp3.get("environment") or {}).get("unread") == [],
+               json.dumps((hp3.get("environment") or {}).get("unread"))[:120])
         ok("the Functions that serve the payload shipped",
            all(os.path.exists(os.path.join(pub, "functions", *p.split("/")))
                for p in ("data.json.js", "health.json.js", "s/[id].js", "sitemap.xml.js")))

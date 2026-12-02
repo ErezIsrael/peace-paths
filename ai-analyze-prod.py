@@ -90,28 +90,45 @@ if sys.platform == "win32":
         import io
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
 
-# ─── Load .env ──────────────────────────────────────────────────────
+# ─── Load .env ─────────────────────────────────────────────────────
 try:
     from dotenv import load_dotenv
-    # Try script dir first, then project root (parent of dev-environment)
-    _script_dir = os.path.dirname(os.path.abspath(__file__))
-    # A second site in the same checkout keeps its own .env. The AI endpoint may be shared by
-    # every site on this machine; the KV namespace and Pages project are not, so they are read
-    # per site. Only the directory is consulted when it exists, so a run that names no site
-    # behaves exactly as it always has.
-    _env_path = None
-    _site_hint = (os.environ.get("PT_SITE_DIR") or "").strip()
-    if _site_hint:
-        _site_dir = os.path.abspath(os.path.expanduser(_site_hint))
-        if os.path.isdir(_site_dir):
-            _env_path = os.path.join(_site_dir, ".env")
-    if not _env_path or not os.path.exists(_env_path):
-        _env_path = os.path.join(_script_dir, ".env")
-    if not os.path.exists(_env_path):
-        _env_path = os.path.join(os.path.dirname(_script_dir), ".env")
-    if os.path.exists(_env_path):
-        load_dotenv(_env_path, override=True)
-        print(f"  .env loaded from {_env_path}")
+    # PT_DOTENV is the escape hatch for a run that must not inherit this checkout's .env. Without it
+    # there is none: load_dotenv(override=True) means a shell variable is overwritten by the file, so a
+    # test, a second endpoint, or a queue directory chosen for one run cannot be expressed at all. It
+    # also decides where the file is, which is how a checker proves what a run actually read.
+    #   PT_DOTENV=off              read nothing but the environment
+    #   PT_DOTENV=/path/to/.env    read that file instead of this checkout's
+    _asked = (os.environ.get("PT_DOTENV") or "").strip()
+    _off = _asked.lower() in ("off", "0", "no", "none")
+    if _off:
+        print("  .env reading switched off (PT_DOTENV=off): this run reads only the environment")
+    else:
+        # Try script dir first, then project root (parent of dev-environment)
+        _script_dir = os.path.dirname(os.path.abspath(__file__))
+        # A second site in the same checkout keeps its own .env. The AI endpoint may be shared by
+        # every site on this machine; the KV namespace and Pages project are not, so they are read
+        # per site. Only the directory is consulted when it exists, so a run that names no site
+        # behaves exactly as it always has.
+        _env_path = os.path.abspath(os.path.expanduser(_asked)) if _asked else None
+        _site_hint = (os.environ.get("PT_SITE_DIR") or "").strip()
+        if not _env_path and _site_hint:
+            _site_dir = os.path.abspath(os.path.expanduser(_site_hint))
+            if os.path.isdir(_site_dir):
+                _env_path = os.path.join(_site_dir, ".env")
+        if not _env_path and not _asked:
+            # The default lookup only: a named file that is missing must not become this checkout's
+            # file, because then "I read the .env you pointed at" would be a claim about a file the run
+            # never opened.
+            _env_path = os.path.join(_script_dir, ".env")
+            if not os.path.exists(_env_path):
+                _env_path = os.path.join(os.path.dirname(_script_dir), ".env")
+        if os.path.exists(_env_path):
+            load_dotenv(_env_path, override=True)
+            print(f"  .env loaded from {_env_path}")
+        elif _asked:
+            print(f"  \u26a0 PT_DOTENV names {_asked} and there is no such file \u2014 this run reads only "
+                  "the environment. That is not the same run you asked for.")
 except ImportError:
     pass
 
@@ -125,7 +142,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.13.0-a-run-reports-itself"
+SCRIPT_VERSION = "3.14.0-config-it-has-never-heard-of"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -520,6 +537,15 @@ def cmd_corpus_status():
 # serving the weights: http://host:8080 and http://host:8080/v1 share one queue. A checkout's sites
 # share a queue; two separate checkouts on one machine pointing at one endpoint do not, which is what
 # the "sites live in one checkout" shape of this engine is for.
+# The queue directory. Unset means this checkout's own .locks, which is what a single deployment needs.
+# A machine running more than one checkout of the engine — which is what the pinned-copy workflow creates —
+# must point them all at one directory, or each checkout queues itself and the endpoint is contended
+# anyway, quietly.
+ENDPOINT_LOCK_DIR = (os.environ.get("PT_ENDPOINT_LOCK_DIR") or "").strip()
+# Where a checkout leaves a breadcrumb saying which endpoint it is asking. Machine-level on purpose: it is
+# how one checkout learns that a neighbour checkout exists. It is a hint, not a lock: it never gates a run.
+ENDPOINT_HINT_DIR = os.path.expanduser(
+    (os.environ.get("PT_ENDPOINT_HINT_DIR") or "~/.papertrail/endpoint-holders").strip())
 ENDPOINT_LOCK_OFF = (os.environ.get("PT_ENDPOINT_LOCK") or "").strip().lower() in ("off", "none", "0")
 # How long a site waits its turn before it stops rather than crowds in. Tunable:
 # endpoint_wait_minutes. Keep it below the timeout of your shortest service unit, or the queue's
@@ -543,6 +569,47 @@ def _endpoint_url():
     return str(globals().get("LLAMA_CPP_URL") or "").strip()
 
 
+# -- configuration this checkout's engine has never heard of ------------------
+# A site repository carries a pinned copy of the engine. Its operator configures the site they were
+# told to configure, and an older copy answers by ignoring the instruction. PT_ENDPOINT_LOCK_DIR on a
+# v0.8.0 copy produced two queue files and one model, each run printing "🔐 AI endpoint queued".
+# The pin is correct and the instruction is correct; the silence is the defect, so the engine reads its
+# own source for the names it reads and reports the ones it has never heard of.
+_ENV_NAME_RE = re.compile(r"\b((?:PT|PP)_[A-Z][A-Z0-9_]{2,})\b")
+
+
+def _known_env_names():
+    """The PT_/PP_ names this engine mentions anywhere in its own file, plus the CLI beside it."""
+    names = set()
+    for f in (os.path.abspath(__file__), os.path.join(_SCRIPT_DIR, "pt.py")):
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                names |= set(_ENV_NAME_RE.findall(fh.read()))
+        except OSError:
+            pass
+    return set(n for n in names if not n.startswith("_"))
+
+
+def _unread_env():
+    """Environment names set for this run that this engine never reads."""
+    known = _known_env_names()
+    return sorted(k for k in os.environ
+                  if (k.startswith("PT_") or k.startswith("PP_")) and k not in known)
+
+
+_UNREAD_ENV = _unread_env()
+
+
+def _note_unread_env():
+    if not _UNREAD_ENV:
+        return
+    print(f"  ⚠ {len(_UNREAD_ENV)} environment variable(s) this engine does not read: "
+          + ", ".join(_UNREAD_ENV)
+          + " — this checkout is engine " + SCRIPT_VERSION
+          + ". If a setup tool wrote them, this copy is older than that tool: check ENGINE.lock "
+            "and bump the pin.")
+
+
 def endpoint_lock_path():
     """The queue file for this endpoint, or "" when there is nothing to queue for."""
     if ENDPOINT_LOCK_OFF:
@@ -556,7 +623,149 @@ def endpoint_lock_path():
     if not host:
         return ""
     digest = hashlib.sha1(host.encode("utf-8")).hexdigest()[:10]
-    return os.path.join(_SCRIPT_DIR, ".locks", f"ai-endpoint-{digest}.lock")
+    lock_dir = ENDPOINT_LOCK_DIR or os.path.join(_SCRIPT_DIR, ".locks")
+    return os.path.join(lock_dir, f"ai-endpoint-{digest}.lock")
+
+
+def _endpoint_host_key():
+    """The host this run asks, or "" when it asks nothing. The queue is keyed by host, not by URL: a site
+    at http://h:8080 and a site at http://h:8080/v1 are the same model."""
+    url = _endpoint_url()
+    if not url:
+        return ""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url if "//" in url else "//" + url)
+    return (parts.netloc or parts.path).lower().strip("/")
+
+
+def _endpoint_hint_path(host=None):
+    host = host or _endpoint_host_key()
+    if not host:
+        return ""
+    h = hashlib.sha1(host.encode("utf-8")).hexdigest()[:10]
+    c = hashlib.sha1(os.path.abspath(_SCRIPT_DIR).encode("utf-8")).hexdigest()[:10]
+    return os.path.join(ENDPOINT_HINT_DIR, f"{h}-{c}.json")
+
+
+def _endpoint_warn_other_checkouts():
+    """A fresh breadcrumb from another checkout, for the same endpoint, means the queue is not one queue.
+    Nothing here stops the run: the point is that the operator learns it from the run log rather than
+    from two sites timing out against each other across a model that is busy."""
+    others = _endpoint_other_checkouts()
+    _ENDPOINT_STATS["otherCheckouts"] = [{"checkout": o.get("checkout"), "site": o.get("site"),
+                                          "queueDir": o.get("queue_dir")} for o in others]
+    if not others:
+        return
+    if ENDPOINT_LOCK_DIR:
+        where = f"queue directory {ENDPOINT_LOCK_DIR}, so these checkouts are taking turns"
+        fix = ""
+    else:
+        where = "each queue in its own .locks, so they are not taking turns at " + _endpoint_host_key()
+        fix = ("\n     fix: set PT_ENDPOINT_LOCK_DIR to one directory every checkout on this machine "
+               "can write to, and they will share one queue")
+    who = ", ".join(f"{o.get('site') or '?'} in {o.get('checkout') or '?'}" for o in others)
+    print(f"  \u26a0 {len(others)} other checkout(s) of this engine are asking the same AI endpoint, "
+          f"{where}: {who}" + fix)
+    return others
+
+
+def _endpoint_hint_write():
+    """One small record per (endpoint host, checkout): who is asking this model, from which checkout.
+    Written after a claim succeeds, dropped when the queue is given back."""
+    path = _endpoint_hint_path()
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            slug = _site_meta().get("slug") or os.path.basename(_SCRIPT_DIR)
+        except Exception:                                            # noqa: BLE001
+            slug = os.path.basename(_SCRIPT_DIR)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"host": _endpoint_host_key(), "checkout": _SCRIPT_DIR,
+                       "site": slug, "pid": os.getpid(), "at": time.time(),
+                       "queue_dir": ENDPOINT_LOCK_DIR or os.path.join(_SCRIPT_DIR, ".locks")},
+                      fh, ensure_ascii=False)
+    except OSError as exc:
+        print(f"  ⚠ could not leave the endpoint breadcrumb ({exc}) — another checkout on this "
+              "machine will not be able to see this one", file=sys.stderr)
+
+
+def _endpoint_hint_clear():
+    path = _endpoint_hint_path()
+    if path and os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def _endpoint_other_checkouts():
+    """Fresh breadcrumbs for the same endpoint left by other checkouts, and stale ones removed. A hint
+    whose process is gone is not a neighbour, it is litter."""
+    path = _endpoint_hint_path()
+    mine = os.path.abspath(_SCRIPT_DIR)
+    if not path or not os.path.isdir(os.path.dirname(path)):
+        return []
+    here = os.path.dirname(path)
+    host = _endpoint_host_key()
+    prefix = os.path.basename(path).split("-")[0] + "-"
+    found = []
+    for name in sorted(os.listdir(here)):
+        if not (name.startswith(prefix) and name.endswith(".json")):
+            continue
+        full = os.path.join(here, name)
+        try:
+            rec = json.load(open(full, encoding="utf-8"))
+        except Exception:                                            # noqa: BLE001
+            try:
+                os.remove(full)
+            except OSError:
+                pass
+            continue
+        fresh = time.time() - float(rec.get("at", 0)) < ENDPOINT_STALE_SECONDS
+        alive = _pid_alive(int(rec.get("pid", -1)))
+        if not (fresh and alive):
+            try:
+                os.remove(full)
+            except OSError:
+                pass
+            continue
+        if os.path.abspath(str(rec.get("checkout", ""))) == mine:
+            continue
+        found.append(rec)
+    return found
+
+
+def _pid_alive(pid):
+    """Is that process running? Not "does that pid name a process object": on Windows a process that has
+    exited stays open \u2014 and openable \u2014 until every handle to it is closed, which is what a
+    subprocess.Popen does. The exit code is the honest answer: STILL_ACTIVE means running."""
+    if pid <= 0:
+        return False
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            k32 = ctypes.windll.kernel32
+            k32.OpenProcess.restype = wintypes.HANDLE
+            k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            h = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+            if not h:
+                return False
+            try:
+                code = wintypes.DWORD()
+                if not k32.GetExitCodeProcess(h, ctypes.byref(code)):
+                    return False
+                return code.value == STILL_ACTIVE
+            finally:
+                k32.CloseHandle(h)
+        os.kill(pid, 0)
+        return True
+    except Exception:                                                # noqa: BLE001
+        return False
 
 
 def _endpoint_read(path):
@@ -636,6 +845,8 @@ def acquire_endpoint_lock(mode):
                 else:
                     print(f"  \U0001f512 AI endpoint queued: {site} holds the queue for "
                           f"{_ENDPOINT_STATS['url']} (pid {os.getpid()})")
+                _endpoint_hint_write()
+                _endpoint_warn_other_checkouts()
                 return True
         elif holder != {}:
             quiet = time.time() - float(holder.get("heartbeat_at") or 0)
@@ -649,6 +860,8 @@ def acquire_endpoint_lock(mode):
                     print(f"  \U0001f513 the endpoint queue has been quiet for {int(quiet / 60)} min "
                           f"(holder {took['site'] or '?'} pid {took['pid'] or '?'}, stage "
                           f"{took['stage'] or '?'}) \u2014 taking it over")
+                    _endpoint_hint_write()
+                    _endpoint_warn_other_checkouts()
                     return True
             else:
                 _ENDPOINT_STATS["blockedBy"] = {
@@ -681,6 +894,7 @@ def release_endpoint_lock():
     if holder is None or _endpoint_held_by_us(holder):
         started = float((holder or {}).get("started_at") or time.time())
         _ENDPOINT_STATS["heldForSeconds"] = int(time.time() - started)
+        _endpoint_hint_clear()
         try:
             os.remove(path)
             print(f"  \U0001f513 AI endpoint released after {_fmt_secs(_ENDPOINT_STATS['heldForSeconds'])}")
@@ -694,7 +908,15 @@ atexit.register(release_endpoint_lock)
 def endpoint_status_lines():
     """Who is at the model right now, in this checkout. `--status` and `pt doctor` read this."""
     out = []
-    folder = os.path.join(_SCRIPT_DIR, ".locks")
+    folder = ENDPOINT_LOCK_DIR or os.path.join(_SCRIPT_DIR, ".locks")
+    if ENDPOINT_LOCK_DIR:
+        out.append(f"  queue directory: {folder} (shared by every checkout set to the same value)")
+    else:
+        out.append(f"  queue directory: {folder} (this checkout only \u2014 another checkout of the "
+                   "engine on this machine keeps its own queue for the same model)")
+    for rec in _endpoint_other_checkouts():
+        out.append(f"  neighbour checkout {rec.get('checkout') or '?'} (site {rec.get('site') or '?'}, "
+                   f"pid {rec.get('pid')}) is asking the same endpoint with its own queue")
     try:
         names = sorted(n for n in os.listdir(folder)
                        if n.startswith("ai-endpoint-") and n.endswith(".lock"))
@@ -717,7 +939,10 @@ def endpoint_status_lines():
 
 
 def _endpoint_health_block():
-    return {k: v for k, v in _ENDPOINT_STATS.items()}
+    block = {k: v for k, v in _ENDPOINT_STATS.items()}
+    block["queueDir"] = ENDPOINT_LOCK_DIR or os.path.join(_SCRIPT_DIR, ".locks")
+    block["queueShared"] = bool(ENDPOINT_LOCK_DIR)
+    return block
 
 
 def _stopped_run_health(mode, start, articles, skip_upload):
@@ -752,9 +977,15 @@ def _stopped_run_health(mode, start, articles, skip_upload):
         "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
         "corpus": _corpus_health(),
         "endpoint": _endpoint_health_block(),
+        "environment": {"unread": list(_UNREAD_ENV)},
         "staleAfterHours": STALE_AFTER_HOURS,
         "warnings": [reason, f"{len(articles)} fetched item(s) were left unjudged on purpose"],
     }
+    if _UNREAD_ENV:
+        health["warnings"].append(
+            f"{len(_UNREAD_ENV)} environment variable(s) this engine does not read: "
+            + ", ".join(_UNREAD_ENV)
+            + " \u2014 this checkout's engine is older than whatever set them")
     if _FEED_ERRORS:
         health["warnings"].append(f"{len(_FEED_ERRORS)} feeds failed to fetch")
     if _CORPUS_STATS["error"]:
@@ -802,9 +1033,15 @@ def _empty_fetch_health(mode, start, skip_upload, fetch_only=False):
         "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
         "corpus": _corpus_health(),
         "endpoint": _endpoint_health_block(),
+        "environment": {"unread": list(_UNREAD_ENV)},
         "staleAfterHours": STALE_AFTER_HOURS,
         "warnings": [reason],
     }
+    if _UNREAD_ENV:
+        health["warnings"].append(
+            f"{len(_UNREAD_ENV)} environment variable(s) this engine does not read: "
+            + ", ".join(_UNREAD_ENV)
+            + " \u2014 this checkout's engine is older than whatever set them")
     if fetch_only:
         health["fetchOnly"] = True
         health["warnings"].append("this run was told to fetch only, so it never asked the model")
@@ -1121,6 +1358,17 @@ def load_site():
         print(f"  ⚠ site.json base_url {site['base_url']!r} is not an absolute URL — ignored. "
               "The pages will use the address they are served from.")
         site["base_url"] = ""
+    if site["base_url"]:
+        # Absolute is not the same as real. `base_url` wins over the request host in the pages, the
+        # sitemap and every canonical — by design, so a custom domain and the mirror cannot disagree —
+        # which makes a placeholder address a published lie about where the site lives.
+        host = re.sub(r"^https?://", "", site["base_url"]).split("/")[0].split(":")[0].lower()
+        if (host.endswith((".example", ".test", ".local", ".invalid"))
+                or host in ("example.com", "localhost", "127.0.0.1")):
+            print(f"  ⚠ site.json base_url names a placeholder host ({host}) — ignored. Set it to the "
+                  "address this site is actually served from; until then the pages use their own "
+                  "address, and no sitemap or canonical points at a domain that does not exist.")
+            site["base_url"] = ""
     if site["slug"] and not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,39}", site["slug"]):
         print(f"  ⚠ site.json slug {site['slug']!r} must be lowercase letters, digits and "
               "hyphens — deriving one from the name instead")
@@ -6665,6 +6913,8 @@ def main():
 
     # A probe is asked before a site exists, so it must not need one: no lock, no payload, no
     # seen-store. It answers one question and leaves.
+    _note_unread_env()
+
     if args.corpus_status:
         sys.exit(cmd_corpus_status())
 
@@ -7065,6 +7315,7 @@ def main():
         "frames": _frame_stats(data),
         "corpus": _corpus_health(),
         "endpoint": _endpoint_health_block(),
+        "environment": {"unread": list(_UNREAD_ENV)},
         "staleAfterHours": STALE_AFTER_HOURS,   # a daily runs every 24 h; past this something is broken
         "warnings": [],
     }
@@ -7076,6 +7327,16 @@ def main():
         health["warnings"].append(
             "the endpoint queue is off, so this run asked the model without checking whether a "
             "neighbour site was already there")
+    if _ENDPOINT_STATS.get("otherCheckouts") and not ENDPOINT_LOCK_DIR:
+        health["warnings"].append(
+            f"{len(_ENDPOINT_STATS['otherCheckouts'])} other checkout(s) of this engine are asking the "
+            "same AI endpoint with their own queue; set PT_ENDPOINT_LOCK_DIR on every checkout so they "
+            "take turns properly")
+    if _UNREAD_ENV:
+        health["warnings"].append(
+            f"{len(_UNREAD_ENV)} environment variable(s) this engine does not read: "
+            + ", ".join(_UNREAD_ENV)
+            + " — this checkout's engine is older than whatever set them")
     if ai_refusals:
         health["warnings"].append(f"{ai_refusals} LLM refusals")
     if classification_method != "ai":
