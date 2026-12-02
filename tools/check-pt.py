@@ -8,7 +8,9 @@ nothing is written to KV.
 
     python tools/check-pt.py
 """
+import io
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -154,6 +156,92 @@ def main():
         gone = not os.path.isdir(os.path.join(ROOT, "sites", SLUG, "public"))
         ok("dry run writes nothing", dry.returncode == 0 and "would build" in dry.stdout and gone,
            dry.stdout.strip().splitlines()[0] if dry.stdout else "")
+        # ── the static shell ── a site's identity has to reach the HTML a crawler reads, and a site
+        # that publishes no Hebrew must not be handed a page whose static text is Hebrew. Tested against
+        # the real template where it carries markers (an engine checkout); against a synthetic marker
+        # shell otherwise (a deployment that ships its own frontend). Either way the renderer runs.
+        print("\nthe built page carries the site's identity in the HTML, not only after JavaScript runs")
+        import importlib.util as _ilu
+        _spec = _ilu.spec_from_file_location("ptmod", PT)
+        ptmod = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(ptmod)
+
+        shell_dir = tempfile.mkdtemp()
+        template = io.open(os.path.join(ROOT, "app", "index.html"), encoding="utf-8").read()
+        if "{{SITE_NAME}}" in template:
+            shell, src_note = template, "the shipped template"
+        else:
+            shell = ("<!doctype html><html lang=\"{{LANG}}\" dir=\"{{DIR}}\"><head>"
+                     "<title>{{SITE_TITLE}}</title>"
+                     "<meta property=\"og:site_name\" content=\"{{SITE_NAME}}\">"
+                     "{{JSON_LD}}{{FOOTER_LINKS}}{{FEED_COUNT}}"
+                     "<p>{{T:footerDataBefore}}<span id=\"feedCount\">{{FEED_COUNT}}</span> "
+                     "{{T:footerDataAfter}}</p></head><body>"
+                     "<a class=\"skip-link\">{{T:skipToContent}}</a>"
+                     "<nav class=\"footer-links\">{{FOOTER_LINKS}}</nav></body></html>")
+            src_note = "a synthetic shell standing in for this deployment's own frontend"
+
+        def render(site_cfg, feeds=None):
+            site_dir = os.path.join(shell_dir, "site")
+            os.makedirs(site_dir, exist_ok=True)
+            io.open(os.path.join(site_dir, "site.json"), "w", encoding="utf-8", newline="").write(
+                json.dumps(site_cfg, ensure_ascii=False))
+            if feeds is not None:
+                io.open(os.path.join(site_dir, "rss-feeds.json"), "w", encoding="utf-8",
+                        newline="").write(json.dumps(feeds, ensure_ascii=False))
+            io.open(os.path.join(shell_dir, "index.html"), "w", encoding="utf-8", newline="").write(shell)
+            return ptmod.render_shell(shell_dir, site_cfg, site_dir,
+                                      translations_path=os.path.join(shell_dir, "translations.json"))
+
+        io.open(os.path.join(shell_dir, "translations.json"), "w", encoding="utf-8", newline="").write(
+            json.dumps({"en": {"skipToContent": "Skip to the trackers", "footerDataBefore": "Data from",
+                               "footerDataAfter": "RSS feeds", "privacyPolicy": "Privacy",
+                               "termsService": "Terms", "accessibility": "Accessibility",
+                               "reportBug": "Report a bug", "contactEmail": "Contact",
+                               "footerDataNoCount": "Data from RSS feeds"},
+                        "he": {"skipToContent": "דלגו לפתרונות"}}, ensure_ascii=False))
+
+        en_cfg = {"slug": "quiet", "name": {"en": "Quiet Ledger"}, "tagline": {"en": "what moved"},
+                  "base_url": "https://quiet.example", "languages": ["en"], "default_language": "en",
+                  "issues_url": "https://quiet.example/issues", "contact_email": "owner@quiet.example"}
+        try:
+            touched = render(en_cfg, feeds=[{"name": "a", "url": "https://a"},
+                                            {"name": "b", "url": "https://b"}])
+            err = ""
+        except SystemExit as exc:
+            touched, err = [], str(exc)
+        built = io.open(os.path.join(shell_dir, "index.html"), encoding="utf-8", newline="").read()
+        text_nodes = [t.strip() for t in re.findall(r">([^<>]+)<", built) if t.strip()]
+        ok("the shell is rendered (%s)" % src_note, bool(touched), err or "nothing was rewritten")
+        ok("the page title is the site's own, assembled from name and tagline",
+           "<title>Quiet Ledger — what moved</title>" in built, built[:140])
+        ok("og:site_name is the site's own", 'og:site_name" content="Quiet Ledger"' in built, "")
+        ok("the structured data names the site and its url",
+           '"@type": "WebSite"' in built and '"@type": "Dataset"' in built
+           and '"url": "https://quiet.example/"' in built, "")
+        ok("lang and dir follow the site's default language", 'lang="en" dir="ltr"' in built, "")
+        ok("the feed count is taken from the site's own feeds file", 'id="feedCount">2<' in built, "")
+        ok("footer links follow site config: report-bug and contact appear",
+           'href="https://quiet.example/issues"' in built
+           and 'href="mailto:owner@quiet.example"' in built, "")
+        ok("no marker survives the build", "{{SITE_NAME}}" not in built and "{{T:" not in built,
+           re.findall(r"\{\{[^}]*\}\}", built)[:4])
+        ok("the static shell of an English site holds no Hebrew text",
+           not any(("\u0590" <= c <= "\u05FF") for t in text_nodes for c in t),
+           [t for t in text_nodes if any(("\u0590" <= c <= "\u05FF") for c in t)][:3])
+
+        nameless = dict(en_cfg)
+        nameless["name"] = {}
+        import contextlib
+        try:  # the refusal prints its reason; the battery line stays a single verdict
+            with contextlib.redirect_stdout(io.StringIO()):
+                render(nameless)
+            ok("a site that names itself nowhere is refused, not published blank", False, "it built anyway")
+        except SystemExit as exc:
+            # _die prints the reason and exits 2: the message reaches stdout, the code here.
+            ok("a site that names itself nowhere is refused, not published blank",
+               exc.code == 2, "exited %s" % exc.code)
+        shutil.rmtree(shell_dir, ignore_errors=True)
         return 0
     finally:
         if planted:
