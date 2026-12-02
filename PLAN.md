@@ -157,6 +157,16 @@ Not intentions — numbers that made a planned item wrong, recorded so nobody re
   so scope stays in the classifier and stays **measured** (`tools/eval-content.py`), not gated after
   the fact. The evaluator itself had to be fixed first: it was scoring ~15% higher than a second pass
   agreed with, because unanswered rows counted as on-topic.
+- **An archive cannot be rebuilt, so history preservation is a property, not an optimisation**
+  (2026-12-02, audit 34). Watching the daily timer for A4 found `health.counts.events` go 441 → 151
+  overnight: `--daily` published exactly what its 7-day fetch window found, so the window *was* the
+  archive and every night deleted everything older — since September, invisibly, because fast runs
+  accumulate a few hundred rows back by noon. 276 rows of one site's history are gone permanently:
+  RSS returns about a week. Fixed in 3.8.0 (merge the window into the published archive, resolve it,
+  expire at `archive_retention_days`), proven on production 151 → 184 with `carried 151, expired 0`.
+  For the product that means two sentences an operator must be told: **your history starts the day
+  you run this** (`pt new`, M5), and a shared corpus (M3) is where a missed fetch can still be
+  recovered, because another site's poll of the same feed keeps the article.
 - **Asking the model twice does not make a tier label publishable** (2026-12-02, `tools/tier-reask.py`).
   22 anchors, three framings: the site's batch ask, the same ask with the batch order reversed, and a
   one-row confirm ask quoting the same definition. Self-consistency: 20 of 22 (so batch-order
