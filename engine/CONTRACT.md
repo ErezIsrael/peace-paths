@@ -66,8 +66,19 @@ they are stated here:
 - **KV keys are not namespaced by site.** Two sites writing one namespace overwrite each other's
   history. Each site names its own namespace id in its own `.env`; `pt new` leaves the field empty
   and says why in a comment.
-- **The endpoint is shared and nothing schedules it.** The lock lives inside the site directory, so it
-  protects a site from itself and not from its neighbours. Stagger the timers.
+- **The endpoint is shared, and the engine queues it.** A site's own lock protects it from itself; a
+  second lock, keyed by the endpoint's host and kept in the engine checkout, makes the stages that
+  ask the model take turns. A site whose wait budget runs out stops before publishing rather than
+  starting a second model pass beside a neighbour. The queue is per checkout: two checkouts on one
+  machine do not share it. Timers should still be staggered — the queue prevents collision, it does
+  not spread the load.
+
+### health.json describes the last *run*, not the last publish
+
+`published: true/false`, and when false: `stopped` (why), `stillPublishedAt` (the payload a reader is
+still seeing) and `endpoint` (who held the model, how long this run waited, whether it gave up). A
+run that stopped mid-way is a fact a reader and an operator both deserve; inferring it from the
+absence of a fresh `generatedAt` is how an outage becomes invisible.
 
 ### The corpus is shared text, never shared judgement
 

@@ -105,6 +105,21 @@ implied.
 - **A corpus that cannot be opened is reported and survived**, never fatal, and it appears in `health.json → warnings` so a missing safety net cannot be mistaken for health.
 - **One connection, used by one thread at a time.** The fetch pool is twelve threads wide and the corpus is one sqlite3 file, so the connection is never handed out raw: it goes through a wrapper that holds a lock, and reads return materialised rows. `check_same_thread=False` removes sqlite3's objection to the thread; it does not make concurrent use safe. Measured on the first deployment run: 501 store calls, 433 rows in the table, and "bad parameter or other API misuse" in `health.json`, with the engine's own counters claiming more rows than the file held. Enforced: `tools/check-corpus.py` section E, which fails eight ways when the lock is taken back out.
 
+## One model, one queue, and a run that cannot get it stops
+- **The model is a single resource, so asking it is guarded.** A site joins a queue keyed by the
+  endpoint's host before the first model call and leaves it after the last one; fetching is not
+  inside the queue. Enforced by `tools/check-endpoint-lock.py`, which drives two real processes and
+  reads `main()`'s call order, and which fails when the fetch-only guard or the release is removed.
+- **Waiting has a budget, and running out stops the run rather than crowding in.** A stopped run
+  publishes nothing, leaves the previous payload serving, and says so in `health.json` with
+  `published: false`, `stopped` and `stillPublishedAt`. Nothing is lost: the fetched items are in the
+  corpus and unmarked in the seen store, so the next run retries them. Enforced: `check-endpoint-lock`,
+  section G, which asserts the local payload is not touched.
+- **A holder that has gone quiet is dead, not busy**, and the takeover names it. Enforced:
+  `check-endpoint-lock`, section C.
+- **health.json describes the last run, not the last publish.** That sentence is only safe because
+  `published` and `stillPublishedAt` make the difference readable.
+
 ## A site is a directory, and its memory is its own
 - **A run pointed at a site may not read or write another site's files.** Config, `.env`, `.state/`,
   `.locks/`, `staging/` and `app/data.json` all live in the site's directory (`PT_SITE_DIR`); unset,

@@ -165,6 +165,7 @@ peace-paths/
 | AI model | `AI_MODEL` env var; if empty, `_resolve_model()` asks the server (`/v1/models`) and prints its choice. No model name is baked into the code |
 | Translation | LLM-based; the whole ask is local config — `prompts.json → translation.system` / `.rules` / `.he_glossary` / `.ar_glossary`, optional `.user`; terms the site also repairs live in `vocabulary.json → calque_repairs` |
 | Categories | `categories.json` (local only) — see `categories.example.json` |
+| Endpoint queue | The model is one resource, so the stages that ask it take a second lock keyed by the endpoint **host**, kept in the checkout's `.locks/ai-endpoint-<host hash>.lock` — not in the site directory. A site waits up to `endpoint_wait_minutes` (default 8), then **stops without publishing** and says so in `health.json` (`stopped`, `published: false`, `stillPublishedAt`, `endpoint`). Fetches and `--fetch-only` runs are outside the queue. `pt doctor` and `--status` print who holds it. `PT_ENDPOINT_LOCK=off` turns it off (health then warns). Pinned by `python tools/check-endpoint-lock.py` |
 | Fetch corpus | `corpus/articles.sqlite`, **one per engine checkout, shared by every site in it**: every fetched item as it arrived, plus each feed's `ETag` / `Last-Modified` / last status / failure streak. Asks are conditional (`304` is not a feed failure), and a feed that answers with nothing — error, empty, `304` — is refilled from it within `corpus_retention_days`. Verdicts are never shared: category, tier, vocabulary and translation stay per site. `python ai-analyze-prod.py --corpus-status`, `PT_CORPUS=off` to disable, pinned by `python tools/check-corpus.py`. "Fetch corpus" means this file; the saved payload/article files under `tests/fixtures/` are **fixture data**, which is what a checker means when it says it has none |
 | KV namespace | `peace-data`; the id is local config — `CLOUDFLARE_KV_NAMESPACE_ID` in `.env`, and `wrangler.toml` (gitignored) |
 | Default language | `he` (RTL) — set in `site.json`, published as `meta.defaultLanguage` |
@@ -664,6 +665,7 @@ decides.
 
 ## Debug Checklist
 
+0b. **A run stopped with "the AI endpoint stayed busy"?** That is the queue refusing to let two sites ask one model at once. Read `health.json → endpoint` (who held it, at which stage, how long this run waited), stagger the timers, or raise `endpoint_wait_minutes` — but keep it under the service unit's timeout, or the wait is replaced by a kill. Nothing was lost: the items are in the corpus and unjudged, so the next run asks again.
 1. **No data on page?** Check `https://peace-paths.pages.dev/health.json` (last run, duration, feed
    errors) and the `X-Peace-Paths-Data` header on `/data.json` (`kv` | `snapshot` | `none`). Upload
    `data.json` to KV if the payload itself is missing — the pipeline snapshots the old one automatically.

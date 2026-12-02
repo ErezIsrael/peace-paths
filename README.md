@@ -122,6 +122,8 @@ python pt.py new quiet-ledger --name "Quiet Ledger" --tagline "what moved" \
        --languages en --base-url https://quiet-ledger.example --feeds candidates.json
 python pt.py sites                     # what this checkout holds, and where each site's state is
 python pt.py doctor --site peace       # can this machine run it: config, endpoint, locks, state
+                                     #   ... including who else in this checkout wants the same AI
+                                     #   endpoint, and who is holding it right now
 python pt.py check                     # the whole offline battery
 python pt.py build  --site peace       # assemble the deploy tree, without deploying anything
 python pt.py serve  --site peace       # local preview of the built tree on :8766

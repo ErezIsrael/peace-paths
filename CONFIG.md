@@ -193,6 +193,7 @@ them.
 | `cross_list_min_terms` | `2` | 1…8 | an event is read from another facet on fewer matching terms — measured, 1 would cross-list half a corpus |
 | `cross_list_phrase_words` | `3` | 2…8 | a shorter phrase from another facet is enough to cross-list |
 | `daily_window_days` | `7` | 1…30 | a daily run reads further back |
+| `endpoint_wait_minutes` | `8` | 0…180 | how long a site waits its turn at the AI endpoint before it stops the run rather than starting a second model pass beside another site. Keep it **below the timeout of your shortest service unit**: if the unit kills the run at 15 min and the queue waits 20, the queue's patience is replaced by a kill and nobody is told which happened. `0` means "do not queue": a busy endpoint stops the run immediately |
 | `fast_window_hours` | `6` | 1…72 | a fast run reads further back |
 | `milestone_shared_entities` | `3` | 1…12 | fewer shared actors are needed to call two turning points the same event |
 | `milestone_sim_threshold` | `0.2` | 0.01…1.0 | milestones merge on less shared wording |
@@ -300,6 +301,46 @@ python pt.py sites                                                          # bo
 | the config files, and a `.env` of its own (shared endpoint, **own** KV namespace id) | the engine: pipeline, `pt`, `tools/`, `functions/`, the frontend template |
 | `.state/`, `.locks/`, `staging/`, `app/data.json` | this deployment's own memory |
 | `public/` — the deploy tree `pt build` writes (gitignored) | the KV key names, which are **not** namespaced by site |
+
+### Several sites, one AI endpoint: the queue
+
+A site's own lock stops *that site* racing itself. It says nothing about a neighbour, and one
+llama.cpp server is one GPU: two sites classifying at once do not fail, they both go three times
+slower and then one is killed by its service timeout mid-publish. So the stages that ask the model a
+question take a second lock, keyed by the **host** (`http://h:8080` and `http://h:8080/v1` are one
+machine) and stored in the engine checkout rather than in the site directory:
+
+```
+.locks/ai-endpoint-<hash of host>.lock     who holds it, which site, which mode, which stage,
+                                           when it started, and its last heartbeat
+```
+
+What that buys, in the words the run prints:
+
+```
+⏳ the AI endpoint is busy — held by quiet-ledger (pid 4112, daily, stage translating,
+   4m12s in). Waiting up to 8 min rather than crowding in.
+🔒 AI endpoint ours after waiting 2m15s (last held by quiet-ledger)
+⛔ stopped: the AI endpoint stayed busy for 8m00s (held by quiet-ledger, stage translating)
+```
+
+A run that stops because of the queue **publishes nothing**: the page keeps the previous payload,
+`health.json` says `stopped`, `published: false` and `stillPublishedAt`, and the fetched items are
+left in the corpus and unmarked in the seen-store so the next run asks for them again and is answered
+from the corpus. Refusing to publish is the honest option; two sites crowding one model is how a
+"quiet news day" gets published by accident.
+
+Fetches are **not** covered by the queue — they touch no model, and serialising them would make every
+site wait for the slowest publisher. `--fetch-only` makes no model call and does not join the queue.
+`pt doctor` prints who wants the same machine and who holds it now; `--status` does too.
+
+The queue is per checkout: sites in one checkout share it, two checkouts on one machine pointing at
+one endpoint do not. Switch it off with `PT_ENDPOINT_LOCK=off` (health then says the queue is off).
+
+The arithmetic for *this* deployment, so the advice above can be checked rather than trusted: the fast
+unit has a 15-minute timeout and a fast run takes about 1–2 minutes here (measured 51 s on 72 feeds),
+so 8 minutes of waiting leaves several minutes of headroom before the unit would kill the run instead
+of the queue stopping it politely.
 
 `pt wizard` is the front door when the operator has a subject and no feed list. It drafts `site.json`,
 `rss-feeds.json` and a `categories.json` whose trackers were proposed from the headlines the chosen

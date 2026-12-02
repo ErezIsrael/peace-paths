@@ -75,8 +75,10 @@ default, and `tools/check-tuning.py` proves that moving a knob moves *behaviour*
   site's identity, languages, footer links and shell labels from `site.json` into static HTML — so a
   crawler reads the real name without running JavaScript. Multiple visual templates are on the
   roadmap, not built.
-- **Not built yet:** pip packaging, a shared fetch corpus across sites, a second visual template,
-  and any schedule across sites sharing one AI endpoint. `pt` today is
+- **Not built yet:** pip packaging, a second visual template, and a scheduler that *spreads* several
+  sites across the day. What is built: the fetch corpus (shared per checkout, conditional GET,
+  recovery for a feed that goes quiet) and the endpoint queue (one model, one site asking at a time).
+  `pt` today is
   `wizard / new / sites / doctor / check / build / serve / run / publish --dry-run`.
 - **Deliberately not supported:** publishing a payload that hides how old it is, or a page that
   counts the same development more than once. Those are invariants, not settings.
@@ -150,10 +152,11 @@ what moves with a site and what stays with the engine.
   scaffolding with the interview taken out, for an operator who already knows their feeds. Either
   way, the first run is the only backfill a new site ever gets: RSS does not reach behind the oldest
   item a feed offers.
-- **Several sites on one AI endpoint have no scheduling.** Each site takes a lock inside its own
-  directory, which protects a site from itself and nothing else. Two sites whose timers overlap will
-  queue against the same llama.cpp server, and a daily run is a long one. Until there is a shared
-  schedule, stagger the timers yourself.
+- **Several sites on one AI endpoint take turns, and still need staggering.** The per-site lock stops a
+  site racing itself; a second lock keyed by the endpoint's host stops two sites asking the model at
+  the same moment. A site whose wait budget runs out (`endpoint_wait_minutes`, default 8) stops
+  without publishing and says why in `health.json`, rather than publishing half a model pass. The
+  queue prevents collisions; it does not spread the load across the day, so stagger the timers.
 - **One payload per KV namespace.** Two sites writing one namespace overwrite each other's memory —
   the data keys are not namespaced by site. Each site gets its own namespace, named in its own `.env`;
   `pt new` leaves the field empty and says why.
