@@ -359,8 +359,12 @@ def check_daily_memory():
     newest = day(1, "A church mural is restored in the same town", tier="initiative")
     data = {"solutions": [{"id": "annex", "events": [newest, refetch]}]}
 
+    # Set knobs the way a site does — through the tuning block — not by poking the constant.
+    # Poking it made this test's verdict depend on whether something else had already read
+    # site.json in the same process: the engine applies tuning when identity is first loaded, and
+    # that silently replaced the test's value. The order of checks is not a property of the engine.
     keep = P.ARCHIVE_RETENTION_DAYS
-    P.ARCHIVE_RETENTION_DAYS = 45
+    P._apply_tuning({"tuning": {"archive_retention_days": 45}})
     try:
         out = P._merge_daily_archive(data, existing,
                                      kw_terms={"annex": ["church", "churches", "settler", "west", "bank"]})
@@ -390,19 +394,31 @@ def check_daily_memory():
                              f"initiative {sol['initiativeCount']}, context {sol['contextCount']}, "
                              f"rows {len(rows)}")
 
-        P.ARCHIVE_RETENTION_DAYS = 5
+        # A horizon of 14 days from the pinned clock keeps the 10-day row and drops the 40-day one:
+        # two rows the plain rule would happily keep, separated only by this knob. (The first attempt
+        # here used 5 days, which is outside the knob's documented range of 7..365 — the engine
+        # reported it and kept the default, which is the correct behaviour and the wrong test.)
+        P._apply_tuning({"tuning": {"archive_retention_days": 14}})
         again = P._merge_daily_archive({"solutions": [{"id": "annex", "events": [newest]}]},
                                        {"solutions": [{"id": "annex", "events": [older, much_older]}]},
                                        kw_terms={"annex": ["church"]})
         left = [r["text"]["en"] for r in again["solutions"][0]["events"]]
-        # Horizon 5 days from the pinned clock: the 10-day and 40-day rows are both out, the
-        # 1-day row is in. That is the knob deciding, not a variable being overwritten.
         fails = _pair_report(fails, "archive_retention_days decides which rows outlive the run",
-                             left == ["A church mural is restored in the same town"]
-                             and P._ARCHIVE_MERGE.get("expired") == 2,
-                             f"horizon 5 days kept {left}, dropped {P._ARCHIVE_MERGE.get('expired')}")
+                             "Vatican condemns the attacks on the churches" in left
+                             and "Settler violence in the West Bank rose through the autumn" not in left
+                             and P._ARCHIVE_MERGE.get("expired") == 1,
+                             f"horizon 14 days kept {left}, dropped {P._ARCHIVE_MERGE.get('expired')}")
+
+        P._apply_tuning({"tuning": {"archive_retention_days": 300}})
+        wide = P._merge_daily_archive({"solutions": [{"id": "annex", "events": [newest]}]},
+                                      {"solutions": [{"id": "annex", "events": [older, much_older]}]},
+                                      kw_terms={"annex": ["church"]})
+        wide_left = len(wide["solutions"][0]["events"])
+        fails = _pair_report(fails, "and the same two rows survive a longer horizon — the knob is the difference",
+                             wide_left == 3 and P._ARCHIVE_MERGE.get("expired") == 0,
+                             f"horizon 300 days keeps {wide_left} rows")
     finally:
-        P.ARCHIVE_RETENTION_DAYS = keep
+        P._apply_tuning({"tuning": {"archive_retention_days": keep}})
     return fails
 
 
@@ -410,25 +426,39 @@ def check_publish_cap():
     """The published archive file carries a cap, and says it does."""
     fails = 0
     keep = P.ARCHIVE_PUBLISH_ROWS
-    P.ARCHIVE_PUBLISH_ROWS = 3
+    P._apply_tuning({"tuning": {"archive_publish_rows": 20}})   # the smallest legal cap
     try:
-        evs = [{"date": f"2026-11-2{n}T10:00:00Z", "text": {"en": f"Development {n}"},
-                "tier": "initiative", "source": "Example Wire"} for n in range(6, 0, -1)]
+        from datetime import datetime, timedelta, timezone
+        clock = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+        # One row per day, newest first, built by date arithmetic rather than a format trick — the
+        # first attempt made dates that did not decrease, and the check caught the test, not the cap.
+        evs = [{"date": (clock - timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "text": {"en": f"Development {n}"},
+                "tier": "initiative", "source": "Example Wire"} for n in range(29, -1, -1)]
         data = {"solutions": [{"id": "cap", "name": "Cap", "events": list(evs), "phases": [],
                                "narrative": {}, "frame": "process", "direction": "stable",
                                "keyMetric": {}}]}
         _payload, archives = P._publish_view(data)
         arc = archives.get("cap") or {}
         shown = len(arc.get("events") or [])
-        fails = _pair_report(fails, "the archive file holds the newest rows only", shown == 3,
-                             f"{shown} of 6 published")
+        fails = _pair_report(fails, "the archive file holds the newest rows only", shown == 20,
+                             f"{shown} of 30 published")
         fails = _pair_report(fails, "and carries the true total beside them, so the page can say so",
-                             arc.get("total") == 6, f"total={arc.get('total')}")
+                             arc.get("total") == 30, f"total={arc.get('total')}")
+        # The rows were handed over oldest-first on purpose: the caller's order is not a promise.
+        fails = _pair_report(fails, "the newest rows are the ones kept even when the rows arrive oldest-first",
+                             [e["date"] for e in (arc.get("events") or [])]
+                             == sorted([e["date"] for e in (arc.get("events") or [])], reverse=True)
+                             and arc["events"][0]["date"] == clock.strftime("%Y-%m-%dT%H:%M:%SZ")
+                             and arc["events"][-1]["date"] == (clock - timedelta(days=19)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                             # 30 rows, cap 20: newest is the run day, oldest kept is 19 days back,
+                             # and the 10 rows that fall off are the oldest ones.
+                             f"oldest published row {arc['events'][-1]['date'] if arc.get('events') else '-'}")
         fails = _pair_report(fails, "the card still reports every development the tracker has",
-                             (_payload.get("solutions") or [{}])[0].get("eventCount") == 6,
+                             (_payload.get("solutions") or [{}])[0].get("eventCount") == 30,
                              f"eventCount {(_payload.get('solutions') or [{}])[0].get('eventCount')}")
     finally:
-        P.ARCHIVE_PUBLISH_ROWS = keep
+        P._apply_tuning({"tuning": {"archive_publish_rows": keep}})
     return fails
 
 def categories_keywords():

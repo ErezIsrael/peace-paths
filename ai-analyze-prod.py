@@ -4712,7 +4712,12 @@ def _publish_view(data, cat_map=None):
             # ARCHIVE_RETENTION_DAYS keeps more in the pipeline's memory than any page should carry.
             # The cap is never silent: the file says how many rows it holds and how many it shows,
             # health counts the trackers it trimmed, and the page says "newest N of M".
-            shown = evs[:max(1, ARCHIVE_PUBLISH_ROWS)]
+            # Newest first, decided here rather than trusted from the caller. The merge paths sort
+            # the archive, but a cap that means "the newest rows" has to sort: measured with an
+            # ascending input, slicing the head published the 20 oldest rows and dropped the week a
+            # reader came for. Cheap insurance against a caller that forgets.
+            ordered = sorted(evs, key=lambda e: e.get("date", ""), reverse=True)
+            shown = ordered[:max(1, ARCHIVE_PUBLISH_ROWS)]
             mem = memory.get(sol["id"]) or {}
             archives[sol["id"]] = {"events": shown,
                                    "total": len(evs),
