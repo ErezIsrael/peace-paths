@@ -128,6 +128,32 @@ Server layout from M2:
 
 Critical path: **M0 → M1 → M2 → M3 → M5 → M7**; M4 and M6 interleave; M8 last.
 
+### Status after the engine went public (2026-12-03, engine tag `v0.2.0`)
+
+The table above was written before the two-repository decision, so three rows need a line drawn
+through them:
+
+- **M2 is cancelled as a cutover and mostly done as a capability.** Peace Paths does not move to
+  `sites/peace`: its Pages project keeps `main` → `app/`. What the row was actually for — one engine
+  running more than one site, each with its own config, state, lock and payload — **is met**: a second
+  site in `sites/<slug>/` was scaffolded, run (`--fetch-only`, a localhost fixture feed), built and
+  served on this machine and in the engine clone, and `python pt.py sites` lists both with separate
+  state and locks. `PT_SITE_DIR` is how the pipeline is pointed at a site; unset, nothing changes.
+- **M5 is half met, and the half that is met is the half that was risky.** `pt new` probes candidate
+  feeds with the pipeline's own fetcher and refuses to scaffold a site with nothing to read, which is
+  the "no feed enters the config without a measurement" criterion. What it does *not* do: interview
+  about a subject, benchmark endpoint presets, or propose feeds. Those remain M5 work.
+- **M4 is now well defined rather than guessed.** Each site takes its lock inside its own directory,
+  so the collision M4 worries about is precisely "two sites sharing one `LLAMA_CPP_URL` with
+  overlapping timers". Nothing schedules that yet; it is written into `CONTRACT.md` and the engine
+  README as a known gap until the shared queue exists.
+- **M7 is unblocked but not attempted.** A second site can be created and run locally; publishing one
+  needs its own repository, Pages project and KV namespace, and that has never been done. `pt new`
+  prints the publish steps and the two rules they rest on (one namespace per site; a git-integrated
+  project can never become Direct Upload).
+- **M3 is now the most valuable remaining milestone**, for the reason audit 34 measured: RSS returns
+  about a week, so every missed fetch is permanent for one site and recoverable for a shared corpus.
+
 ## Renames that are protocol, not prose (~20 lines, change in lockstep)
 
 | Thing | Today | Rule |

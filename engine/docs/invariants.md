@@ -98,6 +98,24 @@ implied.
   subject, the sources, the vocabulary bans and the thresholds are the site's. Enforced by review,
   measured by `tools/check-vocabulary.py` (deployment-only parts skip on a clone).
 
+## A site is a directory, and its memory is its own
+- **A run pointed at a site may not read or write another site's files.** Config, `.env`, `.state/`,
+  `.locks/`, `staging/` and `app/data.json` all live in the site's directory (`PT_SITE_DIR`); unset,
+  that directory is where the pipeline script sits, which changes nothing for an existing deployment.
+  Enforced: `tools/check-new-site.py` compares the checkout's own cache files (mtime and size) before
+  and after driving a second site end to end.
+- **KV keys are not namespaced by site**, so a namespace is per-site and is named in that site's
+  `.env`. Nothing in the engine can catch two sites writing one namespace; the front door says so in
+  the `.env` it writes.
+- **A built page says who the site is, whether or not its template has markers.** A marker-free shell
+  is another site's finished page: the build rewrites the fields that carry identity — title, social
+  card, description, canonical, structured data, the robots `Sitemap:` line — and the command that
+  copied such a template states what the build cannot fix. Enforced:
+  `tools/check-new-site.py` (title, `og:site_name`, JSON-LD, sitemap line).
+- **Evidence before scaffolding.** A new site's feeds are probed with the pipeline's own fetcher
+  before a single file is written; a feed set that returns nothing is refused, not scaffolded. Enforced
+  by the same check.
+
 ## Checks
 
 - **A check states what it read**: deployment config, example mocks, or a fixture

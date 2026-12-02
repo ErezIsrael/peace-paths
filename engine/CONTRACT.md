@@ -35,6 +35,27 @@ the contracts fails CI-like checks in the engine repo.
 **Hard rule: none of this belongs in the engine repo.** No model names, no KV namespace ids, no LAN
 addresses, no feed lists, no subject lists, no editorial policy in git — the engine ships mocks.
 
+### Which directory a site is (`PT_SITE_DIR`)
+
+The engine's code stays where it is installed. A **site is a directory of its own**, and
+`PT_SITE_DIR=<path>` points one process at it — that is how one checkout runs more than one site.
+
+| moves with the site | stays with the engine |
+|---|---|
+| the eight config files above, plus a `.env` of its own | `ai-analyze-prod.py`, `pt.py`, `tools/`, the frontend template, `functions/` |
+| `.state/` (seen store, translation cache), `.locks/`, `staging/` | the model endpoint (`LLAMA_CPP_URL`), which is usually shared |
+| `app/data.json` (its memory), `public/` (its deploy tree) | the KV **key names** (`data.json`, `events/<id>.json`, `health.json`) |
+
+Unset, `PT_SITE_DIR` changes nothing: the site is the folder the pipeline script lives in, which is
+how every deployment of this engine has always run. Two consequences are not enforced in code, so
+they are stated here:
+
+- **KV keys are not namespaced by site.** Two sites writing one namespace overwrite each other's
+  history. Each site names its own namespace id in its own `.env`; `pt new` leaves the field empty
+  and says why in a comment.
+- **The endpoint is shared and nothing schedules it.** The lock lives inside the site directory, so it
+  protects a site from itself and not from its neighbours. Stagger the timers.
+
 ## 2. Payload out — what the engine publishes
 
 The published artefacts are a protocol. A site's frontend and Cloudflare Functions read them, so a

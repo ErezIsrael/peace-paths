@@ -118,12 +118,14 @@ One engine can hold more than one site. `pt.py` is the door: it resolves which d
 deployment still uses), and it owns the questions the pipeline used to answer implicitly.
 
 ```bash
+python pt.py new quiet-ledger --name "Quiet Ledger" --tagline "what moved" \
+       --languages en --base-url https://quiet-ledger.example --feeds candidates.json
 python pt.py sites                     # what this checkout holds, and where each site's state is
 python pt.py doctor --site peace       # can this machine run it: config, endpoint, locks, state
 python pt.py check                     # the whole offline battery
 python pt.py build  --site peace       # assemble the deploy tree, without deploying anything
 python pt.py serve  --site peace       # local preview of the built tree on :8766
-python pt.py run    --site peace --fast|--daily
+python pt.py run    --site peace --fast|--daily|--fetch-only
 python pt.py publish --site peace --dry-run    # what a publish would write, key by key
 ```
 
@@ -140,6 +142,20 @@ Three guarantees this file keeps, each pinned by `tools/check-pt.py`:
 
 Building one site does not touch another site's tree, state or lock — measured in
 `tools/check-pt.py`, which plants a throwaway second site, builds both, and compares.
+
+A second site in this checkout is scaffolded, run, built and served by the same door; `pt run --site`
+points the pipeline at that directory with `PT_SITE_DIR`, and unset it changes nothing:
+
+```bash
+python pt.py run   --site quiet-ledger --fast --skip-upload --fetch-only   # no model needed
+python pt.py build --site quiet-ledger && python pt.py serve --site quiet-ledger --port 8770
+python pt.py sites     # ◆ quiet-ledger (sites/)   ◆ peace (repository root), separate state and locks
+```
+
+`tools/check-new-site.py` drives exactly that lifecycle offline against a localhost fixture feed and
+asserts the refusals too: no feed answering means no site, and a built page must name *its* site in
+its title, social card, structured data and `robots.txt` sitemap line. Publishing a second site is a
+different matter — its own repository, Pages project and KV namespace — and has never been done here.
 
 The pipeline reads and writes `app/data.json`, so running the pipeline and then this server shows
 the current data with the current frontend. `PP_DATA_FILE`, `PP_SERVE_DIR` and `PP_SERVED_FROM=snapshot`

@@ -90,9 +90,15 @@ which read example config, and which read a fixture.
   `peace-paths.pages.dev`), its local config, its corpus fixtures, its frontend, its admin panel,
   its diary.
 - **The live site does not move.** Do not re-point this Pages project, change its output directory,
-  rename its KV keys, or add `sites/<slug>` here. New sites get their own repositories and their own
+  rename its KV keys, or make a real second site here. New sites get their own repositories and
+  their own
   Pages projects — one git connection counts toward **5 Pages projects**, which is why the engine is
   not a monorepo.
+- **`sites/<slug>/` in this checkout is for *running* a second site locally, not for publishing one.**
+  `pt new` scaffolds there; `pt run --site <slug>` points the pipeline at that directory through
+  `PT_SITE_DIR`; the checkers plant throwaway sites under `sites/` and remove them. A site's config
+  under `sites/` is source, while its `public/` deploy tree, `.state`, `.locks`, `staging/`, `.env`
+  and `app/data.json` are runtime and ignored.
 - The engine reaches a site as a **pinned copy**, never fetched at runtime:
   `python tools/papertrail-export.py --dest <dir>`. Until the engine repository has an upstream,
   engine code is edited **here** and re-exported; once it has one, engine edits happen **there** and

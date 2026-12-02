@@ -246,6 +246,39 @@ ban in `rules` with no replacement deliberately does not evict, because it would
 retranslated into the same word, and churn forever. `check-vocabulary.py` reports which forbidden
 terms have a repair pair and which rely on the model alone.
 
+## More than one site in one checkout
+
+A site is a **directory of config plus its own memory**, and `PT_SITE_DIR` says which directory a
+process is working on. `pt` sets it for you:
+
+```bash
+python pt.py new quiet-ledger --name "Quiet Ledger" --tagline "what moved" \
+       --languages en --base-url https://quiet-ledger.example --feeds candidates.json
+python pt.py run   --site quiet-ledger --fast --skip-upload --fetch-only   # no model needed
+python pt.py build --site quiet-ledger && python pt.py serve --site quiet-ledger --port 8770
+python pt.py sites                                                          # both sites, separate state
+```
+
+| moves into `sites/<slug>/` | stays at the checkout root |
+|---|---|
+| the config files, and a `.env` of its own (shared endpoint, **own** KV namespace id) | the engine: pipeline, `pt`, `tools/`, `functions/`, the frontend template |
+| `.state/`, `.locks/`, `staging/`, `app/data.json` | this deployment's own memory |
+| `public/` — the deploy tree `pt build` writes (gitignored) | the KV key names, which are **not** namespaced by site |
+
+Two things follow, and neither is enforced in code:
+
+- **one KV namespace per site.** The keys (`data.json`, `events/<id>.json`, `health.json`) carry no
+  site prefix, so two sites in one namespace overwrite each other's history. `pt new` writes the
+  namespace field empty and comments why.
+- **one AI endpoint, several timers, no scheduler.** The lock lives inside the site directory, so it
+  stops a site racing itself and nothing else. Stagger the daily runs.
+
+What a scaffolded site gets, and what stays the operator's job: `pt new` probes the candidate feeds
+with the pipeline's own fetcher and refuses to create a site whose feeds give nothing, writes
+`START-HERE.md`, a placeholder `categories.json`, `rss-feeds.json`, `site.json`, a `.env`, and copies
+the engine's `.example` files next to them. It does not invent a subject: the trackers, the terms in
+`prompts.json` and the exclusions in `vocabulary.json` are editorial work.
+
 ## The two running copies
 
 `prompts.json`, the feed list, the source profiles and the rest exist **on the laptop and on the

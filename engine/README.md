@@ -91,6 +91,20 @@ python tools/run-checks.py --live   # adds model-dependent evaluations against y
 A machine missing a tool reports it: a check that could not run is a skip that names the binary,
 never a pass.
 
+### A second site in the same checkout
+
+```bash
+cp candidates.json /tmp/candidates.json     # [["Wire", "https://…/feed.xml"], …] as rss-feeds rows
+python pt.py new quiet-ledger --name "Quiet Ledger" --tagline "what moved" \
+       --languages en --base-url https://quiet-ledger.example --feeds /tmp/candidates.json
+python pt.py run   --site quiet-ledger --fast --skip-upload --fetch-only   # no model needed
+python pt.py build --site quiet-ledger && python pt.py serve --site quiet-ledger --port 8770
+python pt.py sites                                                 # both sites, separate state and locks
+```
+
+`pt run` points the pipeline at that directory with `PT_SITE_DIR`; see `CONTRACT.md` for exactly
+what moves with a site and what stays with the engine.
+
 ## Known gaps, stated rather than discovered by you
 
 - **One template.** Its identity, languages, footer links and shell labels come from `site.json`, but
@@ -103,8 +117,19 @@ never a pass.
 - **A fetch window is not a memory.** History is preserved deliberately (retention, merge, cap), but
   anything missed while the engine was down is unrecoverable from RSS, which returns about a week.
   The shared-corpus milestone (a fetch shared across sites) is what fixes that; it is not built.
-- **No `pt new` yet.** Config is created by copying the `.example` files; there is no interview that
-  probes candidate feeds and reports what each actually returns.
+- **`pt new` exists, and it probes before it writes.** It fetches the candidate feeds with the
+  pipeline's own fetcher, refuses to scaffold a site whose feeds give nothing, writes the scaffold
+  with its own `.state`, `.locks` and `.env`, and prints the sentence an operator learns too late:
+  RSS does not reach back past the oldest item a feed offers, so the first run is the only backfill
+  the site will ever get. What it does **not** do is interview you about your subject: `--name`,
+  `--feeds` and `categories.json` are still yours to write, because that is editorial work.
+- **Several sites on one AI endpoint have no scheduling.** Each site takes a lock inside its own
+  directory, which protects a site from itself and nothing else. Two sites whose timers overlap will
+  queue against the same llama.cpp server, and a daily run is a long one. Until there is a shared
+  schedule, stagger the timers yourself.
+- **One payload per KV namespace.** Two sites writing one namespace overwrite each other's memory —
+  the data keys are not namespaced by site. Each site gets its own namespace, named in its own `.env`;
+  `pt new` leaves the field empty and says why.
 - **Nothing here is packaged.** No pip/PyPI install, no CI. The battery is the test suite, and it runs
   on your machine, not ours.
 
