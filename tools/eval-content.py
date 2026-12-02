@@ -36,8 +36,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import ptconfig  # which config this checkout can read: local files, or the shipped examples
-SOLUTIONS_URL = "https://peace-paths.pages.dev/data.json"
-ARCHIVE_URL = "https://peace-paths.pages.dev/events/{}.json"
+# Set at run time from site.json's base_url (or --site-url). A measuring tool that carries one
+# deployment's address measures that deployment and reports yours, which is the kind of result
+# nobody notices is wrong.
+SOLUTIONS_URL = None
+ARCHIVE_URL = None
+
+
+def resolve_site(mod, cli_url=None):
+    base = (cli_url or mod.load_site().get("base_url") or "").rstrip("/")
+    if not base:
+        raise SystemExit("no base_url: set it in site.json or pass --site-url — measuring a site "
+                         "you did not name is worse than measuring nothing")
+    return base
 
 TRACKER_PREFIX = re.compile(r"^\s*[-\[({|]?\s*(live|live updates|live blog|watch|report|"
                             r"video|analysis|opinion|preview|breaking|developing)\s*[:|\-]", re.I)
@@ -63,13 +74,13 @@ def text_of(ev, lang="en"):
 
 
 def fetch_live():
-    req = urllib.request.Request(SOLUTIONS_URL, headers={"User-Agent": "peace-paths-eval"})
+    req = urllib.request.Request(SOLUTIONS_URL, headers={"User-Agent": "papertrail-eval"})
     data = json.loads(urllib.request.urlopen(req, timeout=30).read())
     out = {}
     for sol in data.get("solutions", []):
         sid = sol["id"]
         try:
-            req = urllib.request.Request(ARCHIVE_URL.format(sid), headers={"User-Agent": "peace-paths-eval"})
+            req = urllib.request.Request(ARCHIVE_URL.format(sid), headers={"User-Agent": "papertrail-eval"})
             out[sid] = json.loads(urllib.request.urlopen(req, timeout=30).read()).get("events", [])
         except Exception as exc:
             print(f"  ⚠ {sid}: no archive ({exc})")
@@ -201,9 +212,13 @@ def main():
     ap.add_argument("--scope", choices=("moderate", "strict", "both"), default="moderate")
     ap.add_argument("--no-scope", action="store_true", help="skip the LLM scope pass")
     ap.add_argument("--dup-threshold", type=float, default=0.40)
+    ap.add_argument("--site-url", help="which site to measure; defaults to site.json's base_url")
     args = ap.parse_args()
 
     mod = load_pipeline()
+    base = resolve_site(mod, args.site_url)
+    globals()["SOLUTIONS_URL"] = base + "/data.json"
+    globals()["ARCHIVE_URL"] = base + "/events/{}.json"
     if args.fixture:
         raw = json.load(io.open(args.fixture, encoding="utf-8"))
         archives = raw.get("solutions", raw)

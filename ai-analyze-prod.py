@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """
-Peace Paths AI Analyzer — Production (Narrative Pipeline)
+papertrail — a news tracker that reads feeds and publishes a page about a subject.
+
+This file is the engine: fetch feeds, classify against a site's own categories, cluster and resolve
+developments, write narratives in the site's languages, publish a payload plus per-tracker history.
+What a *site* is — subject, feeds, words, languages, thresholds, where it lives — is configuration.
+The contract between engine and site is CONTRACT.md; the rules the engine will not trade away are
+docs/invariants.md.
 ==========================================================
 
 Pipeline:
@@ -40,10 +46,10 @@ IMPORTANT — WHERE THIS RUNS:
   This script runs on the AI server (<AI_SERVER_IP>), NOT on the developer laptop.
   The laptop is off most of the time; the site updates regardless.
   Server-side systemd timers (user-level) trigger the updates:
-    peace-paths-fast.timer  → every hour  → ~/.config/systemd/user/peace-paths-fast.service
-    peace-paths-daily.timer → daily 2 AM  → ~/.config/systemd/user/peace-paths-daily.service
+    <slug>-fast.timer  → every couple of hours → ~/.config/systemd/user/<slug>-fast.service
+    <slug>-daily.timer → once a day            → ~/.config/systemd/user/<slug>-daily.service
   SSH: ssh erez@<AI_SERVER_IP>
-  Status: python3 ~/peace-paths/ai-analyze-prod.py --status
+  Status: pt run --status   (or: python3 ai-analyze-prod.py --status)
   Lock file: .locks/ai-update.lock (fast waits for daily, stale detection at 5min)
 """
 
@@ -116,7 +122,6 @@ _PROJECT_ROOT = _SCRIPT_DIR  # Root pipeline lives in project root
 LLAMA_CPP_URL = os.environ.get("LLAMA_CPP_URL", "http://localhost:8080")
 LLAMA_API_KEY = os.getenv("LLAMA_API_KEY", "")
 
-CLOUDFLARE_PAGES_PROJECT = os.environ.get("CLOUDFLARE_PAGES_PROJECT", "peace-paths")
 CLOUDFLARE_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "")
 CLOUDFLARE_ACCOUNT = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
 # Whichever KV namespace this deployment writes to. Deployment-specific like the project id,
@@ -5437,7 +5442,7 @@ source_profiles = {}
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description="Peace Paths AI Analyzer (Narrative Pipeline)")
+    parser = argparse.ArgumentParser(description="papertrail — a news tracker that publishes a page")
     parser.add_argument("--fast", action="store_true", help="Hourly fast run")
     parser.add_argument("--daily", action="store_true", help="Daily full run")
     parser.add_argument("--narrative", action="store_true", help="Force narrative rewrite")
@@ -5527,7 +5532,8 @@ def main():
         mode = "fast"
         age_hours = FAST_AGE_HOURS
     
-    print(f"\n{'🚀' if mode == 'daily' else '⚡'} Peace Paths AI Analyzer — {mode.upper()} mode\n")
+    _who = (load_site().get("name") or {}).get(WORK_LANG) or "unnamed site"
+    print(f"\n{'🚀' if mode == 'daily' else '⚡'} papertrail · {_who} · {mode.upper()} mode\n")
     
     # ── Acquire lock (fast waits for daily) ──
     if not acquire_lock(mode):

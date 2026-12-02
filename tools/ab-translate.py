@@ -243,7 +243,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lines", type=int, default=25)
     ap.add_argument("--chunk", type=int, default=5)
-    ap.add_argument("--payload", default="https://peace-paths.pages.dev/data.json")
+    ap.add_argument("--payload", default=None,
+                    help="a published payload; defaults to site.json's base_url + /data.json")
     ap.add_argument("--out", default=os.path.join(os.environ.get("TEMP", "/tmp"), "ab-translate.json"))
     ap.add_argument("--variants", default="A,A2,B,C",
                     help="A=production ask, A2=production again (noise floor), B=engine's built-in "
@@ -270,7 +271,10 @@ def main():
     if not glossaries[0] and not glossaries[1]:
         print("  ⚠ this site supplies no term lists, so the glossary metric measures nothing")
 
-    corpus = build_corpus(load_payload(args.payload), pairs, args.lines)
+    payload_url = args.payload or ((P.load_site().get("base_url") or "").rstrip("/") + "/data.json")
+    if not payload_url.startswith("http"):
+        raise SystemExit("no payload to sample: pass --payload or give site.json a base_url")
+    corpus = build_corpus(load_payload(payload_url), pairs, args.lines)
     chunks = [corpus[i:i + args.chunk] for i in range(0, len(corpus), args.chunk)]
 
     # the ban list and the institutional names, moved into the site's own term lists

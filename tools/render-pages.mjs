@@ -23,8 +23,22 @@ function arg(name, dflt = null) {
   return i === -1 ? dflt : process.argv[i + 1];
 }
 
-const base = (arg("base", "https://peace-paths.pages.dev")).replace(/\/+$/, "");
-const outDir = arg("out", join(process.env.TEMP || tmpdir(), "peace-paths-pages"));
+// Where the site lives is in the site's own config. A tool that carries someone else's address
+// measures their site and reports yours.
+function siteBase() {
+  for (const name of ["site.json", "site.example.json"]) {
+    try { return (JSON.parse(readFileSync(join(ROOT, name), "utf8")).base_url || "").trim(); }
+    catch { /* try the next one */ }
+  }
+  return "";
+}
+const base = (arg("base", siteBase())).replace(/\/+$/, "");
+if (!base) {
+  console.error("no base_url — set it in site.json or pass --base <url>: the pages have to be "
+    + "rendered as some real site, or the check proves nothing");
+  process.exit(1);
+}
+const outDir = arg("out", join(process.env.TEMP || tmpdir(), "papertrail-pages"));
 const onlyId = arg("id", null);
 const onlyLang = arg("lang", null);
 

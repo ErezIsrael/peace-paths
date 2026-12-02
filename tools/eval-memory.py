@@ -27,10 +27,11 @@ from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SITE = "https://peace-paths.pages.dev"
-TRACKERS = ["iran-us-peace-process", "20-point-gaza-peace-plan", "lebanon-hezbollah-conflict",
-            "israeli-annexation-of-the-west-bank", "geneva-initiative", "abraham-accords",
-            "india-middle-east-europe-economic-corridor"]
+# Both are set at run time: SITE from site.json's base_url, TRACKERS from this checkout's
+# categories.json. The ids used to be typed in from one site, so the tool could only ever judge
+# that site's milestones and would silently judge nobody else's.
+SITE = None
+TRACKERS = []
 
 
 def load_pipeline():
@@ -42,7 +43,7 @@ def load_pipeline():
 
 
 def get_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "peace-paths-eval",
+    req = urllib.request.Request(url, headers={"User-Agent": "papertrail-eval",
                                                "Accept-Encoding": "gzip"})
     body = urllib.request.urlopen(req, timeout=40).read()
     return json.loads(gzip.decompress(body))
@@ -105,6 +106,7 @@ def judge(mod, rows, cats):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture")
+    ap.add_argument("--site-url", help="which site to judge; defaults to site.json's base_url")
     ap.add_argument("--save")
     ap.add_argument("--since", help="only judge milestones dated on/after YYYY-MM-DD")
     ap.add_argument("--only-new", metavar="BEFORE.json",
@@ -128,6 +130,15 @@ def main():
         print(f"saved {len(rows)} milestones -> {args.save}")
 
     mod = load_pipeline()
+    sys.path.insert(0, HERE)
+    import ptconfig
+    ptconfig.point_at_config(mod, quiet=True)
+    SITE = (args.site_url or mod.load_site().get("base_url") or "").rstrip("/")
+    if not SITE:
+        raise SystemExit("no base_url: set it in site.json or pass --site-url")
+    if not args.fixture:
+        cat_map, _all_ids, _core, _kws = mod.load_categories()
+        TRACKERS = list(cat_map)
     cat_map, _ids, _core, _kw = mod.load_categories()
     cats = {c["id"]: c for c in cat_map.values()} if isinstance(cat_map, dict) else {}
     if not cats:
