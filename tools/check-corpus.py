@@ -2,11 +2,14 @@
 """Does the shared corpus actually prevent amnesia?
 
 The corpus exists because RSS returns about a week of items, so a run that failed to fetch something
-lost it forever (audit 34: 276 rows of a site's history deleted by one nightly run). Four things are
-asserted, against a fixture feed served from localhost — no model, no Cloudflare, no real publisher:
+lost it forever (audit 34: 276 rows of a site's history deleted by one nightly run). Five things are
+asserted, against fixture feeds served from localhost — no model, no Cloudflare, no real publisher.
+The letters name the sections, not the order they run in:
 
   A. a feed that answers is stored; a second ask for it is a `304`, not a re-download; a `304` is not
      recorded as a feed failure; and when the feed then dies, its earlier items come back;
+  E. twelve fetch threads on one sqlite3 connection lose nothing — the failure the first real
+     deployment run produced, which the engine's own counters did not show;
   B. two sites reading the same wire store it once — while each keeps its own payload and seen-store;
   C. a feed that dies mid-week does not empty the page it filled yesterday;
   D. `PT_CORPUS=off` still runs, and an unusable corpus path is reported, never fatal.
@@ -25,6 +28,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -83,21 +87,28 @@ class Feed(BaseHTTPRequestHandler):
             STATE["asks"] += 1
             if STATE["dead"]:
                 return self._send(500, b"gone", "text/plain")
-            if self.headers.get("If-None-Match", "") == STATE["etag"]:
-                return self._send(304, b"", extra={"ETag": STATE["etag"]})
+            # /feed and /feed/<ns> are different feeds: different items, different validator.
+            # Section E needs many feeds at once; one payload served fourteen times would
+            # exercise the connection and not the store.
+            ns = path[len("/feed"):].strip("/")
+            tag = f"{ns}/" if ns else ""
+            label = f" [{ns}]" if ns else ""
+            etag = STATE["etag"] + (":" + ns if ns else "")
+            if self.headers.get("If-None-Match", "") == etag:
+                return self._send(304, b"", extra={"ETag": etag})
             count = int(self.path.split("days=")[1][:2]) if "days=" in self.path else 3
             items = []
             for i in range(count):
                 items.append(
-                    f"<item><title>Corridor step {i} — customs and freight</title>"
-                    f"<link>http://wire.example/step{i}</link>"
+                    f"<item><title>Corridor step {i}{label} — customs and freight</title>"
+                    f"<link>http://wire.example/{tag}step{i}</link>"
                     f"<pubDate>{time.strftime('%a, %d %b %Y %H:%M:%S GMT', time.gmtime(time.time() - 3600 * (i + 1)))}</pubDate>"
                     f"<description>The corridor customs and freight agreement, stage {i}.</description>"
                     f"<source>Wire Service</source></item>")
             STATE["items"] = count
             body = ("<?xml version='1.0' encoding='UTF-8'?><rss version='2.0'><channel>"
                     "<title>Wire Service</title>" + "".join(items) + "</channel></rss>").encode()
-            return self._send(200, body, extra={"ETag": STATE["etag"]})
+            return self._send(200, body, extra={"ETag": etag})
         self.send_error(404)
 
 
@@ -230,6 +241,70 @@ def main():
            mod._corpus_recover(conn, [("Wire Service", feed_url, "Wire Service")], back,
                                time.time() - 86400 * 3) == [], "no duplicates")
         conn.close()
+
+        # ── E. twelve fetch threads, one connection ──
+        print("\nmany feeds at once: the corpus must not lose rows to SQLite's threading rules")
+        # The production loop fetches through a ThreadPoolExecutor of twelve. A sqlite3 connection is
+        # not safe to *use* from several threads at once, and check_same_thread=False removes the
+        # objection, not the hazard: the first real deployment run (72 feeds) answered with 501 store
+        # calls, 433 rows, and "articles table: bad parameter or other API misuse" in health.json.
+        # So this drives the real function — fetch_all_feeds — at fourteen distinct fixture feeds,
+        # and then counts the rows through a connection of the checker's own. A corpus that counts
+        # its own calls is how 433 rows out of 501 calls looked green.
+        many = os.path.join(TMP, "feeds-many.json")
+        urllib.request.urlopen(base + "/revive", timeout=5)          # section A left it dead on purpose
+        json.dump([[f"Wire {i:02d}", f"{base}/feed/{i:02d}", "", "Wire Service"]
+                   for i in range(1, 15)], io.open(many, "w", encoding="utf-8"), indent=1)
+        mod2 = load_pipeline(os.path.join(TMP, "corpus-e", "articles.sqlite"))
+        mod2.RSS_FEEDS_FILE = many
+        asked = STATE["asks"]
+        got = mod2.fetch_all_feeds(age_hours=24 * 30, skip_seen=True)
+        want = 14 * 3
+        ok("the real fetch loop ran on fourteen fixture feeds on 127.0.0.1, not the deployment's 72",
+           len(got) == want and STATE["asks"] - asked >= 14,
+           f"{len(got)} item(s) from {STATE['asks'] - asked} request(s)")
+        err = mod2._CORPUS_STATS["error"]
+        ok("and no write to the corpus failed under twelve threads", err == "", err or "no error reported")
+        health = mod2._corpus_health()
+        ok("the health block reports no corpus problem either", "error" not in health,
+           json.dumps({k: health.get(k) for k in ("stored", "duplicates", "articles", "feeds")}))
+        on_disk = corpus_rows(mod2.CORPUS_FILE)
+        ok("every item every thread saw is actually in the file", on_disk == want,
+           f"{on_disk} of {want} row(s); the engine counted stored={mod2._CORPUS_STATS['stored']} "
+           f"duplicates={mod2._CORPUS_STATS['duplicates']}")
+        ok("and the counts it publishes are the counts on disk, not the counters it kept",
+           health.get("articles") == on_disk and health.get("feeds") == 14,
+           f"health articles={health.get('articles')} feeds={health.get('feeds')}, disk={on_disk}")
+        again = mod2.fetch_all_feeds(age_hours=24 * 30, skip_seen=True)
+        ok("a second round of the same fourteen feeds asks a question instead of downloading",
+           mod2._CORPUS_STATS["notModified"] >= 14 and corpus_rows(mod2.CORPUS_FILE) == on_disk,
+           f"notModified={mod2._CORPUS_STATS['notModified']}, {len(again)} item(s) re-parsed")
+        # Those fourteen feeds go through a local HTTP server, so how much they overlap is up to the
+        # machine. This part does not depend on timing luck: twelve threads each storing one feed's
+        # worth of items into one connection, which is the shape the deployment's fetch pool has.
+        hconn = mod2._corpus_open()
+        hconn.execute("DELETE FROM articles")
+        hconn.commit()
+        hbefore = mod2._CORPUS_STATS["stored"]
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime())
+
+        def hammer(i):
+            rows = [{"title": f"Hammer {i} step {j}", "link": f"http://hammer.example/{i}/{j}",
+                     "date": stamp, "source": "Hammer"} for j in range(12)]
+            mod2._corpus_store(hconn, f"http://hammer.example/feed{i}", f"Hammer {i}", "Hammer", rows)
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            list(pool.map(hammer, range(12)))
+        hammered = corpus_rows(mod2.CORPUS_FILE)
+        ok("twelve threads storing at once leave exactly the rows they were given",
+           hammered == 12 * 12, f"{hammered} of {12 * 12} row(s)")
+        ok("and the store reported no failure while doing it",
+           mod2._CORPUS_STATS["error"] == "", mod2._CORPUS_STATS["error"] or "no error reported")
+        ok("the counters agree with the file, so the health block is not flattering itself",
+           mod2._corpus_health().get("articles") == hammered
+           and mod2._CORPUS_STATS["stored"] - hbefore == 12 * 12,
+           f"health {mod2._corpus_health().get('articles')} rows, counted "
+           f"{mod2._CORPUS_STATS['stored'] - hbefore} new, file {hammered}")
 
         # ── B. two sites, one wire, one copy ──
         print("\ntwo sites on one corpus store the wire once, and keep separate memories")

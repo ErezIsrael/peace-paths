@@ -65,6 +65,7 @@ import signal
 import collections
 import concurrent.futures
 import sqlite3
+import threading
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from urllib.request import urlopen, Request
@@ -123,7 +124,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.11.0-a-fetch-is-remembered"
+SCRIPT_VERSION = "3.11.1-corpus-one-connection-one-lock"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -219,6 +220,46 @@ CORPUS_RETENTION_DAYS = 30
 _CORPUS_CONN = None
 _CORPUS_STATS = {"opened": False, "error": "", "stored": 0, "duplicates": 0, "notModified": 0,
                  "recovered": 0, "recoveredFeeds": 0, "dropped": 0}
+_CORPUS_LOCK = threading.RLock()
+
+
+class _CorpusDB:
+    """One connection, and a lock that makes the twelve fetch threads take turns on it.
+
+    `check_same_thread=False` only stops sqlite3 objecting to the thread; it does not make one
+    connection safe to *use* from several at once. Measured on the first real deployment run, with
+    72 feeds over 12 threads and one connection: 501 store calls, 433 rows in the table, and
+    "articles table: bad parameter or other API misuse" sitting in health.json. The connection is
+    therefore never handed out raw: reads go through `query()` and every statement through the lock.
+    A corpus that half-works is worse than one that is off, because the gaps are invisible until the
+    day something has to be recovered from them.
+    """
+
+    def __init__(self, conn, lock):
+        self._conn, self._lock = conn, lock
+
+    def execute(self, sql, params=()):
+        with self._lock:
+            return self._conn.execute(sql, params)
+
+    def query(self, sql, params=()):
+        """Read, and hand back materialised rows: the cursor never outlives the lock."""
+        with self._lock:
+            return self._conn.execute(sql, params).fetchall()
+
+    def commit(self):
+        with self._lock:
+            self._conn.commit()
+
+    def close(self):
+        with self._lock:
+            self._conn.close()
+
+    @property
+    def raw(self):
+        """The connection underneath, for the schema setup that runs before any thread exists."""
+        return self._conn
+
 
 
 def _corpus_open():
@@ -255,9 +296,9 @@ def _corpus_open():
             """)
         conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)", (str(CORPUS_SCHEMA),))
         conn.commit()
-        _CORPUS_CONN = conn
+        _CORPUS_CONN = _CorpusDB(conn, _CORPUS_LOCK)
         _CORPUS_STATS["opened"] = True
-        return conn
+        return _CORPUS_CONN
     except Exception as e:                                       # noqa: BLE001
         _CORPUS_STATS["error"] = f"{type(e).__name__}: {e}"[:180]
         print(f"  \u26a0 the corpus at {CORPUS_FILE} is unavailable ({_CORPUS_STATS['error']}) "
@@ -270,8 +311,9 @@ def _corpus_state(conn, url):
     if conn is None:
         return None
     try:
-        row = conn.execute("SELECT etag, last_modified, last_status, fails FROM feeds WHERE url = ?",
-                           (url,)).fetchone()
+        found = conn.query("SELECT etag, last_modified, last_status, fails FROM feeds WHERE url = ?",
+                           (url,))
+        row = found[0] if found else None
     except sqlite3.Error:
         return None
     if not row:
@@ -369,10 +411,10 @@ def _corpus_recover(conn, quiet, fetched, max_age):
     feeds_back = 0
     for name, url, publisher in quiet:
         try:
-            rows = conn.execute(
+            rows = conn.query(
                 """SELECT key, url, title, snippet, published, publisher FROM articles
                    WHERE feed_url = ? AND pub_ts >= ? ORDER BY pub_ts DESC LIMIT ?""",
-                (url, horizon, MAX_ARTICLES_PER_FEED)).fetchall()
+                (url, horizon, MAX_ARTICLES_PER_FEED))
         except sqlite3.Error:
             continue
         took = 0
@@ -399,12 +441,12 @@ def _corpus_counts():
     if conn is None:
         return {}
     try:
-        articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-        feeds = conn.execute("SELECT COUNT(*) FROM feeds").fetchone()[0]
-        stale = conn.execute("SELECT COUNT(*) FROM feeds WHERE last_status >= 400 "
-                             "OR last_status = 0").fetchone()[0]
-        oldest = conn.execute("SELECT MIN(pub_ts) FROM articles WHERE pub_ts > 0").fetchone()[0]
-        newest = conn.execute("SELECT MAX(pub_ts) FROM articles WHERE pub_ts > 0").fetchone()[0]
+        articles = conn.query("SELECT COUNT(*) FROM articles")[0][0]
+        feeds = conn.query("SELECT COUNT(*) FROM feeds")[0][0]
+        stale = conn.query("SELECT COUNT(*) FROM feeds WHERE last_status >= 400 "
+                           "OR last_status = 0")[0][0]
+        oldest = conn.query("SELECT MIN(pub_ts) FROM articles WHERE pub_ts > 0")[0][0]
+        newest = conn.query("SELECT MAX(pub_ts) FROM articles WHERE pub_ts > 0")[0][0]
     except sqlite3.Error:
         return {}
     def iso(ts):
@@ -445,9 +487,9 @@ def cmd_corpus_status():
     counts = _corpus_counts()
     print("  " + json.dumps(counts, ensure_ascii=False))
     print(f"  retention: {CORPUS_RETENTION_DAYS} days")
-    rows = conn.execute("""SELECT name, url, last_fetch, last_status, entries, fails,
-                                  etag <> '' AS has_etag FROM feeds
-                           ORDER BY fails DESC, last_fetch DESC LIMIT 15""").fetchall()
+    rows = conn.query("""SELECT name, url, last_fetch, last_status, entries, fails,
+                             etag <> '' AS has_etag FROM feeds
+                      ORDER BY fails DESC, last_fetch DESC LIMIT 15""")
     if not rows:
         print("  no feed has been fetched into this corpus yet")
         return 0
