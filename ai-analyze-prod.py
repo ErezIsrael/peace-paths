@@ -92,7 +92,18 @@ try:
     from dotenv import load_dotenv
     # Try script dir first, then project root (parent of dev-environment)
     _script_dir = os.path.dirname(os.path.abspath(__file__))
-    _env_path = os.path.join(_script_dir, ".env")
+    # A second site in the same checkout keeps its own .env. The AI endpoint may be shared by
+    # every site on this machine; the KV namespace and Pages project are not, so they are read
+    # per site. Only the directory is consulted when it exists, so a run that names no site
+    # behaves exactly as it always has.
+    _env_path = None
+    _site_hint = (os.environ.get("PT_SITE_DIR") or "").strip()
+    if _site_hint:
+        _site_dir = os.path.abspath(os.path.expanduser(_site_hint))
+        if os.path.isdir(_site_dir):
+            _env_path = os.path.join(_site_dir, ".env")
+    if not _env_path or not os.path.exists(_env_path):
+        _env_path = os.path.join(_script_dir, ".env")
     if not os.path.exists(_env_path):
         _env_path = os.path.join(os.path.dirname(_script_dir), ".env")
     if os.path.exists(_env_path):
@@ -111,11 +122,38 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.8.0-daily-keeps-its-archive"
+SCRIPT_VERSION = "3.9.0-one-process-one-site"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-_PROJECT_ROOT = _SCRIPT_DIR  # Root pipeline lives in project root
+
+
+def _resolve_site_root():
+    """Which directory a site's own files live in.
+
+    Default: the folder the pipeline script sits in — the single-site layout this deployment
+    has always used. Setting nothing therefore changes nothing.
+
+    `PT_SITE_DIR=<path>` points one process at another directory (`sites/<slug>/`), which is how
+    one engine checkout runs more than one site. Only a site's own things move: its config files,
+    state, locks, staging area and local payload. The engine's code and templates stay where they
+    are, and the KV keys stay per-deployment — a second site needs its own namespace, named in
+    its own .env, or the two sites would overwrite each other's memory.
+    """
+    raw = (os.environ.get("PT_SITE_DIR") or "").strip()
+    if not raw:
+        return _SCRIPT_DIR
+    cand = os.path.abspath(os.path.expanduser(raw))
+    if not os.path.isdir(cand):
+        print(f"\u26a0 PT_SITE_DIR={raw} names no directory \u2014 reading the site's files from "
+              f"{_SCRIPT_DIR} instead", file=sys.stderr)
+        return _SCRIPT_DIR
+    return cand
+
+
+# A site is a directory of config, not a copy of the machinery.
+SITE_ROOT = _resolve_site_root()
+_PROJECT_ROOT = SITE_ROOT
 
 # ─── Configuration ───────────────────────────────────────────────────
 
@@ -131,13 +169,13 @@ CLOUDFLARE_KV_NAMESPACE_ID = os.getenv("CLOUDFLARE_KV_NAMESPACE_ID", "")
 # pipeline ask the server what it serves (see _resolve_model).
 AI_MODEL = os.getenv("AI_MODEL", "")
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
+DATA_DIR = os.path.join(SITE_ROOT, "app")
 # One local artifact: app/data.json, the same payload KV serves. The pipeline used to write
 # app/solutions.json too — an events-only copy of the same data that nothing read, 1 MB printed
 # into the web directory on every run.
 DATA_JSON_FILE = os.path.join(DATA_DIR, "data.json")
-TAXONOMY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "taxonomy.json")
-STAGING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "staging")
+TAXONOMY_FILE = os.path.join(SITE_ROOT, "taxonomy.json")
+STAGING_DIR = os.path.join(SITE_ROOT, "staging")
 os.makedirs(STAGING_DIR, exist_ok=True)
 
 MAX_ARTICLES_PER_FEED = 8
@@ -149,13 +187,13 @@ FAST_AGE_HOURS = 6
 
 # ─── Lock file (prevents fast from running while daily is active) ───
 # Location: project root, accessible from both systemd and manual runs
-_LOCK_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".locks")
+_LOCK_DIR = os.path.join(SITE_ROOT, ".locks")
 os.makedirs(_LOCK_DIR, exist_ok=True)
 LOCK_FILE = os.path.join(_LOCK_DIR, "ai-update.lock")
 
 # Things that must survive between runs but are neither source config nor output
 # (translation cache, seen-article store).
-_STATE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".state")
+_STATE_DIR = os.path.join(SITE_ROOT, ".state")
 os.makedirs(_STATE_DIR, exist_ok=True)
 
 SEEN_STORE_FILE = os.path.join(_STATE_DIR, "seen.json")
@@ -587,13 +625,13 @@ def _text_shape(what):
 
 # ─── Categories, Prompts, Source Profiles, Stakeholders ─────────────
 
-CATEGORIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "categories.json")
-PROMPTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompts.json")
-SOURCE_PROFILES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "source-profiles.json")
+CATEGORIES_FILE = os.path.join(SITE_ROOT, "categories.json")
+PROMPTS_FILE = os.path.join(SITE_ROOT, "prompts.json")
+SOURCE_PROFILES_FILE = os.path.join(SITE_ROOT, "source-profiles.json")
 # Which words this site never wants, which words mean an otherwise-boring item is still ours,
 # and which outlet names appear as headline suffixes. Site policy, so it is local config:
 # see vocabulary.example.json and CONFIG.md.
-VOCAB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vocabulary.json")
+VOCAB_FILE = os.path.join(SITE_ROOT, "vocabulary.json")
 STAKEHOLDERS_FILE = os.path.join(_PROJECT_ROOT, "stakeholders.json")
 
 
@@ -1883,6 +1921,89 @@ def fetch_all_feeds(age_hours=None, skip_seen=False):
 # ═══════════════════════════════════════════════════════════════════════
 # Phase 1: Taxonomy Proposal
 # ═══════════════════════════════════════════════════════════════════════
+
+def probe_feeds(path, max_items=8, out_json=None, wall_seconds=90):
+    """What a candidate feed actually gives, before a site is built on it.
+
+    `pt new` asks this before it scaffolds anything, because the one question a list of URLs cannot
+    answer is whether there is anything feedable there at all. The fetcher is `fetch_rss` — the same
+    one a real run uses, with its gzip, Atom, soft-404 and localized-date handling — so a probe
+    cannot flatter a feed the pipeline would fail on, nor fail one the pipeline reads fine.
+
+    It reports each feed's reach as well as its answer: RSS does not go back further than the oldest
+    item a feed offers, and that window is the entire history a new site will ever have.
+    """
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            rows = json.load(f)
+    except Exception as e:                                       # noqa: BLE001
+        print(f"\u274c {path}: {e}", file=sys.stderr)
+        return None
+    if not isinstance(rows, list) or not rows:
+        print(f"\u274c {path}: expected a JSON list of [name, url] rows", file=sys.stderr)
+        return None
+    rows = [_feed_entry(r) for r in rows]
+    print(f"\U0001f50d probing {len(rows)} feed(s) with the fetcher a run of this site would use")
+
+    got = [None] * len(rows)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(rows))) as ex:
+        futs = {ex.submit(fetch_rss, url, name, max_items, publisher): i
+                for i, (name, url, _tag, publisher) in enumerate(rows)}
+        try:
+            for fut in concurrent.futures.as_completed(futs, timeout=wall_seconds):
+                got[futs[fut]] = fut.result(timeout=5)
+        except concurrent.futures.TimeoutError:
+            print(f"  \u26a0 the probe stopped after {wall_seconds}s \u2014 reporting what answered")
+        finally:
+            ex.shutdown(wait=False)
+
+    errors = {}
+    for e in _FEED_ERRORS:
+        errors.setdefault(e.get("source"), e.get("error"))
+
+    report = []
+    for i, (name, url, _tag, publisher) in enumerate(rows):
+        items = got[i]
+        row = {"name": name, "url": url, "declared": publisher,
+               "answered": items is not None, "entries": len(items or [])}
+        if items is None:
+            row["error"] = f"no answer within {wall_seconds}s"
+        elif not items:
+            row["error"] = errors.get(name) or "answered, but not one item in it"
+        dates = sorted(a.get("date") for a in (items or []) if a.get("date"))
+        row["oldest"], row["newest"] = (dates[0][:10], dates[-1][:10]) if dates else (None, None)
+        pubs = collections.Counter(a.get("source") for a in (items or []) if a.get("source"))
+        row["publishers"] = [p for p, _n in pubs.most_common(3)]
+        row["samples"] = [str(a.get("title", ""))[:80] for a in (items or [])[:2]]
+        report.append(row)
+
+    for row in sorted(report, key=lambda r: (-r["entries"], r["name"])):
+        if row["entries"]:
+            print(f"  \u2713 {row['entries']:>3} item(s)  {row['oldest']} \u2192 {row['newest']}  {row['name']}")
+            if row["publishers"] and row["publishers"][0] != row["name"]:
+                print(f"      published by: {', '.join(row['publishers'])}")
+            for t in row["samples"]:
+                print(f"      \u00b7 {t}")
+        else:
+            print(f"  \u2717   0 item(s)  {row['name']} \u2014 {row['error']}")
+
+    answered = [r for r in report if r["entries"]]
+    total = sum(r["entries"] for r in report)
+    oldest = min((r["oldest"] for r in answered if r["oldest"]), default=None)
+    print(f"\n  {len(answered)} of {len(report)} feed(s) gave items, {total} items in total")
+    if oldest:
+        print(f"  the oldest item any of them offered is {oldest}. RSS does not reach further back "
+              "than that:\n  a site built on these feeds has no history before its first run.")
+    result = {"feeds": report, "answered": len(answered), "entries": total, "oldest": oldest}
+    if out_json:
+        try:
+            with open(out_json, "w", encoding="utf-8") as f:
+                json.dump(result, f, ensure_ascii=False, indent=1)
+            print(f"  report written: {out_json}")
+        except Exception as e:                                       # noqa: BLE001
+            print(f"  \u26a0 could not write {out_json}: {e}", file=sys.stderr)
+    return result
+
 
 def propose_taxonomy(articles, core_cats=None):
     sample = articles[:100]
@@ -5454,7 +5575,20 @@ def main():
     parser.add_argument("--research-categories", action="store_true", help="Research categories")
     parser.add_argument("--apply-research", action="store_true", help="Apply research to categories.json")
     parser.add_argument("--status", action="store_true", help="Show lock/update status")
+    parser.add_argument("--probe-feeds", metavar="FILE", help="fetch one candidate feed set and report what it gives; nothing is classified, published or remembered")
+    parser.add_argument("--probe-json", metavar="FILE", help="where to write the probe report")
     args = parser.parse_args()
+
+    # A probe is asked before a site exists, so it must not need one: no lock, no payload, no
+    # seen-store. It answers one question and leaves.
+    if args.probe_feeds:
+        report = probe_feeds(args.probe_feeds, out_json=args.probe_json)
+        if report is None:
+            sys.exit(2)
+        if not report["answered"]:
+            print("\n\u274c none of these feeds gave a single item \u2014 there is no evidence base to build a site on.", file=sys.stderr)
+            sys.exit(3)
+        sys.exit(0)
     
     # ── Status mode ──
     if args.status:
