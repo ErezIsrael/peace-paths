@@ -103,6 +103,7 @@ implied.
 - **A `304 Not Modified` is not a feed failure.** It does not enter `feeds.failing`, does not raise a warning, and does not grow the corpus. Enforced: `tools/check-corpus.py`.
 - **A feed that gave nothing gets back what it gave before** (within `corpus_retention_days`), through the same age, title-hygiene and dedupe filters as a live fetch, never twice in one run, and the run prints where the items came from. Enforced: `tools/check-corpus.py`, including the case that matters: the page still carries the day a feed can no longer serve.
 - **A corpus that cannot be opened is reported and survived**, never fatal, and it appears in `health.json → warnings` so a missing safety net cannot be mistaken for health.
+- **One connection, used by one thread at a time.** The fetch pool is twelve threads wide and the corpus is one sqlite3 file, so the connection is never handed out raw: it goes through a wrapper that holds a lock, and reads return materialised rows. `check_same_thread=False` removes sqlite3's objection to the thread; it does not make concurrent use safe. Measured on the first deployment run: 501 store calls, 433 rows in the table, and "bad parameter or other API misuse" in `health.json`, with the engine's own counters claiming more rows than the file held. Enforced: `tools/check-corpus.py` section E, which fails eight ways when the lock is taken back out.
 
 ## A site is a directory, and its memory is its own
 - **A run pointed at a site may not read or write another site's files.** Config, `.env`, `.state/`,

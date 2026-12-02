@@ -274,6 +274,13 @@ PT_CORPUS=/path/to/articles.sqlite …                                # or point
 
 An unwritable or missing corpus path is **reported and survived**: the run continues and prints that it keeps no memory, and `health.json → warnings` says so too. A safety net that crashes the run it is supposed to protect would be worse than none.
 
+`health.json → corpus.error` is the field to watch, because a corpus can be **half** working and look
+fine: the first deployment run of this feature reported no warning at all until that field named
+`articles table: bad parameter or other API misuse` — twelve fetch threads on one sqlite3 connection,
+501 store calls, 433 rows in the table, and the engine's own counters claiming more rows than the file
+held. It is fixed (one connection, one lock), and `tools/check-corpus.py` section E now drives the
+real fetch loop and a twelve-thread write and compares the engine's counters with the file on disk.
+
 ## More than one site in one checkout
 
 A site is a **directory of config plus its own memory**, and `PT_SITE_DIR` says which directory a
