@@ -255,6 +255,33 @@ def main():
            (forced.stdout + forced.stderr).strip().splitlines()[-1][:150] if mine else
            "forced bump left the site's frontend where it was")
 
+        # A report nobody can read must not cost the update its work. Measured on the live deployment: an
+        # update run as `... | head -2` closed the tool's stdout, the next print raised, and the process
+        # died after ENGINE.lock had moved to the new tag but before START-HERE.md was regenerated — the
+        # site's operator page went on saying "engine pinned at v0.9.16" for three versions, and check-pin
+        # had no opinion about it because it compares engine files, not generated prose. So: plant a stale
+        # pin line, run the bump with stdout closed after one line, and require both to have moved anyway.
+        shp = os.path.join(site, "START-HERE.md")
+        page = io.open(shp, encoding="utf-8", errors="replace").read()
+        io.open(shp, "w", encoding="utf-8", newline="").write(
+            page.replace(f"engine pinned at   {t_new}", f"engine pinned at   {t_old}"))
+        proc = subprocess.Popen([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
+                                "--engine", src, "--tag", t_new],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace")
+        first = (proc.stdout.readline() or "").strip()
+        proc.stdout.close()
+        rc_closed = proc.wait(timeout=900)
+        lock_now = json.load(io.open(os.path.join(site, "ENGINE.lock"), encoding="utf-8")) \
+            if os.path.exists(os.path.join(site, "ENGINE.lock")) else {}
+        page_now = io.open(shp, encoding="utf-8", errors="replace").read()
+        ok("a report nobody reads does not cost the update its work: stdout closed after one line, and "
+           "both the pin and the operator's page still moved to the new tag",
+           rc_closed == 0 and lock_now.get("tag") == t_new
+           and f"engine pinned at   {t_new}" in page_now
+           and f"engine pinned at   {t_old}" not in page_now,
+           f"rc={rc_closed} pin={lock_now.get('tag')} first_line={first[:60]!r}")
+
         # An operator may write in START-HERE; a generated file does not get to assume otherwise.
         with io.open(sh_p, "a", encoding="utf-8") as fh:
             fh.write("\n## Notes I wrote myself\n\nThe feed list came from a search of the subject.\n")

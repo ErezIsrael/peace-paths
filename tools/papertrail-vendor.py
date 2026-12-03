@@ -904,4 +904,25 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # The report is buffered and written at the end, because a report is not the work. piping this tool
+    # through `| head -2` used to close its stdout mid-run: the next print raised, the process died, and it
+    # died after ENGINE.lock had moved to the new tag but before START-HERE.md was regenerated — so the
+    # site's own operator page went on describing a pin that was no longer there, and no check had an
+    # opinion about that page (check-pin compares engine files, and START-HERE.md is generated prose).
+    _real_out = sys.stdout
+    _buf = io.StringIO()
+    sys.stdout = _buf
+    _code = 0
+    try:
+        _code = main()
+    except SystemExit as _e:
+        _code = _e.code if _e.code is not None else 0
+    finally:
+        sys.stdout = _real_out
+    try:
+        _real_out.write(_buf.getvalue())
+        _real_out.flush()
+    except (BrokenPipeError, OSError):
+        sys.stderr.write("note: the report could not be shown (stdout was closed early); the work itself "
+                         "finished. Re-run without `| head` to read it.\n")
+    sys.exit(_code)
