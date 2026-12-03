@@ -14,7 +14,12 @@ the endpoint is a URL nobody answers, and what is under test is the queue around
   F. main() really joins the queue — after the fetch, before the first model call — and gives it back
      after the last question, and the stop path releases the site's own lock;
   G. a stopped run publishes nothing: the local payload is not touched, and health says what stopped;
-  H. `pt doctor` states the queue, and names a neighbour standing in front of this site.
+  H. `pt doctor` states the queue, and names a neighbour standing in front of this site;
+  I. more than one checkout on one machine can share one queue, and a neighbour is named;
+  J. a claim left by a dead process is taken over at once, not waited for;
+  K. the site's own lock answers the same question — is that process running?;
+  L. and the check itself touched none of this checkout's runtime files: a fixture that writes a live
+     site's run report or lock stops being a fixture.
 
 The wait budget is `endpoint_wait_minutes` (site.json → tuning), so B proves the knob moves behaviour
 and not a symbol. The poll interval is an engine constant and is shortened here on purpose: the budget
@@ -43,6 +48,18 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 TMP = os.path.join(tempfile.gettempdir(), "pt-endpoint-check")
+# Every engine child and every in-process engine import in this file points at this scratch site.
+# It is not tidiness: measured on two deployments, the section that builds a stopped-run report wrote
+# that fixture into the **live site's** `app/health.json` (42 invented articles, an endpoint URL on a
+# port this check chose, a neighbour named `neighbour-site`), and the General settings page then
+# presented it as this machine's last run. An endpoint child that pulsed its heartbeat also left the
+# deployment's site lock pointing at an exited pid, which the next real update then waited behind.
+SCRATCH_SITE = os.path.join(TMP, "site")
+# The queue directory a planted .env names, and the breadcrumb directory. Both live with the check: a
+# check that plants a holder in the machine-level queue used by real sites steals an update slot from
+# them, which is exactly what one did before this file was pointed at its own scratch site.
+SHARED_QUEUE = os.path.join(TMP, "shared-queue")
+HINTS = os.path.join(TMP, "hints")
 fails = []
 
 
@@ -104,11 +121,14 @@ got = m.acquire_endpoint_lock("fast")
 print("ACQUIRED=%s" % got, flush=True)
 if got:
     for stage in ("classifying", "translating"):
-        m._write_heartbeat(os.getpid(), "fast", stage)
+        m.endpoint_heartbeat(stage)
         time.sleep(hold / 2.0)
     seen = m._endpoint_read(m.endpoint_lock_path()) or {}
     print("STAGE=%s" % seen.get("stage"), flush=True)
     m.release_endpoint_lock()
+# A process that holds the endpoint is not necessarily a site run, so it must not have created a site
+# lock. The engine used to pulse both claims from one function and left a dead lock in a live deployment.
+print("SITELOCK=%s exists=%s" % (m.LOCK_FILE, os.path.exists(m.LOCK_FILE)), flush=True)
 st = m._ENDPOINT_STATS
 print("TOOK=%s" % json.dumps(st.get("tookOverFrom") or {}), flush=True)
 print("STATS=%s" % json.dumps({"waited": st["waitedSeconds"], "contended": st["contended"],
@@ -134,6 +154,86 @@ def run_child(script, *argv, env=None, drop=(), keep_dotenv=False, timeout=120):
                           timeout=timeout, env=e)
 
 
+def make_scratch_site():
+    """A site this check can run against: small, honest about being fake, and the only thing any engine
+    child here is allowed to write into. The feed is on a port nothing listens on, so a run that reaches
+    the fetch has nothing to fetch."""
+    os.makedirs(os.path.join(SCRATCH_SITE, "app"), exist_ok=True)
+    json.dump({"slug": "endpoint-check", "name": {"en": "Endpoint check"},
+               "base_url": "https://endpoint-check.pages.dev", "languages": ["en"],
+               "default_language": "en", "schema_version": 1},
+              io.open(os.path.join(SCRATCH_SITE, "site.json"), "w", encoding="utf-8"))
+    json.dump([{"id": "endpoint-check-tracker", "name": "Endpoint check tracker",
+                "description": "a tracker that exists so a run has something to classify into",
+                "keywords": ["endpoint", "check"], "phases": ["started", "stalled"], "core": True}],
+              io.open(os.path.join(SCRATCH_SITE, "categories.json"), "w", encoding="utf-8"))
+    json.dump([["endpoint-check-dead-feed", "http://127.0.0.1:9/no-such-feed.xml", 3,
+                "Endpoint Check Feed"]],
+              io.open(os.path.join(SCRATCH_SITE, "rss-feeds.json"), "w", encoding="utf-8"))
+    # A payload worth protecting: section G asserts a stopped run leaves the local payload alone, and
+    # that assertion is worth nothing if there is no payload where the engine looks for one.
+    json.dump({"lastUpdated": "2026-01-01T00:00:00+00:00", "solutions": [],
+               "meta": {"slug": "endpoint-check"}},
+              io.open(os.path.join(SCRATCH_SITE, "app", "data.json"), "w", encoding="utf-8"))
+    # The site's own .env, written by this check. The engine reads .env from the site directory, so a
+    # check that wants to measure "a file outranks a shell" has to own the file; measuring it against
+    # this checkout's real .env would move a real queue directory and steal a real site's turn.
+    io.open(os.path.join(SCRATCH_SITE, ".env"), "w", encoding="utf-8").write(
+        f"PT_ENDPOINT_LOCK_DIR={SHARED_QUEUE}{chr(10)}PT_ENDPOINT_HINT_DIR={HINTS}{chr(10)}")
+    return SCRATCH_SITE
+
+
+def new_site_dir(name):
+    """A fresh copy of the scratch site, for a child whose own writes must be attributable to it alone."""
+    dest = os.path.join(TMP, name)
+    os.makedirs(os.path.join(dest, "app"), exist_ok=True)
+    for rel in ("site.json", "categories.json", "rss-feeds.json", os.path.join("app", "data.json")):
+        src = os.path.join(SCRATCH_SITE, rel.replace("/", os.sep))
+        shutil.copyfile(src, os.path.join(dest, rel.replace("/", os.sep)))
+    return dest
+
+
+RUNTIME_FILES = ("app/health.json", "app/data.json", os.path.join(".locks", "ai-update.lock"),
+                 os.path.join(".state", "seen.json"), os.path.join(".state", "translation-cache.json"))
+
+
+def watch_runtime():
+    """A fingerprint of this checkout's runtime state, taken before anything runs."""
+    seen = {}
+    for rel in RUNTIME_FILES:
+        p = os.path.join(ROOT, rel.replace("/", os.sep))
+        try:
+            st = os.stat(p)
+            seen[rel] = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            seen[rel] = None
+    return seen
+
+
+def corpus_rows():
+    """Rows in this checkout's fetch corpus, counted by this check's own connection.
+
+    The corpus belongs to the checkout and is shared by every site in it, so opening it during a check is
+    legitimate — growing it with fixture items is not. A fingerprint of the file would fail on an open or
+    a PRAGMA and pass on real contamination, so the rows are what gets compared.
+    """
+    db = os.path.join(ROOT, "corpus", "articles.sqlite")
+    if not os.path.exists(db):
+        return None
+    import sqlite3
+    try:
+        con = sqlite3.connect(db)
+        try:
+            return tuple(con.execute(f"select count(*) from {t}").fetchone()[0]
+                         for t in ("articles", "feeds") if con.execute(
+                             "select name from sqlite_master where type='table' and name=?",
+                             (t,)).fetchone())
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return "unreadable"
+
+
 def stats_of(out):
     for line in out.splitlines():
         if line.startswith("STATS="):
@@ -151,6 +251,10 @@ def queue_of(out):
 def main():
     shutil.rmtree(TMP, ignore_errors=True)
     os.makedirs(TMP, exist_ok=True)
+    make_scratch_site()
+    os.environ["PT_SITE_DIR"] = SCRATCH_SITE
+    watched = watch_runtime()
+    rows_before = corpus_rows()
     child = os.path.join(TMP, "child.py")
     io.open(child, "w", encoding="utf-8").write(CHILD)
 
@@ -179,11 +283,13 @@ def main():
                           os.path.join(ROOT, "ai-analyze-prod.py")],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", cwd=ROOT,
-                         env=dict(os.environ, PT_DOTENV="off"))
+                         env=dict(os.environ, PT_DOTENV="off",
+                                  PT_SITE_DIR=new_site_dir("child-a")))
     time.sleep(1.5)                      # let A take the queue and start holding it
     exists = os.path.exists(path)
     holder = mod._endpoint_read(path) or {}
-    b = run_child(child, url, "1", "5", "1", os.path.join(ROOT, "ai-analyze-prod.py"))
+    b = run_child(child, url, "1", "5", "1", os.path.join(ROOT, "ai-analyze-prod.py"),
+                  env={"PT_SITE_DIR": new_site_dir("child-b")})
     aout, _ = a.communicate(timeout=120)
     both = aout + "\n" + b.stdout
 
@@ -202,6 +308,10 @@ def main():
     ok("the holder reports which stage it is at, so the waiter can say something useful",
        holder.get("stage") in ("classifying", "translating") and "STAGE=translating" in aout,
        f"seen while held: {holder.get('stage')!r}")
+    hold_line = next((l for l in aout.splitlines() if l.startswith("SITELOCK=")), "")
+    ok("and holding the endpoint wrote no site lock anywhere — not in this checkout, not anywhere",
+       "exists=False" in hold_line and os.sep + ".locks" in hold_line,
+       hold_line.replace(SCRATCH_SITE, "<scratch>")[:170] or "no sitelock line")
     ok("when both are finished nothing is left holding the queue",
        not os.path.exists(path), "file gone" if not os.path.exists(path) else "still there")
 
@@ -445,8 +555,7 @@ def main():
         return hashlib.sha1((urlsplit(u).netloc or "").encode("utf-8")).hexdigest()[:10]
 
     PIPE = os.path.join(ROOT, "ai-analyze-prod.py")
-    shared = os.path.join(TMP, "shared-queue")
-    hints = os.path.join(TMP, "hints")
+    shared, hints = SHARED_QUEUE, HINTS
     env_shared = {"PT_ENDPOINT_LOCK_DIR": shared, "PT_ENDPOINT_HINT_DIR": hints}
     port2 = free_port()
     url2 = f"http://127.0.0.1:{port2}/v1"
@@ -469,9 +578,11 @@ def main():
 
         # PT_DOTENV: the one switch that makes "what did this run read?" answerable. The engine loads
         # .env with override=True, so a file can move an endpoint, a model and a queue directory out
-        # from under a shell, a test or a second site, and say nothing about it.
+        # from under a shell, a test or a second site, and say nothing about it. The file under test is
+        # the scratch site's own .env, which this check wrote — never this checkout's, whose queue
+        # directory is the machine-level one that real sites on this machine take turns in.
         deploy_shared = ""
-        env_here = os.path.join(ROOT, ".env")
+        env_here = os.path.join(SCRATCH_SITE, ".env")
         if os.path.exists(env_here):
             for _l in open(env_here, encoding="utf-8", errors="replace"):
                 _s = _l.strip()
@@ -479,20 +590,22 @@ def main():
                     deploy_shared = _s.split("=", 1)[1].strip()
         off = run_child(child, url2, "0", "1", "0.4", PIPE, drop=("PT_ENDPOINT_LOCK_DIR",))
         q_off = queue_of(off.stdout)
-        ok("a run told to read no .env says so, and this checkout's .env cannot move its queue anyway",
+        ok("a run told to read no .env says so, and the .env sitting in its own site directory cannot "
+           "move its queue anyway",
            "switched off" in off.stdout and os.path.normcase(q_off).startswith(
                os.path.normcase(os.path.join(mod2._SCRIPT_DIR, ".locks"))),
-           (f"the .env here names {deploy_shared} and it was not used \u2014 {q_off}" if deploy_shared
-            else f"this .env sets no queue directory, so only the switch was measured \u2014 {q_off}"))
+           (f"the .env in that site names {deploy_shared} and it was not used \u2014 {q_off}" if deploy_shared
+            else f"that .env sets no queue directory, so only the switch was measured \u2014 {q_off}"))
         if deploy_shared:
             on = run_child(child, url2, "0", "1", "0.4", PIPE, keep_dotenv=True,
                            drop=("PT_ENDPOINT_LOCK_DIR",))
-            ok("the same run with the checkout's .env in play does take that directory, which is why the switch had to exist",
+            ok("the same run with its site's .env in play does take that directory, which is why the "
+               "switch had to exist",
                os.path.normcase(os.path.dirname(queue_of(on.stdout))) == os.path.normcase(deploy_shared)
                and os.path.normcase(env_here) in os.path.normcase(on.stdout),
                f"the file outranked the shell: {queue_of(on.stdout)}")
         else:
-            print("  [skip] this checkout's .env sets no PT_ENDPOINT_LOCK_DIR, so a file outranking a "
+            print("  [skip] the scratch site's .env sets no PT_ENDPOINT_LOCK_DIR, so a file outranking a "
                   "shell has nothing to be true of here; the switch itself was still measured")
         named = os.path.join(TMP, "named.env")
         open(named, "w", encoding="utf-8").write(
@@ -724,6 +837,37 @@ def main():
        "no pid" in line3, line3[:190] or (st3.stdout or "")[:120])
     live.terminate()
     live.wait()
+
+    # ── L. the check itself, and what it is allowed to write ─────────────────
+    print("\nL. this check wrote nothing into the checkout it lives in")
+    # Measured, and the reason this section exists: the stopped-run report built in process by section G
+    # was written to `app/health.json` of whichever site the engine instance believed it was running for.
+    # Without PT_SITE_DIR that was this checkout — the live deployment — so the site's run report claimed
+    # 42 invented articles, an endpoint on a port chosen here, and an 8-minute wait behind `neighbour-site`.
+    # The General settings page displayed that as this machine's last run.
+    after = watch_runtime()
+    changed = sorted(k for k, v in watched.items() if after[k] != v)
+    ok("no runtime file of this checkout moved: not its run report, site lock, payload, seen store "
+       "or translation cache",
+       not changed, (f"moved: {changed}" if changed
+                     else f"fingerprints identical across {len(watched)} runtime file(s)"))
+    rows_after = corpus_rows()
+    ok("and the fetch corpus this checkout shares with its other sites gained no rows from this check "
+       "\u2014 opening it is fair, filling it with fixtures is not",
+       rows_before == rows_after, f"{rows_before} -> {rows_after}")
+    fake = os.path.join(SCRATCH_SITE, "app", "health.json")
+    fixture = {}
+    if os.path.exists(fake):
+        try:
+            fixture = json.load(io.open(fake, encoding="utf-8"))
+        except (OSError, ValueError):
+            fixture = {}
+    ok("and the report this check invented did get written — into the scratch site, which is the only "
+       "way the silence above counts as isolation rather than as a write that never happened",
+       fixture.get("counts", {}).get("articles") == 42 and fixture.get("published") is False,
+       json.dumps({"articles": (fixture.get("counts") or {}).get("articles"),
+                   "published": fixture.get("published"),
+                   "where": os.path.relpath(fake, TMP)}))
 
     shutil.rmtree(TMP, ignore_errors=True)
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")

@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.5-a-lock-that-asks-whether-the-process-is-alive"
+SCRIPT_VERSION = "3.14.6-an-endpoint-claim-is-not-a-site-lock"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -822,6 +822,30 @@ def _endpoint_claim(path, payload):
 
 def _endpoint_held_by_us(data):
     return bool(data) and data.get("pid") == os.getpid()
+
+
+def endpoint_heartbeat(stage):
+    """Pulse the endpoint claim this process holds: its stage, its age, its heartbeat.
+
+    A run's progress pulse keeps both of its claims honest — the site lock and the endpoint queue — but
+    those are two different claims about two different resources, and only one of them belongs to every
+    process. A process that holds the endpoint without being a site run (a check, a tool that asks the
+    model once) has no site lock to update, and writing one is not harmless: measured on two deployments,
+    an endpoint-queue check pulsed `_write_heartbeat` and left a live site's `.locks/ai-update.lock`
+    pointing at a pid that had already exited, and that site's next update waited on it.
+    """
+    if not _ENDPOINT_LOCK_PATH:
+        return False
+    try:
+        ours = _endpoint_read(_ENDPOINT_LOCK_PATH)
+        if not _endpoint_held_by_us(ours):
+            return False
+        ours["stage"] = stage or ours.get("stage", "")
+        ours["heartbeat_at"] = time.time()
+        ours["heldForSeconds"] = int(time.time() - float(ours.get("started_at") or time.time()))
+        return _endpoint_write(_ENDPOINT_LOCK_PATH, ours)
+    except Exception:
+        return False
 
 
 def acquire_endpoint_lock(mode):
@@ -1666,6 +1690,10 @@ def cmd_settings(out_path=None):
         rr = rep["runReport"]
         print(f"  \u23f1 last run here: {rr.get('mode') or '?'} at {rr.get('generatedAt') or '?'} \u2192 "
               f"published={rr.get('published')}, events={(rr.get('events'))}")
+    else:
+        print(f"  \u23f1 no run report here: nothing has run this site on this machine, or it ran before "
+              f"a run wrote its own report. The report belongs to the run, not to the publish, and it "
+              f"would be written to {rep['paths']['runReport']}")
     return 0
 
 
@@ -2131,16 +2159,10 @@ def _write_heartbeat(pid, mode, stage=""):
         pass  # non-critical
     # The endpoint queue is kept alive by the same pulse, so its stage is never a guess and a holder
     # that dies mid-narrative goes stale on schedule rather than looking busy for another 15 minutes.
-    if _ENDPOINT_LOCK_PATH:
-        try:
-            ours = _endpoint_read(_ENDPOINT_LOCK_PATH)
-            if _endpoint_held_by_us(ours):
-                ours["stage"] = stage or ours.get("stage", "")
-                ours["heartbeat_at"] = time.time()
-                ours["heldForSeconds"] = int(time.time() - float(ours.get("started_at") or time.time()))
-                _endpoint_write(_ENDPOINT_LOCK_PATH, ours)
-        except Exception:
-            pass
+    # The reverse is not true, and that asymmetry is what caused a check to leave a dead site lock in a
+    # live deployment: only a run owns a site lock, so a process that merely holds the endpoint calls
+    # endpoint_heartbeat directly. See that function.
+    endpoint_heartbeat(stage)
 
 
 def _heartbeat_thread(pid, mode, stages, interval=LOCK_HEARTBEAT_INTERVAL):
