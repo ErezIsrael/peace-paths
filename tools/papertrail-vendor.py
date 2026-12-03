@@ -30,7 +30,11 @@ import tarfile
 import tempfile
 from datetime import date
 
-sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)          # the tree this tool was run from
@@ -94,7 +98,15 @@ def engine_tree(args):
         if not cands:
             sys.exit(f"❌ {src} has no version tags; name one with --tag, or tag the engine first")
         ref = cands[0]
-    head = run(["git", "rev-parse", "HEAD"], cwd=src)
+    # The commit in ENGINE.lock has to be the commit this tree was copied at, not the commit this checkout
+    # happens to be standing on. Measured: a site pinned at v0.9.1 recorded HEAD's commit, and `--revendor`
+    # then diffed the site's files against a tree it had never held — four untouched files were reported
+    # as "left because this site edited them", each with a .new beside it, and the real question (did the
+    # engine change this file?) was answered from the wrong pair of trees.
+    head = run(["git", "rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=src)
+    if head.returncode != 0:
+        sys.exit(f"❌ {ref} does not resolve to a commit in {src}: the pin would record something other "
+                 "than the tree it copied")
     remote = run(["git", "remote", "get-url", "origin"], cwd=src)
     out = os.path.join(tempfile.mkdtemp(prefix="papertrail-vendor-"))
     r = run(["git", "archive", "--format=tar", ref], cwd=src, binary=True)
@@ -149,18 +161,16 @@ def site_gitignore():
     return "\n".join(lines) + "\n"
 
 
-def report_unread(dest, tag, envp=None):
-    """Name the keys in this site's .env that the pinned copy has never heard of.
+def unread_for(tree, envp):
+    """Which PT_/PP_ keys an .env sets, and which of them the engine files in `tree` have never heard of.
 
-    Bumping a pin is exactly when this matters in both directions: a key the old copy ignored may now
-    be read, and a key written by a newer tool may still outrun this copy. Silence here is how two
-    queue files and one model happen.
+    `tree` is a tree of engine files, not necessarily the site's own: deciding what the *old* pin could
+    read needs the old tree, and that is what tells a pin bump from an operator's edit.
     """
-    envp = envp or os.path.join(dest, ".env")
     names = set()
     for f in ("ai-analyze-prod.py", "pt.py"):
         try:
-            with open(os.path.join(dest, f), encoding="utf-8", errors="replace") as fh:
+            with open(os.path.join(tree, f), encoding="utf-8", errors="replace") as fh:
                 names |= set(re.findall(r"\b((?:PT|PP)_[A-Z][A-Z0-9_]{2,})\b", fh.read()))
         except OSError:
             pass
@@ -172,13 +182,24 @@ def report_unread(dest, tag, envp=None):
                 k = s.split("=", 1)[0].strip()
                 if k.startswith(("PT_", "PP_")):
                     keys.append(k)
-    unread = sorted(k for k in keys if k not in names)
+    return sorted(k for k in keys if k not in names), keys
+
+
+def report_unread(dest, tag, envp=None):
+    """Name the keys in this site's .env that the pinned copy has never heard of.
+
+    Bumping a pin is exactly when this matters in both directions: a key the old copy ignored may now
+    be read, and a key written by a newer tool may still outrun this copy. Silence here is how two
+    queue files and one model happen.
+    """
+    envp = envp or os.path.join(dest, ".env")
+    unread, keys = unread_for(dest, envp)
     if unread:
         print(f"  \u26a0 {len(unread)} key(s) in this site's .env that engine {tag} does not read: "
               + ", ".join(unread) + " \u2014 this copy ignores them. Bump the pin or drop the key.")
     elif keys:
         print(f"  \u2713 every PT_/PP_ key in this site's .env is read by engine {tag}")
-    return unread
+    return unread, keys
 
 
 def _same_bytes(a, b):
@@ -241,7 +262,7 @@ def revendor(args, dest, prev):
               f"from {src or 'this checkout'}, so this update cannot tell an engine change from a "
               "site edit. Nothing that differs will be overwritten without --force.")
 
-    updated, unchanged, added, edited, dropped = [], [], [], [], []
+    updated, unchanged, added, both, only_site, dropped = [], [], [], [], [], []
     for rel in sorted(_walk_files(tree) - SITE_OWNED):
         src_p = os.path.join(tree, *(rel.split("/")))
         dst_p = os.path.join(dest, *(rel.split("/")))
@@ -255,13 +276,22 @@ def revendor(args, dest, prev):
             continue
         old_p = os.path.join(old, *(rel.split("/"))) if old else None
         site_touched = bool(old_p) and os.path.exists(old_p) and not _same_bytes(old_p, dst_p)
+        # Two questions, and they have different answers. Did the engine change this file between the
+        # pins? Did this site change it since the last pin? Only when both are true is there something to
+        # reconcile, and only then does a <file>.new mean anything. Writing one for a file the engine never
+        # touched buries the real ones in copies of files that are already up to date, which is a good way
+        # to teach an operator to stop reading them.
+        engine_touched = bool(old_p) and os.path.exists(old_p) and not _same_bytes(old_p, src_p)
         if site_touched and not args.force:
-            with open(src_p, "rb") as fh:
-                new_bytes = fh.read()
-            with open(dst_p, "rb") as fh:
-                if fh.read() != new_bytes:
-                    io.open(dst_p + ".new", "wb").write(new_bytes)
-            edited.append(rel)
+            if engine_touched:
+                with open(src_p, "rb") as fh:
+                    new_bytes = fh.read()
+                with open(dst_p, "rb") as fh:
+                    if fh.read() != new_bytes:
+                        io.open(dst_p + ".new", "wb").write(new_bytes)
+                both.append(rel)
+            else:
+                only_site.append(rel)
         else:
             shutil.copyfile(src_p, dst_p)
             updated.append(rel)
@@ -274,13 +304,18 @@ def revendor(args, dest, prev):
     io.open(os.path.join(dest, "ENGINE.lock"), "w", encoding="utf-8").write(
         json.dumps(pin, ensure_ascii=False, indent=2))
     print(f"re-vendored: {prev.get('tag')} -> {pin['tag']}; {len(updated)} updated, "
-          f"{len(unchanged)} unchanged, {len(added)} added, {len(edited)} left because this site "
-          f"edited them, {len(dropped)} no longer shipped by the engine")
-    if edited:
+          f"{len(unchanged)} unchanged, {len(added)} added, {len(both)} left because this site and the "
+          f"engine both changed them, {len(only_site)} left because only this site changed them, "
+          f"{len(dropped)} no longer shipped by the engine")
+    if both:
         print("  left alone, the new version written beside as <file>.new:")
-        for rel in edited[:12]:
+        for rel in both[:12]:
             print(f"    {rel}    -> {rel}.new")
         print("  read the diff and merge by hand: this site changed those files, so the engine may not.")
+    if only_site:
+        print("  left alone, and nothing was written beside them because the engine never touched them:")
+        for rel in only_site[:12]:
+            print(f"    {rel}")
     if dropped:
         print("  the engine no longer ships these, and they are still here:")
         for rel in dropped[:12]:
@@ -289,8 +324,9 @@ def revendor(args, dest, prev):
     return pin
 
 
-def start_here(site, slug, base, tag, langs, carried, missing, unread=()):
+def start_here(site, slug, base, tag, langs, carried, missing, unread=(), read=0):
     L = []
+    L.append(GENERATED_MARK)
     L.append(f"# {site} — a site built from the papertrail engine\n")
     L.append("This directory is a **site repository**: the engine pinned at one version, plus this site's")
     L.append("own config. The engine is a copy, not something fetched at run time — see `ENGINE.lock`.\n")
@@ -327,18 +363,95 @@ def start_here(site, slug, base, tag, langs, carried, missing, unread=()):
         for f in missing:
             L.append(f"- `{f}` — the engine's example, not this site's. A run would follow somebody else's "
                      "subject from somebody else's sources.")
+    L.append("\n## Configuration this pinned engine cannot read\n")
     if unread:
-        L.append("\n## Configuration this pinned engine cannot read\n")
-        L.append(f"`{'.env'}` sets keys that engine **{tag}** has never heard of. The copy ignores them and "
+        L.append(f"`.env` sets keys that engine **{tag}** has never heard of. The copy ignores them and "
                  "says nothing, which is how a shared endpoint queue silently becomes two queues:")
         for k in unread:
             L.append(f"- `{k}`")
         L.append("\nEither bump the pin (`--revendor --tag <newer>`) or drop the key. `pt doctor` in a "
                  "checkout running 3.14.0 or later says the same thing out loud on every run.")
+    elif read:
+        L.append(f"None. This site's `.env` sets {read} `PT_`/`PP_` key(s) and engine **{tag}** reads every "
+                 "one of them. That was checked when this pin was written, and it is written down because "
+                 "a key a pinned copy ignores leaves no trace anywhere else: the run still prints that it "
+                 "queued, and the queue it means is its own.")
+    else:
+        L.append(f"None: this site's `.env` sets no `PT_`/`PP_` keys, so engine **{tag}** has nothing to "
+                 "ignore. The day you set one, `--revendor` re-checks this and `pt doctor` says it on "
+                 "every run.")
     L.append("\n## Updating the engine here\n")
     L.append("`python tools/papertrail-vendor.py --revendor` re-copies the engine at a newer tag and keeps")
     L.append("this site's config, frontend and state. Then run `python tools/run-checks.py` before committing.")
     return "\n".join(L) + "\n"
+
+
+def _flat_lang_text(v, prefer="en"):
+    if isinstance(v, dict):
+        return v.get(prefer) or next(iter(v.values()), "")
+    return v or ""
+
+
+def _top_sections(text):
+    """Split a page into its '## ' sections, preamble first. Used to find what the tool did not write."""
+    out, head, body = [], None, []
+    for ln in text.split("\n"):
+        if ln.startswith("## "):
+            out.append((head, "\n".join(body)))
+            head, body = ln.rstrip(), []
+        else:
+            body.append(ln)
+    out.append((head, "\n".join(body)))
+    return out
+
+
+GENERATED_MARK = "<!-- generated by tools/papertrail-vendor.py: the pin and the unread-configuration " \
+                 "answer below are written by the tool -->"
+
+
+def refresh_start_here(dest, new_tag, old_tag, src, old_ref):
+    """Rewrite START-HERE.md for the new pin, keeping anything this site wrote itself.
+
+    Measured on this machine: a site created at v0.8.0 and re-vendored to v0.9.2 kept the START-HERE it
+    was born with, so the page an operator reads said "engine pinned at v0.8.0" next to an ENGINE.lock
+    saying v0.9.2, and the section naming keys this copy cannot read had never been written. A generated
+    file that goes stale is a lie, so a pin bump regenerates it — and the marker at the top is what makes
+    "is this the tool's prose or a human's?" answerable instead of guessed.
+    """
+    sp = os.path.join(dest, "site.json")
+    if not os.path.exists(sp):
+        return ("START-HERE.md not touched: this site has no site.json, so there is no identity to "
+                "generate the page from")
+    st = json.load(io.open(sp, encoding="utf-8", errors="replace"))
+    name = _flat_lang_text(st.get("name")) or os.path.basename(dest)
+    slug = st.get("slug") or os.path.basename(dest)
+    base = st.get("base_url") or "(unset)"
+    langs = list(st.get("languages") or ["en"])
+    missing = [f for f in ("categories.json", "rss-feeds.json")
+               if not os.path.exists(os.path.join(dest, f))]
+    envp = os.path.join(dest, ".env")
+    unread_new, keys_new = unread_for(dest, envp)
+    new_text = start_here(name, slug, base, new_tag, langs, [], missing, unread_new, len(keys_new))
+    p = os.path.join(dest, "START-HERE.md")
+    if not os.path.exists(p):
+        io.open(p, "w", encoding="utf-8").write(new_text)
+        return f"START-HERE.md written for the new pin ({new_tag})"
+    on_disk = io.open(p, encoding="utf-8", errors="replace").read()
+    if not on_disk.strip() or GENERATED_MARK in on_disk:
+        mine = {h for h, _ in _top_sections(new_text) if h}
+        kept = [(h, b) for h, b in _top_sections(on_disk) if h and h not in mine]
+        text = new_text
+        if kept:
+            text += "\n" + "\n\n".join(f"{h}\n{b.strip()}" for h, b in kept) + "\n"
+        io.open(p, "w", encoding="utf-8").write(text)
+        return (f"START-HERE.md regenerated for {new_tag}" +
+                (f"; {len(kept)} section(s) this site wrote are kept word for word: "
+                 + "; ".join(h[3:] for h, _ in kept) if kept else
+                 " — the page is generated, so notes you want kept belong in a section of your own"))
+    io.open(p + ".new", "w", encoding="utf-8").write(new_text)
+    return ("START-HERE.md NOT overwritten — it carries no generated-marker, so this tool cannot tell its "
+            "own prose from a human's. START-HERE.new holds the page for the new pin: read the difference "
+            "and replace it yourself")
 
 
 def main():
@@ -372,18 +485,12 @@ def main():
                      "nothing to re-vendor")
         prev = json.load(io.open(os.path.join(dest, "ENGINE.lock"), encoding="utf-8"))
         revendor(args, dest, prev)
-        unread = report_unread(dest, json.load(io.open(os.path.join(dest, "ENGINE.lock"),
-                                                       encoding="utf-8"))["tag"])
-        if unread and os.path.exists(os.path.join(dest, "START-HERE.md")):
-            # START-HERE is what an operator reads; a gap named once on a console they scrolled past is
-            # not a gap named.
-            pin_now = json.load(io.open(os.path.join(dest, "ENGINE.lock"), encoding="utf-8"))
-            note = ("\n\n## Configuration this pinned engine cannot read\n\n"
-                    + "\n".join(f"- `{k}`" for k in unread)
-                    + f"\n\nEngine pin is **{pin_now['tag']}**. Either bump the pin again or drop the "
-                      "key; a run of 3.14.0 or later also says this on every run.\n")
-            with open(os.path.join(dest, "START-HERE.md"), "a", encoding="utf-8") as fh:
-                fh.write(note)
+        now = json.load(io.open(os.path.join(dest, "ENGINE.lock"), encoding="utf-8"))
+        report_unread(dest, now["tag"])
+        src = args.engine or (ROOT if is_engine(ROOT) else None)
+        print("  " + refresh_start_here(dest, now["tag"], prev.get("tag") or prev.get("commit") or "",
+                                       os.path.abspath(src) if src else None,
+                                       prev.get("commit") or prev.get("tag")))
         print("run `python tools/run-checks.py` in the site repository, then commit the change as an "
               "engine update")
         return 0
@@ -467,11 +574,11 @@ def main():
     # ignoring it. Measured, not imagined: PT_ENDPOINT_LOCK_DIR on a v0.8.0 copy produced two queue
     # files and one model, each run printing "AI endpoint queued". The pin is right and the instruction
     # is right, so the tool that makes the pin says which of the site's keys the copy cannot read.
-    unread = report_unread(dest, pin["tag"], envp)
+    unread, keys = report_unread(dest, pin["tag"], envp)
 
     io.open(os.path.join(dest, "START-HERE.md"), "w", encoding="utf-8").write(
         start_here(args.name or slug, slug, args.base or "(unset)", pin["tag"], langs, carried, missing,
-                   unread))
+                   unread, len(keys)))
 
     print(f"\nwritten: {dest}")
     print(f"  engine pinned at {pin['tag']} ({pin['commit'][:9]}) — recorded in ENGINE.lock")

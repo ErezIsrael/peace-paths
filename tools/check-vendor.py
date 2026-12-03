@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Check the tool that makes a site repository and moves its engine pin.
+
+`tools/papertrail-vendor.py` decides which files of a site get replaced when a pin moves, writes the
+pin file, and generates the first page an operator reads. None of it was measured anywhere: the tool
+had become load-bearing without a single check. That is how a site came to hold a START-HERE.md saying
+"engine pinned at v0.8.0" beside an ENGINE.lock saying v0.9.2 — a generated file, gone stale, telling
+an operator something false about the tree they are standing in.
+
+Offline against a real engine checkout and its real version tags. Where this checkout has no tags to
+pin, the checks skip and say which thing is missing rather than passing on nothing.
+"""
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+# This checker prints the tool's own warning signs (⚠, ✓) so that a reader can see what the operator
+# would see. Under a pipe on Windows the default encoding is a charmap that cannot hold them, which turns
+# a passing run into a UnicodeEncodeError.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+VENDOR = os.path.join(ROOT, "tools", "papertrail-vendor.py")
+
+fails = []
+skips = []
+
+
+def ok(name, cond, detail=""):
+    if cond:
+        print(f"  [ok  ] {name}" + (f" — {detail}" if detail else ""))
+    else:
+        print(f"  [FAIL] {name}" + (f" — {detail}" if detail else ""))
+        fails.append(name)
+
+
+def skip(name, why):
+    print(f"  [skip] {name} — {why}")
+    skips.append(name)
+
+
+def sh(argv, cwd=None, timeout=300):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    r = subprocess.run(argv, cwd=cwd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=timeout, env=env)
+    return r
+
+
+def git_show(ref, path, src):
+    """The bytes of one engine file at one ref, so the check can ask whether the engine changed it."""
+    r = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=src, capture_output=True, timeout=120)
+    return r.stdout if r.returncode == 0 else None
+
+
+def main():
+    # Which engine to pin from. This tool is used from a deployment checkout as much as from the engine
+    # checkout, and a deployment has no engine version tags of its own — its engine is a copy. So: the
+    # checkout this runs in if it is an engine tree, otherwise a papertrail checkout beside it, otherwise
+    # the check says what is missing instead of asserting nothing. Where the second case is used, the
+    # check says out loud that it pinned from another directory: measuring the tool against a tree that
+    # is not this one is only honest if the report says so.
+    src = (os.environ.get("PT_ENGINE_CHECKOUT") or "").strip()
+    whence = "$PT_ENGINE_CHECKOUT" if src else None
+    cands = []
+    if src:
+        cands.append((os.path.abspath(src), whence))
+    else:
+        cands.append((ROOT, "this checkout"))
+        cands.append((os.path.join(os.path.dirname(ROOT), "papertrail"), "a papertrail checkout beside it"))
+    engines = [(c, w) for c, w in cands
+               if os.path.exists(os.path.join(c, "ai-analyze-prod.py"))
+               and os.path.exists(os.path.join(c, "pt.py"))
+               and os.path.isdir(os.path.join(c, "functions"))]
+    if not engines:
+        skip("the vendoring tool", "no engine checkout to pin from — looked in "
+                                  + ", ".join(os.path.normpath(c) for c, _ in cands)
+                                  + ". Set PT_ENGINE_CHECKOUT and this check runs.")
+        print(f"\nPASS: 0 problem(s)")
+        return 0
+    tagged = []
+    for c, w in engines:
+        tg = [t.strip() for t in (sh(["git", "tag", "--sort=-v:refname"], cwd=c).stdout or "").splitlines()
+              if re.match(r"^v?\d", t.strip())]
+        if len(tg) >= 2:
+            src, whence, tags = os.path.abspath(c), w, tg
+            break
+        tagged.append(f"{os.path.normpath(c)} ({w}) has {len(tg)}")
+    else:
+        skip("the vendoring tool", "a pin bump needs an engine checkout with at least two version tags to "
+                                  "move between; " + "; ".join(tagged) + " version tag(s). Tag the engine "
+                                  "and this check runs.")
+        print(f"\nPASS: 0 problem(s)")
+        return 0
+    t_new, t_old = tags[0], tags[1]
+    print(f"engine pinned from {src} ({whence}); tags available: newest {t_new}, previous {t_old}")
+    if src != ROOT:
+        print("  note: this is not the tree the tool ran from, so the pins it writes here are that "
+              "checkout's versions")
+
+    tmp = tempfile.mkdtemp(prefix="check-vendor-")
+    try:
+        site = os.path.join(tmp, "vendor-test")
+        made = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--slug", "vendtest",
+                   "--name", "Vendor Test", "--languages", "en", "--engine", src,
+                   "--tag", t_old, "--no-git"])
+        out = made.stdout + made.stderr
+        ok("a site repository can be made from a pinned tag", made.returncode == 0 and os.path.isdir(site),
+           (out.strip().splitlines() or ["no output"])[-1][:150])
+        lock_p = os.path.join(site, "ENGINE.lock")
+        lock = json.load(io.open(lock_p, encoding="utf-8")) if os.path.exists(lock_p) else {}
+        ok("the pin file records the tag and the exact commit it was taken at",
+           lock.get("tag") == t_old and re.match(r"^[0-9a-f]{40}$", lock.get("commit") or ""),
+           json.dumps({k: (str(v)[:12] if k == "commit" else v) for k, v in lock.items()}))
+        sh_p = os.path.join(site, "START-HERE.md")
+        generated = io.open(sh_p, encoding="utf-8").read() if os.path.exists(sh_p) else ""
+        ok("the page an operator reads names the pin that was just written",
+           f"engine pinned at   {t_old}" in generated,
+           next((l.strip() for l in generated.splitlines() if "engine pinned at" in l), "no pin line"))
+        ok("and it answers the unread-configuration question even when the answer is nothing",
+           "Configuration this pinned engine cannot read" in generated,
+           next((l.strip()[:120] for l in generated.splitlines()
+                 if l.startswith("None")), "no answer written"))
+        sj = json.load(io.open(os.path.join(site, "site.json"), encoding="utf-8")) \
+            if os.path.exists(os.path.join(site, "site.json")) else {}
+        ok("the site has an identity of its own, not the engine's",
+           sj.get("slug") == "vendtest" and sj.get("languages") == ["en"],
+           json.dumps({"slug": sj.get("slug"), "languages": sj.get("languages")}))
+
+        # ── a key this pinned copy has never heard of ─────────────────────────
+        envp = os.path.join(site, ".env")
+        with io.open(envp, "a", encoding="utf-8") as fh:
+            fh.write("PT_ENPOINT_LOCK_DIR=shared\n")     # the operator's typo, deliberately
+        # A site's own edit to an engine file, planted before the bump so the bump has to choose.
+        with io.open(os.path.join(site, "pt.py"), "a", encoding="utf-8") as fh:
+            fh.write("# this site's own line, added by hand\n")
+        with io.open(os.path.join(site, ".gitignore"), "a", encoding="utf-8") as fh:
+            fh.write("\nscratch/site-notes.md\n")
+        engine_changed_pt = git_show(t_old, "pt.py", src) != git_show(t_new, "pt.py", src)
+
+        up = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
+                 "--engine", src, "--tag", t_new])
+        up_out = up.stdout + up.stderr
+        lock = json.load(io.open(lock_p, encoding="utf-8"))
+        ok("the pin moves by asking the tool, and it says how many files moved",
+           up.returncode == 0 and lock.get("tag") == t_new and "re-vendored:" in up_out,
+           next((l.strip()[:150] for l in up_out.splitlines() if "re-vendored:" in l), "no summary line"))
+        ok("a key this pinned copy cannot read is named out loud, with the cure",
+           "PT_ENPOINT_LOCK_DIR" in up_out and ("does not read" in up_out or "ignores them" in up_out),
+           next((l.strip()[:170] for l in up_out.splitlines() if "PT_ENPOINT_LOCK_DIR" in l), "not said"))
+        after = io.open(sh_p, encoding="utf-8").read()
+        ok("the generated page does not keep describing the old pin",
+           f"engine pinned at   {t_new}" in after and f"engine pinned at   {t_old}" not in after,
+           next((l.strip() for l in after.splitlines() if "engine pinned at" in l), "no pin line"))
+        ok("and it says there what the console said: which key this copy ignores",
+           "PT_ENPOINT_LOCK_DIR" in after and "cannot read" in after,
+           next((l.strip()[:140] for l in after.splitlines()
+                 if "PT_ENPOINT_LOCK_DIR" in l), "not written down"))
+        kept = io.open(os.path.join(site, "pt.py"), encoding="utf-8").read()
+        ok("an engine file this site edited is left alone by the bump",
+           "this site's own line" in kept,
+           "the marker is still there" if "this site's own line" in kept else "the site's edit was overwritten")
+        has_new = os.path.exists(os.path.join(site, "pt.py.new"))
+        ok("and whether the new version was written beside it matches who changed the file",
+           has_new == engine_changed_pt,
+           ("the engine did change pt.py between these pins, so the new version belongs beside the "
+            "site's copy" if engine_changed_pt else
+            "the engine did not change pt.py between these pins, so there is nothing to reconcile")
+           + (f"; pt.py.new exists: {has_new}"))
+
+        gi = io.open(os.path.join(site, ".gitignore"), encoding="utf-8").read()
+        ok("a site's .gitignore is the site's, not engine code",
+           "scratch/site-notes.md" in gi and not os.path.exists(os.path.join(site, ".gitignore.new")),
+           "the line this site added survived the bump" if "scratch/site-notes.md" in gi
+           else "the bump replaced the site's ignore rules")
+
+        # An operator may write in START-HERE; a generated file does not get to assume otherwise.
+        with io.open(sh_p, "a", encoding="utf-8") as fh:
+            fh.write("\n## Notes I wrote myself\n\nThe feed list came from a search of the subject.\n")
+        again = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
+                    "--engine", src, "--tag", t_new])
+        again_out = again.stdout + again.stderr
+        on_disk = io.open(sh_p, encoding="utf-8").read()
+        ok("a section this site wrote into the generated page survives the next pin bump word for word",
+           "Notes I wrote myself" in on_disk
+           and "The feed list came from a search of the subject." in on_disk,
+           next((l.strip()[:175] for l in again_out.splitlines() if "START-HERE" in l),
+                "the tool said nothing about the page"))
+        ok("while the generated part of that same page still moves to the new pin",
+           f"engine pinned at   {t_new}" in on_disk and f"engine pinned at   {t_old}" not in on_disk,
+           next((l.strip() for l in on_disk.splitlines() if "engine pinned at" in l), "no pin line"))
+        ok("and the page names the key this copy cannot read, where the operator reads first",
+           "PT_ENPOINT_LOCK_DIR" in on_disk and "cannot read" in on_disk,
+           next((l.strip()[:140] for l in on_disk.splitlines() if "PT_ENPOINT_LOCK_DIR" in l),
+                "not written down"))
+
+        # A page with no generated marker is prose this tool cannot claim, whatever it says about pins.
+        io.open(sh_p, "w", encoding="utf-8").write("# Notes of my own\n\nI wrote this by hand.\n")
+        third = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
+                    "--engine", src, "--tag", t_new])
+        third_out = third.stdout + third.stderr
+        mine_now = io.open(sh_p, encoding="utf-8").read()
+        ok("a START-HERE this tool did not generate is not overwritten, and it says it cannot tell",
+           "I wrote this by hand." in mine_now and "cannot tell" in third_out
+           and os.path.exists(sh_p + ".new"),
+           next((l.strip()[:175] for l in third_out.splitlines() if "START-HERE" in l),
+                "the tool said nothing about the page"))
+        ok("and the generated page for the new pin is still produced, where it can be diffed",
+           os.path.exists(sh_p + ".new")
+           and f"engine pinned at   {t_new}" in io.open(sh_p + ".new", encoding="utf-8").read(),
+           "START-HERE.new carries the generated page for the new pin")
+
+        lock = json.load(io.open(lock_p, encoding="utf-8"))
+        ok("the pin still says what was asked for after all of that",
+           lock.get("tag") == t_new and re.match(r"^[0-9a-f]{40}$", lock.get("commit") or ""),
+           json.dumps({"tag": lock.get("tag"), "commit": (lock.get("commit") or "")[:9]}))
+        ok("the site's config, which the engine has no opinion about, was never touched",
+           json.load(io.open(os.path.join(site, "site.json"), encoding="utf-8")).get("slug") == "vendtest",
+           "site.json still this site's")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if skips:
+        print("\nskipped, and what is missing:")
+        for s in skips:
+            print(f"  - {s}")
+    print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

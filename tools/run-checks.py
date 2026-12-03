@@ -36,6 +36,7 @@ CHECKS = [
     ("check-archive-dedupe", [PY, "tools/check-archive-dedupe.py"], "offline"),
     ("check-pt", [PY, "tools/check-pt.py"], "offline"),
     ("check-new-site", [PY, "tools/check-new-site.py"], "offline"),
+    ("check-vendor", [PY, "tools/check-vendor.py"], "offline"),
     ("check-corpus", [PY, "tools/check-corpus.py"], "offline"),
     ("check-endpoint-lock", [PY, "tools/check-endpoint-lock.py"], "offline"),
     ("check-wizard", [PY, "tools/check-wizard.py"], "offline"),
