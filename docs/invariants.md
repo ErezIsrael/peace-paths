@@ -206,3 +206,35 @@ implied.
   you are about to run>'` matches its own probe, and a poll loop built on it reports "still running"
   forever. Ask the thing being asked about instead: the lock's `--status`, the unit's state, the run
   report's timestamp.
+
+## Two repositories, and the promises between them
+
+- **A pin is a claim about bytes, and it gets checked.** `ENGINE.lock` says "the engine here is version X";
+  `tools/check-pin.py` compares every file that version ships, except the ones the site owns, against what
+  is on disk, and names what disagrees. Without it, a merge, a hand-fix made during an outage, or a bump
+  interrupted halfway leaves a site whose pin and code disagree — and the next bump then computes "what
+  changed" from a version that was never there, so a site edit is mistaken for an engine change and an
+  engine fix goes missing. Enforced: `tools/check-pin.py` in every pinned site's battery; measured when it
+  caught this deployment's pin one commit stale on its first run.
+- **Instructions are not code, so they do not travel.** The engine's `AGENTS.md` says "this directory is the
+  engine, it is not a site". Vendoring copied it into a site checkout, where it told the next agent working
+  there that the site's deployment was engine work and named another project as its home — the same class of
+  defect as a copied donation link or a foreign sitemap line. `SITE_OWNED` keeps it out of a site; a site
+  that wants instructions writes its own. Enforced by `tools/check-vendor.py`.
+- **A tool may remove only what it can prove it placed.** "Byte-identical to what the previous pin placed"
+  is not proof: this deployment's `.gitignore` coincides with the engine's, the rule fired, and a bump
+  deleted the file that keeps `app/data.json`, `.state/`, `corpus/` and `.locks/` out of git — the next
+  `git add -A` would have committed the pipeline's memory. Removal is now a named list with one entry
+  (`AGENTS.md`), the only thing the engine writes that a site must never hold. Enforced: the site's own
+  ignore rules survive every bump, asserted in `check-vendor`.
+- **Comparison ignores carriage returns and says so.** A tag stores LF; a Windows checkout may store CRLF.
+  Treating that as "the site edited this file" would leave every engine file behind on every bump and bury
+  the two the site really changed. A match that needed the ignoring is reported by name.
+- **The engine's line-ending rule is offered, not imposed.** `.gitattributes` with `* text=auto eol=lf`
+  dropped into a checkout that already stores CRLF makes git report every text file as modified, turning an
+  engine bump into a line-ending diff nobody asked for. It is named and deferred; a site adds it in a commit
+  that is only about endings.
+- **Adoption is allowed only when the files match the claim.** `--adopt` writes the first pin for a site that
+  already carries the engine; it refuses if an engine file genuinely differs, because the pin would then
+  misdescribe the code beside it. `--take-engine` is the deliberate way through, keeping the site's copy as
+  `<file>.site-old`. Enforced: `tools/check-vendor.py`.
