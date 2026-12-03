@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 ROOT = os.path.dirname(os.path.abspath(__file__))
 # This tool prints tracker names in Hebrew and Arabic, and a Windows console defaults to cp1252.
@@ -1822,10 +1823,52 @@ def cmd_run(args):
     if site["layout"].startswith("sites/"):
         print(f"site directory: {os.path.relpath(site['dir'], ROOT)} \u2014 config, state and "
               "payload are read and written there")
+        sys.stdout.flush()                                  # before the child writes to the same pipe
     if args.dry_run:
         print("would run: " + " ".join(argv))
         return 0
     return subprocess.call(argv, env=env)
+def cmd_settings(args):
+    """`pt settings` — the engine's own answer about this site: identity, knobs, ranges, verdicts.
+
+    `pt` adds nothing to the answer and reformats none of it. It points the engine at the right site
+    directory and shows what the engine said. A wrapper that re-types a settings report becomes a second
+    description of the settings, and a second description is what drifted in the admin panel's
+    Auto-Update tab: three interval boxes describing a schedule that lived in unit files elsewhere.
+    """
+    site = resolve_site(args)
+    env = dict(os.environ)
+    if site["layout"].startswith("sites/"):
+        env["PT_SITE_DIR"] = site["dir"]
+        line = (f"site directory: {os.path.relpath(site['dir'], ROOT)} \u2014 the settings read are "
+                "the ones in that directory")
+        # --json keeps stdout pure JSON, so the notice goes where a notice belongs in that mode.
+        # Either way it is written and flushed before the child speaks: a parent that buffers prints
+        # its own line after the answer it was meant to introduce.
+        (sys.stderr if args.json else sys.stdout).write(line + "\n")
+        sys.stderr.flush()
+        sys.stdout.flush()
+    argv = [sys.executable, os.path.join(ROOT, "ai-analyze-prod.py"), "--settings"]
+    if args.json:
+        fd, out = tempfile.mkstemp(prefix="pt-settings-", suffix=".json")
+        os.close(fd)
+        argv += ["--settings-out", out]
+        try:
+            rc = subprocess.call(argv, env=env,
+                                 stdout=subprocess.DEVNULL if not args.verbose else None)
+            if os.path.exists(out):
+                sys.stdout.write(io.open(out, encoding="utf-8").read())
+            else:
+                print("the engine wrote no report; its own sentences above say why")
+        finally:
+            try:
+                os.remove(out)
+            except OSError:
+                pass
+        return rc
+    return subprocess.call(argv, env=env)
+
+
 def cmd_publish(args):
     """Report what a publish would write. The write itself belongs to the pipeline: it holds the
     lock, snapshots the previous payload and writes health last."""
@@ -1923,12 +1966,18 @@ def main():
                    help="the keyword prior only: no model needed, so a new site can be tried on a "
                         "machine without an AI endpoint")
     p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("settings", help="what this site is, and which of its numbers have moved",
+                       parents=[common])
+    p.add_argument("--site")
+    p.add_argument("--verbose", action="store_true",
+                   help="with --json, keep the engine's own sentences as well as the report")
     p = sub.add_parser("publish", help="what a publish would write")
     p.add_argument("--site")
     p.add_argument("--dry-run", action="store_true", default=True)
     args = ap.parse_args()
     return {"sites": cmd_sites, "doctor": cmd_doctor, "check": cmd_check, "new": cmd_new,
             "wizard": cmd_wizard,
-            "build": cmd_build, "serve": cmd_serve, "run": cmd_run, "publish": cmd_publish}[args.cmd](args)
+            "build": cmd_build, "serve": cmd_serve, "run": cmd_run, "settings": cmd_settings,
+            "publish": cmd_publish}[args.cmd](args)
 if __name__ == "__main__":
     sys.exit(main())

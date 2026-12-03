@@ -715,8 +715,8 @@ decides.
     membership bug, not a display one: `also_in` names other facets and never moves the row.
     `python tools/check-frames.py` covers both.
 12. **A knob that seems ignored, or settings that differ between machines?** Ask the engine:
-    `python ai-analyze-prod.py --settings` (or the `/admin/` General tab, which renders that same
-    report). It prints every knob with its default, its accepted range and the value in force, a `⚙`
+    `pt settings --site <slug>` (or `python ai-analyze-prod.py --settings`, or the `/admin/` General
+    tab, which renders that same report). It prints every knob with its default, its accepted range and the value in force, a `⚙`
     line for each one `site.json → tuning` moved, and a `⚠` line for every value it refused to use.
     If the report is right but a **run** disagrees, the two copies of `site.json` disagree: the laptop's
     and the update server's, which git will not reconcile because a deployment gitignores its own

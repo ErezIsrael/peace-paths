@@ -118,6 +118,43 @@ def main():
             ok("this deployment's own site is listed alongside it",
                root_slug in slugs, f"{root_slug} + {SLUG}")
 
+        print("\n`pt settings` hands the question to the engine instead of answering it")
+        eng_src = io.open(os.path.join(ROOT, "ai-analyze-prod.py"), encoding="utf-8",
+                          errors="replace").read()
+        m = re.search(r'SCRIPT_VERSION = "([^"]+)"', eng_src)
+        eng_version = m.group(1) if m else ""
+        s = run("settings", "--site", SLUG, "--json")
+        rep = None
+        try:
+            rep = json.loads(s.stdout)
+        except Exception:                                       # noqa: BLE001
+            pass
+        ok("the command runs and answers with the engine's report", s.returncode == 0
+           and isinstance(rep, dict), (s.stdout or "")[:80] + (s.stderr or "")[:120])
+        if isinstance(rep, dict):
+            ok("the answer is stamped with this checkout's engine, so a pinned copy cannot pass as a newer one",
+               rep.get("engineVersion") == eng_version and bool(eng_version),
+               f"report {rep.get('engineVersion')!r} vs source {eng_version!r}")
+            ok("every knob in the answer carries the range the engine will accept",
+               rep.get("tunables") and all("range" in k and "default" in k and "current" in k
+                                           for k in rep["tunables"]),
+               f"{len(rep.get('tunables') or [])} knobs")
+            ok("it names the site file it read, not the one a wrapper assumed",
+               bool(rep.get("siteFile")) and str(rep["siteFile"]).endswith("site.json"),
+               str(rep.get("siteFile"))[-60:])
+            ok("the site asked for is the site answered about",
+               (rep.get("site") or {}).get("slug") == SLUG, str((rep.get("site") or {}).get("slug")))
+        human = run("settings", "--site", SLUG)
+        first = human.stdout.splitlines()[:1]
+        ok("it says which directory's settings it read, before the child answers",
+           bool(first) and first[0].startswith("site directory:"), first[0][:90] if first else "nothing")
+        ok("and in --json the notice goes to stderr, so stdout stays parseable",
+           "site directory:" in (s.stderr or "") and s.stdout.lstrip().startswith("{"),
+           (s.stderr or "").split("\n")[0][:90])
+        ok("the front door keeps no settings fields of its own",
+           "--settings" in src and "SITE_FIELDS" not in src and "TUNABLES" not in src,
+           "pt.py mentions the engine's tables" if "TUNABLES" in src else "")
+
         print("\n`pt build` assembles one site's tree, and no one else's")
         b = run("build", "--site", SLUG)
         tree = os.path.join(ROOT, "sites", SLUG, "public")

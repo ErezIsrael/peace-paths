@@ -471,7 +471,12 @@ means, because it is the only thing that reads them:
 ```bash
 python ai-analyze-prod.py --settings            # prints what this site is, and every number in force
 python ai-analyze-prod.py --settings --settings-out report.json
+pt settings --site <slug>                       # the same answer, from the front door
 ```
+
+`pt settings` adds nothing to that answer and reformats none of it: it points the engine at the right
+site directory and shows what the engine said. In `--json` the notice about which directory was read
+goes to stderr so stdout stays parseable.
 
 The report carries: the engine version, the path of the `site.json` it read (or where it would have
 read one), the identity as parsed, the raw keys, any key nothing reads, every knob in `TUNABLES` with
