@@ -137,6 +137,12 @@ def main():
            json.dumps({"slug": sj.get("slug"), "languages": sj.get("languages")}))
 
         # ── a key this pinned copy has never heard of ─────────────────────────
+        agents_at_old = sh(["git", "show", f"{t_old}:AGENTS.md"], cwd=src).returncode == 0
+        ok("the engine's own project instructions never land in a site made from it"
+           + (" — this pin ships an AGENTS.md, so there was something to keep out"
+              if agents_at_old else " — and this pin ships none, so this row has no teeth yet"),
+           not os.path.exists(os.path.join(site, "AGENTS.md")),
+           "no AGENTS.md in the site" + ("" if agents_at_old else " (nothing to keep out at " + t_old + ")"))
         envp = os.path.join(site, ".env")
         with io.open(envp, "a", encoding="utf-8") as fh:
             fh.write("PT_ENPOINT_LOCK_DIR=shared\n")     # the operator's typo, deliberately
@@ -145,6 +151,15 @@ def main():
             fh.write("# this site's own line, added by hand\n")
         with io.open(os.path.join(site, ".gitignore"), "a", encoding="utf-8") as fh:
             fh.write("\nscratch/site-notes.md\n")
+        # Project instructions belong to whoever works in the directory. The engine ships its own, and a
+        # site checkout that receives them is told, in its own root, that it is the engine.
+        agents_at_new = sh(["git", "show", f"{t_new}:AGENTS.md"], cwd=src).returncode == 0
+        planted_agents = "# this site's own instructions, planted by the check\n"
+        if agents_at_old:
+            planted_agents = sh(["git", "show", f"{t_old}:AGENTS.md"], cwd=src).stdout or planted_agents
+        with io.open(os.path.join(site, "AGENTS.md"), "w", encoding="utf-8") as fh:
+            fh.write(planted_agents)
+        placed_by_tool = agents_at_old   # identical to the old pin's copy ⇒ the tool put it there
         engine_changed_pt = git_show(t_old, "pt.py", src) != git_show(t_new, "pt.py", src)
 
         up = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
@@ -182,6 +197,29 @@ def main():
            "scratch/site-notes.md" in gi and not os.path.exists(os.path.join(site, ".gitignore.new")),
            "the line this site added survived the bump" if "scratch/site-notes.md" in gi
            else "the bump replaced the site's ignore rules")
+
+        agents_now = os.path.exists(os.path.join(site, "AGENTS.md"))
+        if placed_by_tool:
+            ok("an AGENTS.md byte-identical to the one the previous pin placed is taken back, because "
+               "it was the tool's file and not this site's",
+               not agents_now and "AGENTS.md" in up_out,
+               next((l.strip()[:150] for l in up_out.splitlines() if "AGENTS.md" in l),
+                    "nothing said about it"))
+        else:
+            ok("an AGENTS.md this site wrote is left alone by the bump, and no <file>.new is written "
+               "beside it for a file the engine never shipped to a site",
+               agents_now and "this site's own instructions" in
+               io.open(os.path.join(site, "AGENTS.md"), encoding="utf-8").read()
+               and not os.path.exists(os.path.join(site, "AGENTS.md.new")),
+               "left alone" if agents_now else "it was removed, and this site did not write it")
+            print("  [skip] taking back a tool-placed AGENTS.md needs a previous pin that shipped one; "
+                  f"{t_old} does not — the leave-alone half was measured")
+        if agents_at_new:
+            ok("and the engine's instructions are not written into the site under any other name either",
+               not any("engine" in io.open(os.path.join(site, f), encoding="utf-8", errors="replace")
+                       .read()[:200].lower() for f in ("AGENTS.md",) if os.path.exists(os.path.join(site, f)))
+               if os.path.exists(os.path.join(site, "AGENTS.md")) else True,
+               f"{t_new} ships an AGENTS.md; the site holds at most its own")
 
         # An operator may write in START-HERE; a generated file does not get to assume otherwise.
         with io.open(sh_p, "a", encoding="utf-8") as fh:

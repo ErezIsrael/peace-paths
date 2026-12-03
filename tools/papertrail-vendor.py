@@ -242,7 +242,13 @@ def _walk_files(root):
 # site's own — the vendor tool writes a deliberately different set, covering this site's config, state
 # and build output — so an update must not treat that file as engine code, and must not nag about it
 # every time the pin moves.
-SITE_OWNED = {".gitignore"}
+#
+# AGENTS.md joins that list for the same reason with a sharper edge. The engine's is instructions for
+# working on the engine ("this directory is the engine, it is not a site"), and vendoring copied it into
+# a site checkout, where it tells the next agent standing in that directory that the site's own
+# deployment is the engine. Instructions are not code: they belong to whoever works in the directory,
+# so a site that wants them writes its own.
+SITE_OWNED = {".gitignore", "AGENTS.md"}
 
 
 def revendor(args, dest, prev):
@@ -301,6 +307,21 @@ def revendor(args, dest, prev):
             if os.path.exists(os.path.join(dest, *(rel.split("/")))):
                 dropped.append(rel)
 
+    # A file the engine stopped shipping, or one the engine ships but a site must own: if the copy in the
+    # site is byte-identical to what the old pin placed there, the tool put it there and the tool can
+    # take it back. If it differs, this site wrote or edited it, and nothing here may touch it.
+    took_back, kept_because_mine = [], []
+    for rel in sorted(SITE_OWNED):
+        dst = os.path.join(dest, *rel.split("/"))
+        if not os.path.exists(dst):
+            continue
+        old_p = os.path.join(old, *rel.split("/")) if old else None
+        if old_p and os.path.exists(old_p) and _same_bytes(old_p, dst):
+            os.remove(dst)
+            took_back.append(rel)
+        else:
+            kept_because_mine.append(rel)
+
     io.open(os.path.join(dest, "ENGINE.lock"), "w", encoding="utf-8").write(
         json.dumps(pin, ensure_ascii=False, indent=2))
     print(f"re-vendored: {prev.get('tag')} -> {pin['tag']}; {len(updated)} updated, "
@@ -321,6 +342,17 @@ def revendor(args, dest, prev):
         for rel in dropped[:12]:
             print(f"    {rel}")
         print("  nothing was deleted. If this site does not use one, delete it yourself.")
+    if took_back:
+        print("  removed, because this copy is byte-identical to what the previous pin placed here, so "
+              "it was the tool's own file and not this site's:")
+        for rel in took_back:
+            print(f"    {rel}")
+        print("  the engine's AGENTS.md says how to work on the engine, which is not what a site "
+              "checkout is. Write this site's own if it wants instructions.")
+    if kept_because_mine:
+        print("  left alone because this site wrote or edited them, whatever the engine ships:")
+        for rel in kept_because_mine:
+            print(f"    {rel}")
     return pin
 
 
@@ -515,6 +547,8 @@ def main():
         rel_dir = os.path.relpath(base, tree)
         for n in names:
             rel = n if rel_dir == "." else os.path.join(rel_dir, n)
+            if rel.replace(os.sep, "/") in SITE_OWNED:
+                continue      # the site's own: it writes its own ignore rules and its own instructions
             dst = os.path.join(dest, rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(os.path.join(base, n), dst)
