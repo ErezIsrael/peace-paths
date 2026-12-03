@@ -307,6 +307,11 @@ SITE_OWNED = {".gitignore", "AGENTS.md"}
 SITE_OWNED_PREFIXES = ("app/",)
 SITE_OWNED_EXTRA = {"README.md"}
 
+# The only file a bump may remove from a site, because it is the only one the engine writes that a site
+# must never hold. `.gitignore` is deliberately absent: the tool writes a *site-specific* one at creation,
+# and a site's own rules that happen to match the engine's are the site's, not the tool's litter.
+TAKE_BACK = {"AGENTS.md"}
+
 # The engine stores LF and ships .gitattributes to keep it that way. Dropping that file into a checkout
 # that already stores CRLF makes git report every existing text file as modified, which buries an
 # adoption commit in a line-ending diff nobody asked for. So it is offered rather than applied: the site
@@ -333,10 +338,14 @@ def revendor(args, dest, prev):
               "site edit. Nothing that differs will be overwritten without --force.")
 
     updated, unchanged, added, both, only_site, dropped = [], [], [], [], [], []
+    deferred_added = []
     for rel in sorted(_walk_files(tree) - SITE_OWNED):
         src_p = os.path.join(tree, *(rel.split("/")))
         dst_p = os.path.join(dest, *(rel.split("/")))
         if not os.path.exists(dst_p):
+            if rel in DEFERRED:
+                deferred_added.append(rel)
+                continue
             os.makedirs(os.path.dirname(dst_p), exist_ok=True)
             shutil.copyfile(src_p, dst_p)
             added.append(rel)
@@ -371,11 +380,15 @@ def revendor(args, dest, prev):
             if os.path.exists(os.path.join(dest, *(rel.split("/")))):
                 dropped.append(rel)
 
-    # A file the engine stopped shipping, or one the engine ships but a site must own: if the copy in the
-    # site is byte-identical to what the old pin placed there, the tool put it there and the tool can
-    # take it back. If it differs, this site wrote or edited it, and nothing here may touch it.
+    # A file the engine stopped shipping is reported, never deleted. Separately, a file the engine ships
+    # but a site must not carry can be taken back — but only when the tool is the only thing that could
+    # have put it there. That second rule was written too broadly and it destroyed a site's .gitignore:
+    # the deployment's own ignore rules happened to match the engine's byte for byte, so "identical to
+    # what the previous pin placed" was true, and the bump deleted the file that keeps app/data.json,
+    # .state/, corpus/ and .locks/ out of git. Restored from HEAD; the rule is now a named list, and the
+    # only entry in it is a file the engine writes and a site never should have.
     took_back, kept_because_mine = [], []
-    for rel in sorted(SITE_OWNED):
+    for rel in sorted(TAKE_BACK):
         dst = os.path.join(dest, *rel.split("/"))
         if not os.path.exists(dst):
             continue
@@ -417,6 +430,9 @@ def revendor(args, dest, prev):
         print("  left alone because this site wrote or edited them, whatever the engine ships:")
         for rel in kept_because_mine:
             print(f"    {rel}")
+    for rel in deferred_added:
+        print(f"  {rel} was NOT added: {DEFERRED[rel]}")
+    report_eol()
     return pin
 
 
