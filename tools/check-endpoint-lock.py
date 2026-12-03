@@ -873,6 +873,79 @@ def main():
                    "published": fixture.get("published"),
                    "where": os.path.relpath(fake, TMP)}))
 
+    # ── M. a stage that runs for nine minutes still reports in ────────────────
+    print("\nM. a long stage pulses its own heartbeat, and only its own claims")
+    # Measured on the update server during an ordinary fast run: classifying took nine minutes while the
+    # site lock's heartbeat aged to 505 seconds — past the five-minute stale window — because heartbeats
+    # were written only at stage boundaries, and the `_heartbeat_thread` written to pulse them was never
+    # started by anything. Asking the pid (3.14.5) is what protects a live run; a heartbeat that stops is
+    # still the instrument another checkout reads on a machine carrying several sites.
+    pulser = os.path.join(TMP, "pulser.py")
+    io.open(pulser, "w", encoding="utf-8").write(
+        "import importlib.util, io, json, os, sys, time\n"
+        "spec = importlib.util.spec_from_file_location('eng', sys.argv[1])\n"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+        "site = os.environ['PT_SITE_DIR']\n"
+        "m.acquire_lock('fast')\n"
+        "p = os.path.join(site, '.locks', 'ai-update.lock')\n"
+        "def stamp():\n"
+        "    return json.load(io.open(p, encoding='utf-8')) if os.path.exists(p) else {}\n"
+        "first = stamp()\n"
+        "m._RUN_MODE = 'fast'; m._RUN_STAGE = 'classifying'; m._LAST_PULSE = time.time() - 600\n"
+        "pulsed = m._pulse_if_due('classifying')\n"
+        "second = stamp()\n"
+        "m._LAST_PULSE = time.time()\n"
+        "again = m._pulse_if_due('classifying')\n"
+        "third = stamp()\n"
+        "print(json.dumps({'pulsed': pulsed, 'stage': second.get('stage'), 'mode': second.get('mode'),\n"
+        "                  'advanced': float(second.get('heartbeat_at', 0)) > float(first.get('heartbeat_at', 0)),\n"
+        "                  'rate_limited': (not again) and float(third.get('heartbeat_at', 0)) ==\n"
+        "                                   float(second.get('heartbeat_at', 0))}))\n")
+    pulse_site = new_site_dir("pulse")
+    pres = run_child(pulser, os.path.join(ROOT, "ai-analyze-prod.py"),
+                     env={"PT_SITE_DIR": pulse_site})
+    ptxt = (pres.stdout or "") + (pres.stderr or "")
+    pj = {}
+    for line in (pres.stdout or "").splitlines():
+        if line.strip().startswith("{"):
+            try:
+                pj = json.loads(line)
+            except ValueError:
+                pass
+    ok("a run in the middle of a long stage advances its own lock heartbeat and names the stage it is in",
+       pj.get("pulsed") and pj.get("advanced") and pj.get("stage") == "classifying"
+       and pj.get("mode") == "fast",
+       json.dumps(pj) if pj else ptxt[:180])
+    ok("and it does not rewrite the lock for every one of 700 items — the pulse is rate-limited, and "
+       "this row only means anything because the first pulse landed",
+       pj.get("pulsed") and pj.get("advanced") and pj.get("rate_limited"),
+       json.dumps(pj) if pj else "no json from the child")
+
+    loner = os.path.join(TMP, "loner.py")
+    io.open(loner, "w", encoding="utf-8").write(
+        "import importlib.util, json, os, sys, time\n"
+        "spec = importlib.util.spec_from_file_location('eng', sys.argv[1])\n"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+        "site = os.environ['PT_SITE_DIR']\n"
+        "m._RUN_LOCK_HELD = False; m._LAST_PULSE = time.time() - 600\n"
+        "pulsed = m._pulse_if_due('asking the model one question')\n"
+        "print(json.dumps({'pulsed': pulsed,\n"
+        "                  'lock': os.path.exists(os.path.join(site, '.locks', 'ai-update.lock'))}))\n")
+    loner_site = new_site_dir("loner")
+    lres = run_child(loner, os.path.join(ROOT, "ai-analyze-prod.py"),
+                     env={"PT_SITE_DIR": loner_site})
+    lj = {}
+    for line in (lres.stdout or "").splitlines():
+        if line.strip().startswith("{"):
+            try:
+                lj = json.loads(line)
+            except ValueError:
+                pass
+    ok("and a process that owns no site lock leaves no site lock behind when it pulses — the rule that "
+       "an endpoint claim is not a site lock still holds inside the new helper",
+       lj.get("lock") is False and lj.get("pulsed") is False,
+       json.dumps(lj) if lj else (lres.stdout or lres.stderr or "")[:180])
+
     shutil.rmtree(TMP, ignore_errors=True)
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     return 1 if fails else 0

@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.6-an-endpoint-claim-is-not-a-site-lock"
+SCRIPT_VERSION = "3.14.7-a-long-stage-still-beats"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -1230,6 +1230,43 @@ _FEED_ERRORS = []     # feeds that did not answer at all
 
 
 LOCK_HEARTBEAT_INTERVAL = 60   # seconds between heartbeat writes
+
+# A run's heartbeat used to be written only at stage boundaries, and there was a `_heartbeat_thread`
+# defined further down that nothing ever started. Measured on the update server during a normal fast run:
+# the classifying stage ran nine minutes while `--status` printed "heartbeat 505s ago, active" — older than
+# the five-minute stale window, for a run that was alive and working. What protects a live run is asking
+# whether its process exists (3.14.5), and that works; but a heartbeat that stops beating is still a worse
+# instrument, and on a machine carrying several sites it is the number another checkout reads. So a long
+# stage now pulses itself, rate-limited, from inside the loops that take the time.
+_RUN_LOCK_HELD = False     # this process owns a site lock — only a run does
+_RUN_MODE = ""
+_RUN_STAGE = ""
+_LAST_PULSE = 0.0
+
+
+def _pulse_if_due(stage=""):
+    """Pulse this process's claims from inside a long stage, at most once per interval.
+
+    Each claim is pulsed only if this process actually holds it: a site lock for a run, an endpoint claim
+    for anything waiting on the model. That distinction is the one 3.14.6 learned the hard way — a process
+    that merely holds the model must not write a site lock it does not own, because the next update then
+    waits behind a lock nobody holds.
+    """
+    global _LAST_PULSE
+    now = time.time()
+    if now - _LAST_PULSE < LOCK_HEARTBEAT_INTERVAL:
+        return False
+    _LAST_PULSE = now
+    did = False
+    if _RUN_LOCK_HELD:
+        try:
+            _write_heartbeat(os.getpid(), _RUN_MODE or "?", stage or _RUN_STAGE)
+            did = True
+        except Exception:
+            pass
+    if endpoint_heartbeat(stage or _RUN_STAGE):
+        did = True
+    return did
 LOCK_STALE_THRESHOLD = 600     # seconds before a lock is considered stale (10 min — LLM calls can be slow)
 LOCK_FAST_MAX_WAIT = 14400     # max seconds fast will wait for daily (4 hours)
 LOCK_FAST_POLL_INTERVAL = 30   # seconds between lock checks in fast mode
@@ -2137,6 +2174,11 @@ def _write_heartbeat(pid, mode, stage=""):
     that had been going 20 minutes as "0m12s in", which is the number an operator uses to decide whether
     a run is slow or merely long.
     """
+    global _RUN_LOCK_HELD, _RUN_MODE, _RUN_STAGE, _LAST_PULSE
+    _RUN_LOCK_HELD = True          # whoever writes a site lock owns a site run
+    _RUN_MODE = mode
+    _RUN_STAGE = stage or _RUN_STAGE
+    _LAST_PULSE = time.time()
     started = time.time()
     try:
         with open(LOCK_FILE, encoding="utf-8") as f:
@@ -2163,18 +2205,6 @@ def _write_heartbeat(pid, mode, stage=""):
     # live deployment: only a run owns a site lock, so a process that merely holds the endpoint calls
     # endpoint_heartbeat directly. See that function.
     endpoint_heartbeat(stage)
-
-
-def _heartbeat_thread(pid, mode, stages, interval=LOCK_HEARTBEAT_INTERVAL):
-    """Background thread that writes periodic heartbeats."""
-    import threading
-    def _loop():
-        for stage in stages:
-            time.sleep(interval)
-            _write_heartbeat(pid, mode, stage)
-    t = threading.Thread(target=_loop, daemon=True)
-    t.start()
-    return t
 
 
 def _lock_holder_state(lock_data):
@@ -2299,6 +2329,8 @@ def acquire_lock(mode):
 
 def release_lock(mode):
     """Release the lock file."""
+    global _RUN_LOCK_HELD
+    _RUN_LOCK_HELD = False
     try:
         if os.path.exists(LOCK_FILE):
             os.remove(LOCK_FILE)
@@ -2707,6 +2739,7 @@ def fetch_rss(url, source, max_items, publisher="", corpus=None):
     document answers `304` in a few hundred bytes, which is what makes several sites reading the
     same wire without a 429 epidemic possible.
     """
+    _pulse_if_due("fetching_rss")   # 75 feeds x a network round trip is a long stage too
     headers = {
         "User-Agent": _FETCH_UA,
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
@@ -5498,6 +5531,10 @@ def _safe_json(raw):
 
 def _llm_chat(messages, max_tokens=4000, temperature=0.0, timeout=180, raw_text=False,
               json_mode=False):
+    # Classifying, clustering, phases, narratives and translation are loops of calls like this one, and
+    # each can hold a stage for many minutes. The heartbeat has to survive that, so the loop that takes the
+    # time pulses it — rate-limited, so a 700-item pass cannot rewrite the lock per item.
+    _pulse_if_due()
     body = {
         "model": AI_MODEL, "messages": messages,
         "max_tokens": max_tokens, "temperature": temperature,
