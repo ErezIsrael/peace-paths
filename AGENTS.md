@@ -31,6 +31,37 @@ RSS feeds (72 here; the list is local config) → ai-analyze-prod.py (two-pass: 
 
 ---
 
+## What this repository is, and what it is not
+
+This is the **Peace Paths site**: its subject, its sources, its wording, its frontend, its memory — and a
+**pinned copy** of the `papertrail` engine that turns that into a page.
+
+| | where it lives | who edits it |
+|---|---|---|
+| the engine (pipeline, `pt.py`, Functions, template frontend, engine checks) | authored in `projects/papertrail`; here as a copy pinned at a tag in `ENGINE.lock` | only there. Never here |
+| the site (subject, feeds, categories, prompts, vocabulary, `site.json`, `app/`, `admin/`, `tools/check-admin.py`, this file) | here | here |
+| runtime state (`app/data.json`, `app/health.json`, `.state/`, `.locks/`, `corpus/`, `staging/`, `build/`, `public/`) | here, gitignored | nothing — the pipeline writes it |
+
+Rules that follow from that:
+
+- **Do not edit engine files in this checkout.** Engine work happens in the engine's own pi project
+  (`projects/papertrail`, which has its own `AGENTS.md`). A site receives the engine by bumping its pin:
+  ```bash
+  python -X utf8 tools/papertrail-vendor.py --dest . --revendor \
+      --engine "C:/Users/Erez/.pi/agent/projects/papertrail" --tag vX.Y.Z
+  python -X utf8 tools/run-checks.py        # then commit ENGINE.lock as the record
+  ```
+  `--revendor` leaves files this site changed alone; `.gitignore` and `AGENTS.md` are this site's and are
+  never replaced.
+- **`python -X utf8 tools/check-pin.py` proves the pin.** It compares every file the pinned commit ships
+  against what is on disk. If an outage ever forces a hand-fix to an engine file here, that fix must go
+  upstream and the pin moved forward, or this check stays red — a pin that misdescribes the code beside it
+  poisons every later decision about whose change a file is.
+- **Frontend changes are site work** and still follow the version-bump + push + live-verify pipeline
+  below. Engine behaviour changes reach this site only through a pin bump.
+
+---
+
 ## Environments
 
 | Environment | Port | Data Source | Purpose |
