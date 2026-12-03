@@ -47,7 +47,11 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-TMP = os.path.join(tempfile.gettempdir(), "pt-endpoint-check")
+TMP = tempfile.mkdtemp(prefix="pt-endpoint-check-")
+# Not a fixed name. Two batteries on one machine both ran this check at once, and the first line of
+# the other run was rmtree(TMP): it deleted a running check's queue and hint directories, after which
+# the neighbour row could not find the breadcrumb it was looking for and reported a defect that was
+# only ever interference. A check that writes scratch must name it per process.
 # Every engine child and every in-process engine import in this file points at this scratch site.
 # It is not tidiness: measured on two deployments, the section that builds a stopped-run report wrote
 # that fixture into the **live site's** `app/health.json` (42 invented articles, an endpoint URL on a

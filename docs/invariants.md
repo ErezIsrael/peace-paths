@@ -234,6 +234,18 @@ implied.
   dropped into a checkout that already stores CRLF makes git report every text file as modified, turning an
   engine bump into a line-ending diff nobody asked for. It is named and deferred; a site adds it in a commit
   that is only about endings.
+- **A tool that copies a lot must be narrow, dry-runnable, and counted.** `tools/papertrail-export.py`
+  builds an engine tree out of a deployment, and it read the deployment's legacy `engine/` directory for
+  `README.md`, `CONTRACT.md` and `docs/invariants.md` — copies that stopped being current the moment the pin
+  began shipping the real ones. Every export therefore reverted whatever this repository had gained:
+  `docs/invariants.md` 20,394 bytes at v0.9.15 and 17,508 at v0.9.16, `README.md` 11,793 then 11,476,
+  `CONTRACT.md` 10,071 then 9,867 — and the reverted files then looked like an engine change in every pinned
+  site. A pinned site never exports the engine's prose back; `--only` narrows a run to the paths a legacy fix
+  touched; `--dry-run` answers "what would this write?" and writes nothing; and `tools/check-export.py` counts
+  the files in the tree it builds (which is how 25 `__pycache__/*.pyc` riding along were found).
+- **Engine prose is authored where the engine is.** If a file is shipped by a pin, the copy in a site exists
+  because the pin put it there. Editing it in a site, or exporting it back from one, reverts the version that
+  was written where it belongs.
 - **Adoption is allowed only when the files match the claim.** `--adopt` writes the first pin for a site that
   already carries the engine; it refuses if an engine file genuinely differs, because the pin would then
   misdescribe the code beside it. `--take-engine` is the deliberate way through, keeping the site's copy as

@@ -38,6 +38,7 @@ CHECKS = [
     ("check-new-site", [PY, "tools/check-new-site.py"], "offline"),
     ("check-vendor", [PY, "tools/check-vendor.py"], "offline"),
     ("check-pin", [PY, "tools/check-pin.py"], "offline"),
+    ("check-export", [PY, "tools/check-export.py"], "offline"),
     ("check-corpus", [PY, "tools/check-corpus.py"], "offline"),
     ("check-endpoint-lock", [PY, "tools/check-endpoint-lock.py"], "offline"),
     ("check-wizard", [PY, "tools/check-wizard.py"], "offline"),

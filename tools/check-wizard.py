@@ -21,6 +21,7 @@ import io
 import json
 import os
 import shutil
+import tempfile
 import socket
 import subprocess
 import sys
@@ -310,9 +311,11 @@ def pt(clone, *argv, env=None, stdin=None):
 
 
 def main():
-    base = os.path.join(os.environ.get("TEMP") or "/tmp", "pt-wizard-check")
-    if os.path.isdir(base):
-        shutil.rmtree(base)
+    # Scratch belongs to the process that made it. This path used to be a fixed name, and two
+    # batteries on one machine — a deployment and a vendored site, run at the same time — both used
+    # it: one deleted the directory while the other was inside it, and the run died with WinError 145
+    # "The directory is not empty". The check was fine; it was just not alone.
+    base = tempfile.mkdtemp(prefix="pt-wizard-check-")
     clone = clone_engine(os.path.join(base, "engine"))
 
     srv = HTTPServer(("127.0.0.1", 0), Handler)

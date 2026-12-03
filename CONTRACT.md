@@ -96,7 +96,9 @@ change here is a rename protocol, not a refactor (see `docs/invariants.md`).
 | key / route | contents |
 |---|---|
 | `data.json` (KV) | the publish view: `meta` (site identity, from `site.json`), trackers with counts/`signalCounts`/`sourceMix`/`sharedWith`, inline recent events, `eventsFiles`, `recentEventsTotal` |
-| `data.json.prev` (KV) | the last good publish — the fallback `functions/data.json.js` answers with, and says it did (`X-Papertrail-Data: snapshot`) |
+| `data.json.prev` (KV) | the last good publish — the fallback `functions/data.json.js` answers with, and says it did (`X-Papertrail-Data: snapshot`, sent beside the older
+  `X-Peace-Paths-Data` name every existing reader already acts on — both names on every answer, so a
+  site moves to the new one when it likes and never in the middle of a rename) |
 | `events/<id>.json` (KV) | one tracker's history: `events` (capped by `archive_publish_rows`, carrying `shown` and the true `total`), `milestones`, `weeklyHistory` |
 | `health.json` (KV) | the run's own report: counts, feed failures, narrative/phase/translation/archive stats, `staleAfterHours`, `warnings`. **Written last, always.** |
 | `/s/<id>` | server-rendered history page: title, OG, canonical, `hreflang`, JSON-LD — all from payload `meta` |
