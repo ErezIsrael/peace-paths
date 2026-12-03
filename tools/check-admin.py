@@ -276,6 +276,10 @@ def main():
                            "auCountdownInterval", "/api/admin/auto-update") if t in html]
     ok("the picture of a scheduler is gone from the page, not merely hidden", not retired, str(retired))
 
+    ok("the page states the settings-file version from the report, and holds no version number of its own",
+       "s.schemaVersionSeen" in html and "s.schemaVersion" in html
+       and not re.search(r"schema_version\W{0,3}[:=]\W{0,2}1\b", html))
+
     # ── B. the knobs on the page are the engine's knobs ────────────────────────────────
     print("\nB. the knobs are the engine's, in the engine's ranges")
     kg = re.search(r"const KNOB_GROUPS = \{(.*?)\};", html, re.S)

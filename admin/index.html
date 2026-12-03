@@ -1773,6 +1773,7 @@ function renderStrip() {
         <div style="font-size:10px;color:#8b949e;text-transform:uppercase;margin-bottom:6px">this machine</div>
         <div style="font-size:11px">engine <b>${gesc(s.engineVersion)}</b></div>
         <div style="font-size:10px;color:#8b949e;margin-top:4px">${gesc(s.siteFile)}</div>
+        <div style="font-size:10px;color:#8b949e">site.json declares ${s.schemaVersionSeen == null ? 'no version' : 'v' + s.schemaVersionSeen}; this engine reads v${s.schemaVersion}</div>
         <div style="font-size:11px;margin-top:6px">${gesc(s.git ? s.git.note : '')}</div>
         <div style="font-size:11px;margin-top:6px">${localRun}</div>
       </div>

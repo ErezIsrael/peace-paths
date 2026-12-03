@@ -146,7 +146,11 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.3-a-report-leaves-nothing-behind"
+SCRIPT_VERSION = "3.14.4-a-version-key-that-is-read"
+# The shape of site.json this engine reads. A site file may declare its own; a number other than this
+# one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
+SITE_SCHEMA_VERSION = 1
+SITE_SCHEMA_SEEN = None
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1415,6 +1419,12 @@ SITE_FIELDS = {
                "note": "the engine's own numbers \u2014 how far a run reads back, how long the site "
                        "remembers, how patient it is at the AI endpoint. Every knob and its range is in "
                        "the table below it."},
+    "schema_version": {"kind": "int", "read_by": ["pipeline", "build"],
+                       "note": "which version of this file the site was written for. Optional, and read: "
+                               f"a number this engine does not know ({SITE_SCHEMA_VERSION} is the one it "
+                               "reads) is reported as a gap between the tool that wrote the file and the "
+                               "engine reading it \u2014 which is what a pinned copy of the engine needs "
+                               "to say out loud instead of silently ignoring fields it has never seen."},
 }
 
 
@@ -1431,6 +1441,25 @@ def load_site():
         return _SITE
     with open(SITE_FILE, "r", encoding="utf-8") as f:
         raw = json.load(f)
+
+    # A version key nothing reads is decoration, and `pt new` has been writing one for releases. Read it
+    # is the alternative: it is how a site.json written by a newer tool tells an older pinned copy of the
+    # engine that the file may hold fields that copy cannot see \u2014 the difference between a silent
+    # misread and a sentence naming the gap.
+    global SITE_SCHEMA_SEEN
+    SITE_SCHEMA_SEEN = None
+    ver = raw.get("schema_version")
+    if ver is not None:
+        if isinstance(ver, bool) or not isinstance(ver, int):
+            print(f"  \u26a0 site.json schema_version {ver!r} is not a number. This engine reads version "
+                  f"{SITE_SCHEMA_VERSION}; it cannot tell what else the file was written for.")
+        elif ver != SITE_SCHEMA_VERSION:
+            print(f"  \u26a0 site.json declares schema_version {ver}; this engine reads version "
+                  f"{SITE_SCHEMA_VERSION}. The file may carry keys this version does not read \u2014 if a "
+                  "newer tool wrote it, move the engine forward rather than editing the number down.")
+            SITE_SCHEMA_SEEN = ver
+        else:
+            SITE_SCHEMA_SEEN = ver
 
     site = {"slug": "", "name": {}, "tagline": {}, "base_url": "", "language_names": {},
             "languages": [], "default_language": ""}
@@ -1584,6 +1613,8 @@ def settings_report():
             run_report = {"file": report_file, "unreadable": True}
     return {
         "engineVersion": SCRIPT_VERSION,
+        "schemaVersion": SITE_SCHEMA_VERSION,
+        "schemaVersionSeen": SITE_SCHEMA_SEEN,
         "siteFile": SITE_FILE,
         "siteFileExists": os.path.exists(SITE_FILE),
         "problem": problem,

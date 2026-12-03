@@ -155,6 +155,55 @@ def main():
            "--settings" in src and "SITE_FIELDS" not in src and "TUNABLES" not in src,
            "pt.py mentions the engine's tables" if "TUNABLES" in src else "")
 
+        print("\nthe version key a scaffolded site arrives with is a key the engine reads")
+
+        def settings_of(site_obj):
+            d = tempfile.mkdtemp(prefix="pt-schema-")
+            with open(os.path.join(d, "site.json"), "w", encoding="utf-8") as fh:
+                json.dump(site_obj, fh)
+            env = dict(os.environ)
+            env["PT_SITE_DIR"] = d
+            env["PT_DOTENV"] = "off"          # the answer must not depend on this checkout's .env
+            out = os.path.join(d, "report.json")
+            p = subprocess.run([sys.executable, os.path.join(ROOT, "ai-analyze-prod.py"),
+                                "--settings", "--settings-out", out], capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", cwd=ROOT, env=env)
+            rep = {}
+            try:
+                with open(out, encoding="utf-8") as fh:
+                    rep = json.load(fh)
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(d, ignore_errors=True)
+            return p, rep
+
+        base = {"slug": "ptcheck-verkey", "name": {"en": "Version probe"},
+                "base_url": "https://ptcheck-verkey.example", "languages": ["en"],
+                "default_language": "en"}
+        _p, rep = settings_of(dict(base, schema_version=1, not_a_key_at_all=1))
+        ok("the version key `pt new` writes is not reported as a key nothing reads",
+           "schema_version" not in json.dumps(rep.get("unknownKeys") or []),
+           json.dumps(rep.get("unknownKeys")))
+        ok("while a key that genuinely is unknown still is reported",
+           "not_a_key_at_all" in (rep.get("unknownKeys") or []), json.dumps(rep.get("unknownKeys")))
+        _p, rep = settings_of(dict(base, schema_version=2))
+        ok("a file written for a newer schema is named as a gap, quoting both versions",
+           any("schema_version 2" in v and "version 1" in v for v in rep.get("verdicts") or []),
+           json.dumps([v for v in rep.get("verdicts") or [] if "schema_version" in v])[:220])
+        ok("the report carries the version this engine reads and the version the file declared",
+           rep.get("schemaVersion") == 1 and rep.get("schemaVersionSeen") == 2,
+           f"engine reads {rep.get('schemaVersion')}, file said {rep.get('schemaVersionSeen')}")
+        _p, rep = settings_of(dict(base, schema_version="one"))
+        ok("a version that is not a number is answered as not a number, not as version 0",
+           any("not a number" in v for v in rep.get("verdicts") or []),
+           json.dumps([v for v in rep.get("verdicts") or [] if "schema_version" in v])[:220])
+        _p, rep = settings_of(base)
+        ok("a site file with no version key is read as it always was, with no complaint",
+           not any("schema_version" in v for v in rep.get("verdicts") or [])
+           and rep.get("schemaVersionSeen") is None, json.dumps(rep.get("verdicts"))[:200])
+        ok("the version the scaffolding writes is the version the engine reads",
+           '"schema_version": 1' in src, "pt.py writes 1")
+
         print("\n`pt build` assembles one site's tree, and no one else's")
         b = run("build", "--site", SLUG)
         tree = os.path.join(ROOT, "sites", SLUG, "public")

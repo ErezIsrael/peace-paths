@@ -485,12 +485,18 @@ its default, its accepted range, its effective value and whether this site set i
 last run's report, and where a site's payload/state/locks/corpus live. A report is a question, not a
 run: it creates no `staging/`, `.locks/` or `.state/` in a site directory.
 
+A site file may declare `schema_version` (`pt new` writes it). It is **read**, not decorative: a number
+this engine does not know is reported as what it is — a file written by a newer tool, being read by an
+older pinned copy of the engine, possibly holding keys that copy cannot see. A file with no version key
+is read exactly as it always was, with no complaint.
+
 `admin/`'s **General** page is built entirely out of that report plus the update server's unit files.
 It holds no field list, no knob list and no range of its own — the engine's `SITE_FIELDS` table names
 the identity fields and says which code reads each one, and `TUNABLES` supplies every number. The page
 covers what the old "Auto-Update" tab only pictured: that tab's endpoint answered a hardcoded "off",
 its interval boxes were read by nothing, and its "Deploy live" toggle had not been true since the
-updates moved to the AI server.
+updates moved to the AI server. What the engine ships is the report and the endpoints; the panel that
+renders them belongs to a site, and a generic one is PLAN M6.
 
 **Writing settings.** The proposal is handed to the engine in a throwaway site directory first. If the
 engine reports anything it cannot use, the write is refused and the file on disk is untouched; the
