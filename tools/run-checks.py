@@ -52,6 +52,21 @@ CHECKS = [
 MARK = ("PASS", "FAIL", "SKIP")
 
 
+def parts_skipped(out):
+    """How many things a check said it skipped, inside a run that ended in PASS.
+
+    A checker that declines part of its own work is honest in its own output and invisible in this
+    summary: "14 passed" reads the same whether 14 checks measured everything or one of them measured
+    nothing because the fixture it needs is not here. So the count is carried up and reported.
+    """
+    n = 0
+    for line in out.splitlines():
+        s = line.strip()
+        if s.startswith("[skip]") or s.lower().startswith("skip"):
+            n += 1
+    return n
+
+
 def tally(line):
     upper = line.upper()
     for m in MARK:
@@ -74,6 +89,7 @@ def main():
 
     failures, skipped, rows = 0, 0, []
     missing_tools = []
+    partial = {}
     for name, cmd, kind in CHECKS:
         if args.only and args.only != name:
             continue
@@ -108,6 +124,10 @@ def main():
             tail = [l for l in lines if "FAIL" in l.upper()][:3]
             detail = "; ".join(tail) or detail
         rows.append((name, verdict, detail))
+        if verdict == "PASS":
+            nskip = parts_skipped(out)
+            if nskip:
+                partial[name] = nskip
         print(f"  {verdict:4}  {name:34} {detail[:110]}", flush=True)
 
     if args.only:
@@ -118,6 +138,10 @@ def main():
     if missing_tools:
         print(f"  ⚠ {len(missing_tools)} of those skips is a missing tool, not a choice: "
               f"{', '.join(missing_tools)}")
+    if partial:
+        print(f"  ⚠ {len(partial)} passing check(s) skipped part of themselves: "
+              + ", ".join(f"{k} ({v})" for k, v in partial.items())
+              + " — each says why in its own output; read that before believing the green row")
     return failures
 
 
