@@ -449,9 +449,13 @@ def refresh_start_here(dest, new_tag, old_tag, src, old_ref):
                  + "; ".join(h[3:] for h, _ in kept) if kept else
                  " — the page is generated, so notes you want kept belong in a section of your own"))
     io.open(p + ".new", "w", encoding="utf-8").write(new_text)
-    return ("START-HERE.md NOT overwritten — it carries no generated-marker, so this tool cannot tell its "
-            "own prose from a human's. START-HERE.new holds the page for the new pin: read the difference "
-            "and replace it yourself")
+    # Name the file that was actually written. The convention elsewhere in this tool is <file>.new, so
+    # the real name is START-HERE.md.new; a message that says START-HERE.new sends an operator to look
+    # for a file that does not exist, which is how "the tool wrote it somewhere" becomes a search.
+    wrote = os.path.basename(p) + ".new"
+    return ("START-HERE.md NOT overwritten — it carries no generated-marker, so this tool cannot "
+            "tell its own prose from a human's. " + wrote + " holds the page for the new pin: "
+            "read the difference and replace it yourself")
 
 
 def main():

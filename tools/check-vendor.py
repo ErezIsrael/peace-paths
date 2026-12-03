@@ -218,6 +218,10 @@ def main():
            os.path.exists(sh_p + ".new")
            and f"engine pinned at   {t_new}" in io.open(sh_p + ".new", encoding="utf-8").read(),
            "START-HERE.new carries the generated page for the new pin")
+        ok("and the sentence about it names the file it actually wrote, not a name close to it",
+           os.path.basename(sh_p) + ".new" in third_out and os.path.exists(sh_p + ".new"),
+           next((l.strip()[:175] for l in third_out.splitlines() if "NOT overwritten" in l),
+                "the tool said nothing"))
 
         lock = json.load(io.open(lock_p, encoding="utf-8"))
         ok("the pin still says what was asked for after all of that",
