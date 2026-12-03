@@ -37,6 +37,7 @@ CHECKS = [
     ("check-pt", [PY, "tools/check-pt.py"], "offline"),
     ("check-new-site", [PY, "tools/check-new-site.py"], "offline"),
     ("check-vendor", [PY, "tools/check-vendor.py"], "offline"),
+    ("check-pin", [PY, "tools/check-pin.py"], "offline"),
     ("check-corpus", [PY, "tools/check-corpus.py"], "offline"),
     ("check-endpoint-lock", [PY, "tools/check-endpoint-lock.py"], "offline"),
     ("check-wizard", [PY, "tools/check-wizard.py"], "offline"),
@@ -90,6 +91,7 @@ def main():
 
     failures, skipped, rows = 0, 0, []
     missing_tools = []
+    not_shipped = []
     partial = {}
     for name, cmd, kind in CHECKS:
         if args.only and args.only != name:
@@ -97,6 +99,18 @@ def main():
         if kind != "offline" and not args.live:
             skipped += 1
             rows.append((name, "SKIP", f"{kind} check — pass --live to run it"))
+            continue
+        # A check that belongs to a file this tree does not ship is not a failure and not a pass: a
+        # site repository carries the engine's battery list but not a deployment's own tooling (no
+        # admin panel, so no check-admin). Saying "missing" is the only honest answer, and the summary
+        # counts it separately from a missing binary so the two cannot be confused.
+        script = next((a for a in cmd[1:] if a.endswith(".py") and a.replace(os.sep, "/").startswith("tools/")),
+                      None)
+        if script and not os.path.exists(os.path.join(ROOT, script.replace("/", os.sep))):
+            skipped += 1
+            not_shipped.append(name)
+            rows.append((name, "SKIP", f"this tree does not ship {script} — that check has nothing to measure here"))
+            print(f"  SKIP  {name:34} {rows[-1][2]}", flush=True)
             continue
         try:
             proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
@@ -139,6 +153,9 @@ def main():
     if missing_tools:
         print(f"  ⚠ {len(missing_tools)} of those skips is a missing tool, not a choice: "
               f"{', '.join(missing_tools)}")
+    if not_shipped:
+        print(f"  ℹ {len(not_shipped)} check(s) are a deployment's own tooling and are not in this tree: "
+              f"{', '.join(not_shipped)}")
     if partial:
         print(f"  ⚠ {len(partial)} passing check(s) skipped part of themselves: "
               + ", ".join(f"{k} ({v})" for k, v in partial.items())

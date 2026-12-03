@@ -663,17 +663,15 @@ def adopt(args, dest):
               '`cmd //c del "\\\\.\\<absolute path>"`.')
     unread, keys = report_unread(dest, pin["tag"], os.path.join(dest, ".env"))
     sh_p = os.path.join(dest, "START-HERE.md")
+    src_of_engine = args.engine or (ROOT if is_engine(ROOT) else None)
     if not os.path.exists(sh_p):
-        langs = ["en"]
-        try:
-            langs = list((json.load(io.open(os.path.join(dest, "site.json"), encoding="utf-8"))
-                          .get("languages") or ["en"]))
-        except (OSError, ValueError):
-            pass
-        io.open(sh_p, "w", encoding="utf-8").write(
-            start_here(os.path.basename(dest), os.path.basename(dest), "(unset)", pin["tag"], langs,
-                       [], [], unread, len(keys)))
-        print("  START-HERE.md written for this pin")
+        # Generated from the site's own site.json, the same way a pin bump regenerates it. Using the
+        # directory name instead would write a page about a site called "peace-paths" with base_url
+        # "(unset)" for a deployment whose real name is Peace Paths at a real domain — a generated page
+        # that misdescribes the site is the failure this tool has already been burned by once.
+        print("  " + refresh_start_here(dest, pin["tag"], pin["tag"],
+                                       os.path.abspath(src_of_engine) if src_of_engine else None,
+                                       pin["commit"]))
     else:
         print("  START-HERE.md left as this repository wrote it; the pin answer above is what it should "
               "say if you want it regenerated")

@@ -1,0 +1,1 @@
+The engine ships no corpus. The fixtures that make the checkers bite belong to a site: they are that site's own published archive, captured on a date, with the fold-pairs and no-fold pairs named beside them. A site repo keeps them next to its config; the engine's checkers skip loudly when they are absent, so nothing passes that has not been measured.
