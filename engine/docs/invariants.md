@@ -117,6 +117,19 @@ implied.
   section G, which asserts the local payload is not touched.
 - **A holder that has gone quiet is dead, not busy**, and the takeover names it. Enforced:
   `check-endpoint-lock`, section C.
+- **Every lock asks whether that process is running, not whether the file is fresh.** A heartbeat stops
+  when a process dies, so an old heartbeat cannot distinguish a slow run from a dead one, and a fresh
+  heartbeat cannot distinguish a live run from a run interrupted minutes earlier. The endpoint queue
+  measures silence; liveness is answered with the pid. A site's own update lock does the same: a fast run
+  takes a lock whose holder has exited immediately, naming the pid, the stage it never came back from and
+  the heartbeat age, with the stale window kept as the fallback for a lock with no pid to ask. `--status`
+  answers about the process — gone, stale-but-alive, active, or "liveness could not be checked" — and a
+  lock holding no pid says so instead of guessing. Measured on the update server: a `Type=oneshot` update
+  unit restarted mid-run left a lock pointing at an exited pid, the next run printed "Another fast update
+  running (pid …) — waiting" for the full ten-minute window, and `--status` called that lock "active". A
+  service restart on an update unit is therefore not how you trigger an update. Enforced:
+  `check-endpoint-lock` sections J and K (dead holder taken over and named, live holder waited for and
+  reported active, pid-less lock cannot claim liveness).
 - **health.json describes the last run, not the last publish.** That sentence is only safe because
   `published` and `stillPublishedAt` make the difference readable.
 
@@ -184,3 +197,12 @@ implied.
   the assertions about it in the same commit.
 - **A check that races the page or pins a number the pipeline is designed to change is a bug in the
   check.** Wait for the render; assert relationships, not counts.
+- **A check that runs the pipeline points it at a scratch site**, with `PT_SITE_DIR` and `PT_DOTENV=off`,
+  so it cannot write a live deployment's lock, state, corpus or run report. The scratch site is given the
+  two files the pipeline dies without (`categories.json`, `rss-feeds.json`) and a feed on a port nothing
+  listens on: enough to reach the question under test quickly, nothing to fetch. A check whose fixture
+  reads this deployment's 72 feeds is slow, network-dependent and no more informative.
+- **A check that asks whether a process is running excludes itself.** `pgrep -f '<the very command line
+  you are about to run>'` matches its own probe, and a poll loop built on it reports "still running"
+  forever. Ask the thing being asked about instead: the lock's `--status`, the unit's state, the run
+  report's timestamp.

@@ -309,3 +309,23 @@ Not intentions — numbers that made a planned item wrong, recorded so nobody re
 - **Milestone depth is shallower than it looks.** The report list is the pipeline's window (8 days),
   the milestone timeline a few weeks, the weekly review eleven — and nothing on the page said so.
   Depth is now stated where the reader meets it, and `eventsFiles`/`recentEventsTotal` carry the rest.
+- **A settings page holds no rules of its own** (M6's first face: the admin General tab, engine 3.14.3).
+  Fields come from the engine's `SITE_FIELDS`, knobs/ranges/defaults/effective values from its
+  `TUNABLES`, rejections in the engine's own sentence. The `Auto-Update` tab it replaced was a picture of
+  a scheduler: its interval boxes were read by nothing, and "Deploy live" stopped meaning anything when
+  updates moved to the update server. A panel in a distributed system says which machine each fact belongs
+  to — this machine, the update server, what readers get.
+- **A schedule change is surgical or it is not allowed.** Only the five `[Timer]` keys the panel owns may
+  be edited; expressions are validated with `systemd-analyze calendar` on the server, the unit is backed
+  up, written, restarted, verified by next-elapse, and restored if the timer comes back dead. Read-only
+  dry runs are the default path; nothing is sent unless the diff is understood.
+- **Reading a site's settings must leave the site alone** — `--settings` and `--status` were creating
+  `staging/`, `.locks/` and `.state/`. A question is not a run.
+- **`schema_version` is a promise between a tool and a version.** `pt new` writes it, so the engine must
+  read it: a pinned copy that is older than the file can say the file may carry keys it cannot see. A
+  version is a fact to read, not a number to edit down.
+- **Busy is a claim about a process, and that applies to every lock** (engine 3.14.5). The endpoint queue
+  learned it in 3.14.2; the site's own lock had never been asked, and reported a dead pid as an active run
+  for ten minutes on the update server. `--status` now answers gone / stale-but-alive / active / cannot
+  tell, and a fast run takes a dead holder's lock at once. Operationally: `restart` on a `Type=oneshot`
+  update unit interrupts the run and leaves exactly that behind — read `--status`, then `start`.

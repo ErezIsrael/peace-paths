@@ -255,6 +255,15 @@ The updates run as **user-level systemd timers** on the AI server (`erez@<AI_SER
 
 ### Managing the services
 
+Two rules learned the hard way (audit 48):
+
+- **`restart` on a `peace-paths-*.service` interrupts the update in flight.** These units are
+  `Type=oneshot`: restarting one kills the run and leaves a site lock whose pid has already exited.
+  Restarting the **timers** is safe. To run an update now, read `--status` then use `start`.
+- **A remote `pgrep -f 'ai-analyze-prod.py --fast'` matches its own SSH command line**, so a poll loop
+  built on it reports "still running" forever. Ask for the lock (`--status`), the unit state
+  (`systemctl --user is-active`), or the run report timestamp instead.
+
 ```bash
 # Check timer status
 ssh erez@<AI_SERVER_IP> "systemctl --user list-timers --all | grep peace"
@@ -265,6 +274,9 @@ ssh erez@<AI_SERVER_IP> "journalctl --user -u peace-paths-daily.service --since 
 
 # Check lock/status
 ssh erez@<AI_SERVER_IP> "python3 ~/peace-paths/ai-analyze-prod.py --status"
+
+# Trigger one update now (read --status first; --status creates nothing)
+ssh erez@<AI_SERVER_IP> "cd ~/peace-paths && timeout 30 systemctl --user start --no-block peace-paths-fast.service"
 
 # Restart timers after editing unit files
 ssh erez@<AI_SERVER_IP> "systemctl --user daemon-reload && systemctl --user restart peace-paths-fast.timer peace-paths-daily.timer"
