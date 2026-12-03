@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.9.4';
+const APP_VERSION = 'v0.9.5';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -37,12 +37,18 @@ let translations = {};
 // round-trips in front of the first contentful paint.
 const _translationsReq = fetch('./translations.json')
   .then(r => (r.ok ? r.json() : null)).catch(() => null);
-// The Pages Function adds X-Peace-Paths-Data: kv | snapshot. Only the function knows
-// whether it had to rescue the publish, and the payload cannot say that about itself.
+// The Pages Function says which copy answered, under two header names: the one the engine's CONTRACT
+// declares (`X-Papertrail-Data`) and the older one this site has always read (`X-Peace-Paths-Data`). Both
+// are sent on every answer, so read the new one and fall back — this page works whether the Functions in
+// front of it are the pair or the old single name. Only the function knows whether it had to rescue the
+// publish, and the payload cannot say that about itself.
+function servedFromHeader(r) {
+  return r.headers.get('X-Papertrail-Data') || r.headers.get('X-Peace-Paths-Data') || 'kv';
+}
 const _dataReq = fetch('./data.json').then(async r => {
   if (!r.ok) return null;
   const payload = await r.json();
-  return { payload, servedFrom: r.headers.get('X-Peace-Paths-Data') || 'kv' };
+  return { payload, servedFrom: servedFromHeader(r) };
 }).catch(() => null);
 // The pipeline's run report. A missing report is treated as "no evidence", never as
 // good news — the banner then falls back to the payload's own timestamp.
@@ -1582,7 +1588,7 @@ setInterval(async () => {
     const res = await fetch('./data.json', { cache: 'no-store' });
     if (res.ok) {
       const fresh = await res.json();
-      dataServedFrom = res.headers.get('X-Peace-Paths-Data') || 'kv';
+      dataServedFrom = servedFromHeader(res);
       if (fresh.lastUpdated !== data.lastUpdated) {
         data = fresh;
         applySiteMeta();
