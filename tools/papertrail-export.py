@@ -45,6 +45,7 @@ ENGINE_DIRS = ["functions", "tools"]           # minus the EXCLUDE entries below
 EXCLUDE = {
     ".gitattributes": "generated into the engine tree, never copied from a deployment",
     "tools/papertrail-export.py": "it builds an engine tree out of a deployment repository; inside the engine repository it would have nothing to export",
+    "tools/check-export.py": "it measures that tool. An engine checkout has no export tool in it, so the check could only skip — and a check that can only skip is noise in someone else's battery",
     "tools/build-og.py": "draws this site's social card: its brand, its colours, its source count",
     "tools/build-fonts.py": "subsets the fonts this site chose; a site picks its own typefaces",
     "engine/docs/m2-cutover.md": "one deployment's Cloudflare runbook, with its project name in it",
@@ -315,21 +316,68 @@ def write_gitattributes(path):
             fh.write(line + chr(10))
 
 
+def _ignore_copy(dirpath, names):
+    """copytree helper: never carry a site's runtime state into an engine tree."""
+    return [n for n in names if n in ("__pycache__", ".locks", ".state")]
+
+
 def copy_to(src_rel, dest_root):
     target = os.path.join(dest_root, src_rel)
+    if not _gate(target):
+        return None
     os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.copyfile(os.path.join(ROOT, src_rel), target)
     return target
 
 
 def copy_text(dest, text):
+    if not _gate(dest):
+        return
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     io.open(dest, "w", encoding="utf-8", newline="").write(text)
 
 
 def write(dest, text):
+    if not _gate(dest):
+        return
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     io.open(dest, "w", encoding="utf-8", newline="").write(text)
+
+
+# ── what this run is allowed to write ────────────────────────────────────────────
+# Every write in this tool goes through one gate, because the tool's danger is not any
+# single path: it copies a lot, and "a lot" silently reverts whatever the engine
+# repository gained since the last export. Measured: an export run for a two-line tool
+# fix also rewrote README.md, CONTRACT.md and docs/invariants.md out of the deployment's
+# legacy `engine/` directory — copies that stopped being current the day the pin started
+# shipping the real files — and the tag that followed carried three reverted files into
+# every pinned site, where they read like an engine change (README 11,793 bytes at
+# v0.9.15 and 11,476 at v0.9.16; docs/invariants.md 20,394 then 17,508).
+DEST = None
+POLICY = {"dry": False, "only": None, "pinned": False}
+BLOCKED_DEST = set()
+WRITTEN, NOT_DONE = [], []
+
+
+def _rel_of(dest_path):
+    return os.path.relpath(dest_path, DEST).replace("\\", "/") if DEST else dest_path
+
+
+def _gate(dest_path):
+    rel = _rel_of(dest_path)
+    if rel in BLOCKED_DEST:
+        NOT_DONE.append((rel, "the engine's own prose, and this site holds a copy of it only because "
+                              "the pin put it here. Writing it back would revert prose the engine "
+                              "repository wrote after the last export."))
+        return False
+    if POLICY["only"] is not None and rel not in POLICY["only"]:
+        NOT_DONE.append((rel, "not among the paths this run was asked to export"))
+        return False
+    if POLICY["dry"]:
+        NOT_DONE.append((rel, "would be written — this is a dry run"))
+        return False
+    WRITTEN.append(rel)
+    return True
 
 
 def substitute_shell(text, pairs, label, problems):
@@ -374,6 +422,12 @@ def main():
                     help="wipe the destination first (default: keep local config and runtime state)")
     ap.add_argument("--fixtures", choices=("none", "real"), default="none",
                     help="real: copy this site's corpus too (development only — the engine ships none)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="answer 'what would this write?' and write nothing — that question is what a "
+                         "check can ask without a check being allowed to rewrite a live repository")
+    ap.add_argument("--only", action="append", default=[], metavar="PATH",
+                    help="export just these paths (repeatable, comma-separated ok). A legacy fix to one "
+                         "or two engine files should not be an excuse to rewrite 60 of them.")
     a = ap.parse_args()
 
     dest = os.path.abspath(a.dest)
@@ -381,9 +435,31 @@ def main():
         raise SystemExit("--dest is this repository")
     problems = []
 
+    global DEST
+    DEST = dest
+    POLICY["dry"] = a.dry_run
+    only = sorted({p.strip().replace("\\", "/") for arg in a.only for p in arg.split(",") if p.strip()})
+    POLICY["only"] = only or None
+    POLICY["pinned"] = os.path.exists(os.path.join(ROOT, "ENGINE.lock"))
+    if POLICY["pinned"]:
+        # The three files the docs loop used to copy are the engine's own prose. A pinned site has
+        # copies of them because the pin put them there; they are not a source.
+        BLOCKED_DEST.update({"CONTRACT.md", "docs/invariants.md", "README.md"})
+    legacy_engine = []
+    if os.path.isdir(os.path.join(ROOT, "engine")):
+        for base, _d, ns in os.walk(os.path.join(ROOT, "engine")):
+            for n in ns:
+                legacy_engine.append(os.path.relpath(os.path.join(base, n), ROOT).replace("\\", "/"))
+    if POLICY["pinned"] and legacy_engine:
+        print(f"  legacy `engine/` directory here ({len(legacy_engine)} file(s): "
+              f"{', '.join(sorted(legacy_engine)[:6])}) — NOT read. A pinned site receives these files "
+              "from the pin, so the copies in that directory are as old as the last export that touched "
+              "them; delete the directory. (Before this rule they were the export's docs source, which "
+              "is how engine prose got reverted.)")
+
     kept = []
     if os.path.isdir(dest):
-        if a.clean:
+        if a.clean and not POLICY["dry"]:
             wipe_except_history(dest)
         else:
             # A re-export must not wipe the local config of a checkout that has been used: site.json,
@@ -397,7 +473,7 @@ def main():
 
     copied, changed, skipped = [], [], []
     for name in ENGINE_FILES:
-        shutil.copyfile(os.path.join(ROOT, name), os.path.join(dest, name))
+        copy_to(name, dest)
         copied.append(name)
 
     for rel in ENGINE_LOOSE:
@@ -405,8 +481,14 @@ def main():
         copied.append(rel)
 
     for d in ENGINE_DIRS:
-        for base, _dirs, names in os.walk(os.path.join(ROOT, d)):
+        for base, dirs, names in os.walk(os.path.join(ROOT, d)):
+            # A compiled cache is a machine's, not a repository's: 25 .pyc files rode into the engine
+            # tree before this line existed, which check-export noticed by counting what was in the tree
+            # it built rather than trusting what the tool said it copied.
+            dirs[:] = [x for x in dirs if x != "__pycache__" and not x.startswith(".")]
             for n in names:
+                if n.endswith((".pyc", ".pyo")):
+                    continue
                 rel = os.path.relpath(os.path.join(base, n), ROOT).replace("\\", "/")
                 if rel in EXCLUDE:
                     skipped.append(rel)
@@ -441,8 +523,7 @@ def main():
         "Sitemap: {{BASE_URL}}/sitemap.xml",
         "",
     ]
-    io.open(os.path.join(dest, "app", "robots.txt"), "w", encoding="utf-8", newline="").write(
-        chr(10).join(robots_lines))
+    write(os.path.join(dest, "app", "robots.txt"), chr(10).join(robots_lines))
     changed.append("app/robots.txt -> the Sitemap line is {{BASE_URL}}, not one site's domain")
 
     idx = substitute_shell(load("app/index.html").read(), INDEX_MARKERS + TAIL_MARKERS,
@@ -492,8 +573,11 @@ def main():
             copied.append(target)
 
     if a.fixtures == "real":
-        shutil.copytree(os.path.join(ROOT, "tests"), os.path.join(dest, "tests"))
-        changed.append("tests/fixtures copied — real corpus, do not publish this")
+        if POLICY["dry"] or (POLICY["only"] is not None and "tests" not in POLICY["only"]):
+            NOT_DONE.append(("tests/", "the real corpus, and this run was a dry run or a narrow one"))
+        else:
+            shutil.copytree(os.path.join(ROOT, "tests"), os.path.join(dest, "tests"), ignore=_ignore_copy)
+            changed.append("tests/fixtures copied — real corpus, do not publish this")
     else:
         write(os.path.join(dest, "tests", "fixtures", "README.md"),
               "The engine ships no corpus. The fixtures that make the checkers bite belong to a site: "
@@ -502,17 +586,38 @@ def main():
               "checkers skip loudly when they are absent, so nothing passes that has not been measured.\n")
         skipped.append("tests/fixtures/*")
 
-    fixed = normalise_line_endings(dest)
-    write_gitattributes(os.path.join(dest, ".gitattributes"))
-    if fixed:
-        changed.append(f"{fixed} file(s) rewritten with LF endings (the deployment repository holds CRLF)")
-    copied.append(".gitattributes")
+    # A whole-tree rewrite is exactly what a narrow export must not do: `--only tools/check-x.py` that
+    # also renormalises every file in the engine tree is a second, unasked-for change in one commit.
+    if POLICY["dry"] or POLICY["only"] is not None:
+        NOT_DONE.append(("the whole tree (line endings) and .gitattributes",
+                         "this run was a dry run or a narrow one"))
+    else:
+        fixed = normalise_line_endings(dest)
+        write_gitattributes(os.path.join(dest, ".gitattributes"))
+        if fixed:
+            changed.append(f"{fixed} file(s) rewritten with LF endings (the deployment repository holds CRLF)")
+        copied.append(".gitattributes")
     print(f"engine tree at {dest}")
     if kept:
         print("  kept the checkout's own local files: " + ", ".join(kept))
-    print(f"  {len(copied)} files copied, {len(changed)} transformed, {len(skipped)} left behind\n")
+    if POLICY["dry"]:
+        print(f"  DRY RUN — nothing was written. {len(NOT_DONE)} file(s) would have been touched.")
+    elif POLICY["only"] is not None:
+        print(f"  narrow export (--only): {len(WRITTEN)} path(s) written, "
+              f"{len(NOT_DONE)} of the usual export left alone this time")
+    else:
+        print(f"  {len(copied)} files copied, {len(changed)} transformed, {len(skipped)} left behind")
+    print()
     for line in changed:
         print(f"  changed  {line}")
+    if WRITTEN and (POLICY["only"] is not None or POLICY["dry"]):
+        print()
+        for rel in sorted(WRITTEN):
+            print(f"  written  {rel}")
+    if BLOCKED_DEST:
+        print("\n  never exported from a pinned site — these belong to the engine repository:")
+        for rel in sorted(BLOCKED_DEST):
+            print(f"  blocked  {rel}")
     print()
     for name, why in sorted(EXCLUDE.items()):
         print(f"  stays    {name:34} {why}")
