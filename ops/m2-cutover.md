@@ -1,3 +1,5 @@
+Note added 2026-12-03: this runbook belongs to the Peace Paths deployment, not to the engine. It sat in `engine/docs/` from the pre-split layout; that directory used to be the export tool's docs source, which is how three engine files in `papertrail` got reverted at v0.9.16. It moved here, a site-owned path, and `engine/` is gone.
+
 # M2 — the cutover runbook
 
 What M2 does: this site moves from the repository root to `sites/peace/`, and the Pages project
