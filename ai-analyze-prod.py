@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.4-a-version-key-that-is-read"
+SCRIPT_VERSION = "3.14.5-a-lock-that-asks-whether-the-process-is-alive"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -2155,6 +2155,25 @@ def _heartbeat_thread(pid, mode, stages, interval=LOCK_HEARTBEAT_INTERVAL):
     return t
 
 
+def _lock_holder_state(lock_data):
+    """Whether the process that wrote this lock is still running.
+
+    "Busy" and "gone" are different claims and the lock file cannot tell them apart: it holds a pid and a
+    heartbeat, and a run killed by a service restart stops updating its heartbeat while its pid is already
+    dead. The endpoint queue learned this in 3.14.2; the site's own lock had not, so a killed run blocked
+    the next one for the full stale window while `--status` printed "✓ active". Returns
+    (alive|None, pid, stage, seconds_since_heartbeat); None means there is no pid available to ask.
+    """
+    pid = lock_data.get("pid")
+    hb = float(lock_data.get("heartbeat_at", 0) or 0)
+    age = int(time.time() - hb) if hb else -1
+    try:
+        pid_i = int(pid)
+    except (TypeError, ValueError):
+        return None, pid, lock_data.get("stage", "?"), age
+    return _pid_alive(pid_i), pid_i, lock_data.get("stage", "?"), age
+
+
 def acquire_lock(mode):
     """Acquire exclusive lock. For 'daily' mode, takes the lock immediately.
     For 'fast' mode, waits if daily holds the lock (up to LOCK_FAST_MAX_WAIT).
@@ -2171,8 +2190,13 @@ def acquire_lock(mode):
                 existing_pid = existing.get("pid")
                 existing_mode = existing.get("mode", "unknown")
                 last_hb = existing.get("heartbeat_at", 0)
+                alive, _pid_i, _stage, age = _lock_holder_state(existing)
                 # If existing lock is stale or from a fast run, take it
-                if last_hb and (time.time() - last_hb) > LOCK_STALE_THRESHOLD:
+                if alive is False:
+                    print(f"  🔓 the lock holder's process is gone (pid {existing_pid}, mode "
+                          f"{existing_mode}, it was at stage '{existing.get('stage', '?')}', last "
+                          f"heartbeat {age}s ago) — nothing is running, daily takes the lock")
+                elif last_hb and (time.time() - last_hb) > LOCK_STALE_THRESHOLD:
                     print(f"  🔓 Found stale lock (pid {existing_pid}, mode {existing_mode}, {int(time.time()-last_hb)}s old) — taking over")
                 elif existing_mode == "fast":
                     print(f"  🔓 Fast lock detected (pid {existing_pid}) — daily takes priority")
@@ -2201,7 +2225,16 @@ def acquire_lock(mode):
                 holder_pid = lock_data.get("pid", "?")
                 stage = lock_data.get("stage", "?")
                 last_hb = lock_data.get("heartbeat_at", 0)
-                
+
+                alive, _pid_i, _stage, age = _lock_holder_state(lock_data)
+                if alive is False:
+                    print(f"  🔓 the lock holder's process is gone (pid {holder_pid}, mode "
+                          f"{holder_mode}, it was at stage '{stage}', last heartbeat {age}s ago) — "
+                          "nothing is running here, so the lock is taken without waiting out the stale "
+                          "window. A run interrupted by a service restart leaves exactly this behind.")
+                    _write_heartbeat(pid, "fast", "started")
+                    return True
+
                 # Check for stale lock
                 if last_hb and (time.time() - last_hb) > LOCK_STALE_THRESHOLD:
                     print(f"  🔓 Stale lock detected (pid {holder_pid}, mode {holder_mode}, stage '{stage}', {int(time.time()-last_hb)}s since heartbeat) — taking over")
@@ -2214,13 +2247,15 @@ def acquire_lock(mode):
                     time.sleep(LOCK_FAST_POLL_INTERVAL)
                     waited += LOCK_FAST_POLL_INTERVAL
                 elif holder_mode == "fast":
-                    # Another fast holds the lock — check if stale
+                    # Another fast holds the lock — check if stale. The stale window stays as the fallback
+                    # for a lock with no pid to ask; when the process answers, waiting is correct.
                     if last_hb and (time.time() - last_hb) > LOCK_STALE_THRESHOLD:
                         print(f"  🔓 Stale fast lock (pid {holder_pid}) — taking over")
                         _write_heartbeat(pid, "fast", "started")
                         return True
                     else:
-                        print(f"  ⏳ Another fast update running (pid {holder_pid}) — waiting")
+                        print(f"  ⏳ Another fast update running (pid {holder_pid}, stage '{stage}', "
+                              f"{age}s since its last heartbeat) — waiting")
                         time.sleep(LOCK_FAST_POLL_INTERVAL)
                         waited += LOCK_FAST_POLL_INTERVAL
                 else:
@@ -7217,8 +7252,19 @@ def main():
             with open(LOCK_FILE, "r", encoding="utf-8") as f:
                 lock_data = json.load(f)
             age = int(time.time() - lock_data.get("heartbeat_at", 0))
-            stale = "⚠️ STALE" if age > LOCK_STALE_THRESHOLD else "✓ active"
-            print(f"Lock: {lock_data.get('mode','?')} | PID: {lock_data.get('pid','?')} | Stage: {lock_data.get('stage','?')} | Last heartbeat: {age}s ago {stale}")
+            alive, _pid_i, _stage, _age = _lock_holder_state(lock_data)
+            if alive is False:
+                state = ("⚠️ the process behind this lock is GONE — nothing is running. The next run "
+                         "takes the lock at once rather than waiting for the stale window.")
+            elif age > LOCK_STALE_THRESHOLD:
+                state = ("⚠️ STALE (no heartbeat inside the window, but the process still answers) "
+                         "— it is working, slowly")
+            else:
+                state = "✓ active"
+            if alive is None:
+                state += " — note: the lock holds no pid, so liveness could not be checked"
+            print(f"Lock: {lock_data.get('mode','?')} | PID: {lock_data.get('pid','?')} | "
+                  f"Stage: {lock_data.get('stage','?')} | Last heartbeat: {age}s ago {state}")
         else:
             print("No lock file — no update running")
         if ENDPOINT_LOCK_OFF:

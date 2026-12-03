@@ -654,6 +654,77 @@ def main():
         else:
             os.environ["PT_ENDPOINT_LOCK_DIR"] = saved_lockdir
 
+    # ── K. the site's own lock, not just the endpoint queue ───────────────
+    print("\nK. the site's own lock answers the same question: is that process running?")
+    # Measured on the deployment's update server: a fast run interrupted by `systemctl restart` left its
+    # site lock behind with its heartbeat frozen at the moment it died. The next fast run waited out the
+    # ten minute stale window on a pid that had exited, and `--status` printed "✓ active" the whole time.
+    # The endpoint queue was taught the difference in 3.14.2; the site's own lock had never been asked.
+    site_dir = os.path.join(TMP, "lock-site")
+    os.makedirs(site_dir, exist_ok=True)
+    json.dump({"slug": "lockcheck", "name": {"en": "Lock check"},
+               "base_url": "https://lockcheck.pages.dev", "languages": ["en"],
+               "default_language": "en"},
+              io.open(os.path.join(site_dir, "site.json"), "w", encoding="utf-8"))
+    # A run needs the two files the pipeline dies without, and it is given the smallest honest pair: one
+    # tracker, and one feed on a port nothing listens on, so the run reaches the lock question quickly and
+    # then has nothing to fetch. A fixture that fetches a deployment's 72 feeds would make this check slow
+    # and network-dependent, and would say nothing more.
+    json.dump([{"id": "lock-check-tracker", "name": "Lock check tracker",
+                "description": "a tracker that exists so a run has something to classify into",
+                "keywords": ["lock", "check"], "phases": ["started", "stalled"], "core": True}],
+              io.open(os.path.join(site_dir, "categories.json"), "w", encoding="utf-8"))
+    json.dump([["lock-check-dead-feed", "http://127.0.0.1:9/no-such-feed.xml", 3, "Lock Check Feed"]],
+              io.open(os.path.join(site_dir, "rss-feeds.json"), "w", encoding="utf-8"))
+    senv = dict(os.environ, PT_SITE_DIR=site_dir, PT_DOTENV="off")
+    slock = os.path.join(site_dir, ".locks", "ai-update.lock")
+    os.makedirs(os.path.dirname(slock), exist_ok=True)
+
+    gone = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.2)"])
+    gone.wait()
+    ok("this checker's dead holder really has exited, so a takeover here is not a false positive",
+       gone.poll() is not None, f"pid {gone.pid}")
+    json.dump({"pid": gone.pid, "mode": "fast", "stage": "translating",
+               "started_at": time.time() - 500, "heartbeat_at": time.time() - 430},
+              io.open(slock, "w", encoding="utf-8"))
+    st = subprocess.run([sys.executable, PIPE, "--status"], capture_output=True, text=True,
+                        encoding="utf-8", errors="replace", cwd=ROOT, timeout=120, env=senv)
+    line = next((l for l in (st.stdout or "").splitlines() if l.startswith("Lock:")), "")
+    ok("--status says the process behind a site lock is gone, instead of calling it active",
+       "GONE" in line and "active" not in line, line[:170] or (st.stdout or "")[:120])
+
+    dead_run = subprocess.run([sys.executable, PIPE, "--fast", "--skip-upload"], capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", cwd=ROOT, timeout=300,
+                              env=dict(senv, LLAMA_CPP_URL="http://127.0.0.1:8080/v1",
+                                       PT_ENDPOINT_LOCK_DIR=os.path.join(TMP, "lock-queue")))
+    slog = (dead_run.stdout or "") + (dead_run.stderr or "")
+    ok("a fast run takes a site lock whose holder has exited, without waiting for the stale window",
+       "the lock holder's process is gone" in slog and str(gone.pid) in slog,
+       next((l.strip()[:170] for l in slog.splitlines() if "holder's process is gone" in l),
+            slog[:150] or "no takeover line in the log"))
+    ok("and the sentence names the stage that run never came back from",
+       "translating" in slog, "the stage is carried into the takeover")
+
+    live = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    json.dump({"pid": live.pid, "mode": "fast", "stage": "classifying",
+               "started_at": time.time() - 30, "heartbeat_at": time.time() - 5},
+              io.open(slock, "w", encoding="utf-8"))
+    st2 = subprocess.run([sys.executable, PIPE, "--status"], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", cwd=ROOT, timeout=120, env=senv)
+    line2 = next((l for l in (st2.stdout or "").splitlines() if l.startswith("Lock:")), "")
+    ok("a lock whose process answers is reported active, which is the only way that word means anything",
+       "✓ active" in line2, line2[:170] or (st2.stdout or "")[:120])
+    json.dump({"pid": "?", "mode": "fast", "stage": "starting",
+               "started_at": time.time() - 20, "heartbeat_at": time.time() - 10},
+              io.open(slock, "w", encoding="utf-8"))
+    st3 = subprocess.run([sys.executable, PIPE, "--status"], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", cwd=ROOT, timeout=120, env=senv)
+    line3 = next((l for l in (st3.stdout or "").splitlines() if l.startswith("Lock:")), "")
+    ok("a lock carrying no pid says liveness could not be checked, instead of guessing it",
+       "no pid" in line3, line3[:190] or (st3.stdout or "")[:120])
+    live.terminate()
+    live.wait()
+
     shutil.rmtree(TMP, ignore_errors=True)
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     return 1 if fails else 0
