@@ -202,12 +202,38 @@ def report_unread(dest, tag, envp=None):
     return unread, keys
 
 
-def _same_bytes(a, b):
+def _same_bytes(a, b, rel=None):
+    """Do these two files carry the same content?
+
+    Line endings are not meaning. An engine tag stores LF; a checkout on Windows may store CRLF, and
+    treating that as "the site edited this file" leaves every file behind on every pin bump and buries
+    the two the site really did change. Measured while comparing a deployment to the tag it had been
+    exporting from: eleven files "differed", and two of them — engine files — differed only in endings.
+    So CR is ignored, and any match that needed that is counted and reported, never swallowed.
+    """
     try:
         with open(a, "rb") as fa, open(b, "rb") as fb:
-            return fa.read() == fb.read()
+            x, y = fa.read(), fb.read()
     except OSError:
         return False
+    if x == y:
+        return True
+    if x.replace(b"\r\n", b"\n") == y.replace(b"\r\n", b"\n"):
+        if rel is not None:
+            EOL_ONLY.add(rel)
+        return True
+    return False
+
+
+EOL_ONLY = set()
+
+
+def report_eol():
+    if EOL_ONLY:
+        print(f"  note: {len(EOL_ONLY)} file(s) matched only once line endings were ignored "
+              f"({', '.join(sorted(EOL_ONLY)[:4])}{' …' if len(EOL_ONLY) > 4 else ''}). The tag stores "
+              "LF and this checkout stores CRLF; `.gitattributes` with `* text=auto eol=lf` ends that "
+              "difference, and it is copied in with the engine.")
 
 
 def _tree_at(src, ref, label):
@@ -229,13 +255,37 @@ def _tree_at(src, ref, label):
     return out
 
 
-def _walk_files(root):
+def _walk_files(root, skip=()):
     out = set()
-    for base, _dirs, names in os.walk(root):
+    for base, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in skip]
         for n in names:
-            rel = os.path.relpath(os.path.join(base, n), root).replace("\\", "/")
+            p = os.path.join(base, n)
+            try:
+                rel = os.path.relpath(p, root).replace("\\", "/")
+            except ValueError:
+                # A reserved DOS name (`nul`, `con`, `aux`) can appear as a directory entry when a
+                # POSIX-y shell wrote `> nul` instead of `> /dev/null`: os.walk sees it, os.stat answers
+                # with a character device and zero inodes, and relpath refuses it. Measured: a whole
+                # adoption died on `path is on mount '\\.\nul'`. One odd entry is not a reason to stop
+                # reading a tree, so it is named and passed over.
+                UNWALKABLE.add(os.path.relpath(base, root).replace("\\", "/") + "/" + n)
+                continue
             out.add(rel)
     return out
+
+
+UNWALKABLE = set()
+
+
+# Counting what a site holds that the engine does not ship must not count the machinery around the
+# files: the git object store, and the runtime state that is gitignored on purpose.
+NOT_SOURCE = {".git", "__pycache__", "node_modules", ".state", ".locks", "staging", "corpus",
+              "build", "public", "archive"}
+
+
+def _walk_site(root):
+    return _walk_files(root, skip=tuple(NOT_SOURCE))
 
 
 # The engine ships a .gitignore because an engine checkout needs one. A site's ignore rules are the
@@ -249,6 +299,20 @@ def _walk_files(root):
 # deployment is the engine. Instructions are not code: they belong to whoever works in the directory,
 # so a site that wants them writes its own.
 SITE_OWNED = {".gitignore", "AGENTS.md"}
+
+# The engine ships a marker template under app/; a running site has a finished frontend of its own there
+# — its name in its own languages, its fonts, its 404 page, its robots lines. README.md says what *this*
+# repository is. So adoption treats those as the site's own and never overwrites them, while still
+# requiring every genuine engine file to match the tag it claims to be.
+SITE_OWNED_PREFIXES = ("app/",)
+SITE_OWNED_EXTRA = {"README.md"}
+
+# The engine stores LF and ships .gitattributes to keep it that way. Dropping that file into a checkout
+# that already stores CRLF makes git report every existing text file as modified, which buries an
+# adoption commit in a line-ending diff nobody asked for. So it is offered rather than applied: the site
+# adds it in a commit that is only about line endings, with `git add --renormalize .`.
+DEFERRED = {".gitattributes": "this checkout keeps its own line endings, and adding this file changes "
+                              "what git reports for every text file here"}
 
 
 def revendor(args, dest, prev):
@@ -277,17 +341,17 @@ def revendor(args, dest, prev):
             shutil.copyfile(src_p, dst_p)
             added.append(rel)
             continue
-        if _same_bytes(src_p, dst_p):
+        if _same_bytes(src_p, dst_p, rel):
             unchanged.append(rel)
             continue
         old_p = os.path.join(old, *(rel.split("/"))) if old else None
-        site_touched = bool(old_p) and os.path.exists(old_p) and not _same_bytes(old_p, dst_p)
+        site_touched = bool(old_p) and os.path.exists(old_p) and not _same_bytes(old_p, dst_p, rel)
         # Two questions, and they have different answers. Did the engine change this file between the
         # pins? Did this site change it since the last pin? Only when both are true is there something to
         # reconcile, and only then does a <file>.new mean anything. Writing one for a file the engine never
         # touched buries the real ones in copies of files that are already up to date, which is a good way
         # to teach an operator to stop reading them.
-        engine_touched = bool(old_p) and os.path.exists(old_p) and not _same_bytes(old_p, src_p)
+        engine_touched = bool(old_p) and os.path.exists(old_p) and not _same_bytes(old_p, src_p, rel)
         if site_touched and not args.force:
             if engine_touched:
                 with open(src_p, "rb") as fh:
@@ -316,7 +380,7 @@ def revendor(args, dest, prev):
         if not os.path.exists(dst):
             continue
         old_p = os.path.join(old, *rel.split("/")) if old else None
-        if old_p and os.path.exists(old_p) and _same_bytes(old_p, dst):
+        if old_p and os.path.exists(old_p) and _same_bytes(old_p, dst, rel):
             os.remove(dst)
             took_back.append(rel)
         else:
@@ -490,6 +554,134 @@ def refresh_start_here(dest, new_tag, old_tag, src, old_ref):
             "read the difference and replace it yourself")
 
 
+def _is_site_owned(rel):
+    """Files a site owns even though the engine ships a version of them.
+
+    `app/` is the clearest case: the engine ships a marker template, and a real site has a finished
+    frontend of its own — its name, its fonts, its wording, its 404 page. `README.md` tells readers what
+    *this* repository is, and `.gitignore` / `AGENTS.md` belong to whoever works in the directory.
+    """
+    return rel in SITE_OWNED or rel in SITE_OWNED_EXTRA or rel.startswith(SITE_OWNED_PREFIXES)
+
+
+def adopt(args, dest):
+    """Write the pin for a repository that already carries the engine as its own committed files.
+
+    A deployment that grew next to the engine has engine code committed as if it were its own, and no
+    record of which engine version it is. Without that record `--revendor` cannot tell an engine change
+    from a site edit, because the first question it asks is "what did the previous pin hold?". Adoption
+    answers that question for one tag, and refuses if the files beside it are not that tag's — a pin that
+    misdescribes the code next to it is worse than no pin, because every later decision is made from it.
+
+    Nothing is moved by default. Files the engine ships that the site lacks are added (that is how a site
+    gains CONTRACT.md and docs/invariants.md); files the site owns are left exactly as they are; an engine
+    file the site has genuinely changed stops the run and names the file, the difference, and the two
+    ways forward.
+    """
+    if os.path.exists(os.path.join(dest, "ENGINE.lock")):
+        sys.exit(f"❌ {dest} already has ENGINE.lock — move its engine with --revendor, not --adopt")
+    if not args.tag:
+        sys.exit("❌ --adopt needs --tag: the version this repository's engine copy actually is. "
+                 "Guessing it would write a pin that might flatter the files beside it.")
+    tree, pin = engine_tree(args)
+    rels = sorted(_walk_files(tree))
+    verified, added, site_own, site_missing, diverged = [], [], [], [], []
+    deferred = []
+    for rel in rels:
+        src_p = os.path.join(tree, *rel.split("/"))
+        dst_p = os.path.join(dest, *rel.split("/"))
+        if rel in DEFERRED and not os.path.exists(dst_p):
+            deferred.append((rel, DEFERRED[rel]))
+            continue
+        own = _is_site_owned(rel)
+        if not os.path.exists(dst_p):
+            os.makedirs(os.path.dirname(dst_p), exist_ok=True)   # the tag ships docs/invariants.md
+            shutil.copyfile(src_p, dst_p)
+            (site_missing if own else added).append(rel)
+            continue
+        if own:
+            site_own.append(rel)
+            continue
+        if _same_bytes(src_p, dst_p, rel):
+            verified.append(rel)
+        else:
+            diverged.append(rel)
+
+    here = {rel for rel in _walk_site(dest)} if os.path.isdir(dest) else set()
+    extra = sorted(here - set(rels))
+
+    if diverged and not args.take_engine:
+        print(f"❌ not adopted: {len(diverged)} engine file(s) in {dest} are not {pin['tag']}'s. "
+              "A pin written over that difference would describe code that is not there.")
+        for rel in diverged[:20]:
+            print(f"    {rel}")
+        if len(diverged) > 20:
+            print(f"    … and {len(diverged) - 20} more")
+        print("  two ways forward: take the engine's copy (--take-engine; what is here now is kept "
+              "beside each file as <file>.site-old), or bring these files back to "
+              f"{pin['tag']} yourself and adopt again.")
+        report_eol()
+        return 1
+
+    taken = []
+    if diverged:
+        for rel in diverged:
+            dst_p = os.path.join(dest, *rel.split("/"))
+            shutil.copyfile(dst_p, dst_p + ".site-old")
+            shutil.copyfile(os.path.join(tree, *rel.split("/")), dst_p)
+            taken.append(rel)
+
+    pin["adopted"] = True
+    pin["note"] = (f"adopted: this repository already carried the engine as its own files, and {pin['tag']} "
+                   f"is the version they are. Engine files verified: {len(verified)}; site-owned files left "
+                   f"alone: {len(site_own)}.")
+    io.open(os.path.join(dest, "ENGINE.lock"), "w", encoding="utf-8").write(
+        json.dumps(pin, ensure_ascii=False, indent=2))
+
+    print(f"adopted: {dest} now records engine {pin['tag']} ({pin['commit'][:9]}) in ENGINE.lock")
+    print(f"  {len(verified)} engine file(s) verified against the tag, {len(added)} added that this "
+          f"repository did not have, {len(site_own)} left alone because they are the site's own")
+    if taken:
+        print(f"  ⚠ {len(taken)} engine file(s) this repository had changed were replaced with the tag's "
+              "copy, and what was here is kept beside them as <file>.site-old:")
+        for rel in taken[:12]:
+            print(f"    {rel}  ->  {rel}.site-old")
+    if added:
+        print("  added: " + ", ".join(added[:12]) + (" …" if len(added) > 12 else ""))
+    if site_own:
+        print("  left alone because this site owns them: " + ", ".join(site_own[:8])
+              + (" …" if len(site_own) > 8 else ""))
+    for rel, why in deferred:
+        print(f"  {rel} was NOT added: {why}")
+    if extra:
+        print(f"  {len(extra)} file(s) here are not engine files and were not touched "
+              "(this repository's own tooling, admin panel, fixtures, config)")
+    if UNWALKABLE:
+        print(f"  ⚠ {len(UNWALKABLE)} entr(ies) could not be read as ordinary files and were passed "
+              "over: " + ", ".join(sorted(UNWALKABLE)[:6]) +
+              " — a reserved DOS name (`nul`, `con`) left by a shell that wrote `> nul`. Delete it with "
+              '`cmd //c del "\\\\.\\<absolute path>"`.')
+    unread, keys = report_unread(dest, pin["tag"], os.path.join(dest, ".env"))
+    sh_p = os.path.join(dest, "START-HERE.md")
+    if not os.path.exists(sh_p):
+        langs = ["en"]
+        try:
+            langs = list((json.load(io.open(os.path.join(dest, "site.json"), encoding="utf-8"))
+                          .get("languages") or ["en"]))
+        except (OSError, ValueError):
+            pass
+        io.open(sh_p, "w", encoding="utf-8").write(
+            start_here(os.path.basename(dest), os.path.basename(dest), "(unset)", pin["tag"], langs,
+                       [], [], unread, len(keys)))
+        print("  START-HERE.md written for this pin")
+    else:
+        print("  START-HERE.md left as this repository wrote it; the pin answer above is what it should "
+              "say if you want it regenerated")
+    report_eol()
+    print("run `python tools/run-checks.py` here, then commit ENGINE.lock as the record of the pin")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="create a site repository from the papertrail engine at a pinned tag")
     ap.add_argument("--dest", help="where the site repository goes")
@@ -509,11 +701,21 @@ def main():
     ap.add_argument("--revendor", action="store_true",
                     help="move the engine in --dest from its pin to --tag. A file this site edited is "
                          "left alone and the new version written beside it as <file>.new")
+    ap.add_argument("--adopt", action="store_true",
+                    help="write ENGINE.lock for a repository that already carries the engine as its own "
+                         "files, after checking those files really are --tag's. Nothing is moved by "
+                         "default; an engine file that differs stops the run.")
+    ap.add_argument("--take-engine", action="store_true",
+                    help="with --adopt: where this repository changed an engine file, take the tag's "
+                         "copy and keep what was here as <file>.site-old")
     args = ap.parse_args()
 
     if not args.dest:
         sys.exit("❌ --dest: where should the site repository be created?")
     dest = os.path.abspath(args.dest)
+
+    if args.adopt:
+        return adopt(args, dest)
 
     if args.revendor:
         if not os.path.exists(os.path.join(dest, "ENGINE.lock")):
