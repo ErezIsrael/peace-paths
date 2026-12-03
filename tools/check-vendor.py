@@ -154,12 +154,15 @@ def main():
         # Project instructions belong to whoever works in the directory. The engine ships its own, and a
         # site checkout that receives them is told, in its own root, that it is the engine.
         agents_at_new = sh(["git", "show", f"{t_new}:AGENTS.md"], cwd=src).returncode == 0
-        planted_agents = "# this site's own instructions, planted by the check\n"
-        if agents_at_old:
-            planted_agents = sh(["git", "show", f"{t_old}:AGENTS.md"], cwd=src).stdout or planted_agents
-        with io.open(os.path.join(site, "AGENTS.md"), "w", encoding="utf-8") as fh:
-            fh.write(planted_agents)
-        placed_by_tool = agents_at_old   # identical to the old pin's copy ⇒ the tool put it there
+        # Planted in **binary**, from the exact bytes the previous pin's tree carries. Text mode would
+        # translate line endings on Windows and the equality the tool tests would fail for a reason that
+        # has nothing to do with the rule — measured: with text-mode planting the copy was kept as "the
+        # site's own", which is the wrong answer and looked like a working rule.
+        raw = subprocess.run(["git", "show", f"{t_old}:AGENTS.md"], cwd=src, capture_output=True)
+        placed_by_tool = raw.returncode == 0
+        planted = raw.stdout if placed_by_tool else b"# this site's own instructions, planted by the check\n"
+        with open(os.path.join(site, "AGENTS.md"), "wb") as fh:
+            fh.write(planted)
         engine_changed_pt = git_show(t_old, "pt.py", src) != git_show(t_new, "pt.py", src)
 
         up = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
@@ -214,12 +217,11 @@ def main():
                "left alone" if agents_now else "it was removed, and this site did not write it")
             print("  [skip] taking back a tool-placed AGENTS.md needs a previous pin that shipped one; "
                   f"{t_old} does not — the leave-alone half was measured")
-        if agents_at_new:
-            ok("and the engine's instructions are not written into the site under any other name either",
-               not any("engine" in io.open(os.path.join(site, f), encoding="utf-8", errors="replace")
-                       .read()[:200].lower() for f in ("AGENTS.md",) if os.path.exists(os.path.join(site, f)))
-               if os.path.exists(os.path.join(site, "AGENTS.md")) else True,
-               f"{t_new} ships an AGENTS.md; the site holds at most its own")
+        ok("and the engine's instructions are not left in the site under any name, whichever way that "
+           "was settled",
+           not agents_now or "the engine" not in io.open(os.path.join(site, "AGENTS.md"),
+                                                         encoding="utf-8", errors="replace").read()[:400].lower(),
+           f"{t_new} ships an AGENTS.md; the site holds at most its own")
 
         # An operator may write in START-HERE; a generated file does not get to assume otherwise.
         with io.open(sh_p, "a", encoding="utf-8") as fh:
