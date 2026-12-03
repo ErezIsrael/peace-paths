@@ -22,7 +22,12 @@ RSS feeds (72 here; the list is local config) → ai-analyze-prod.py (two-pass: 
   offered, the site's name and its address all come from the payload's `meta` (built from
   `site.json`), not from the code. Default language for this deployment is Hebrew (RTL).
   Deployed via GitHub → Cloudflare Pages auto-deploy.
-- **Admin Panel** (`admin/`): Local-only UI to manage categories, run analysis, and deploy data.
+- **Admin Panel** (`admin/`): Local-only UI, never deployed. Its **General** tab is the site's own
+  settings and timings: who the site is (`site.json`), every engine knob in force with the engine's own
+  range, when the updates run, and what the last run did — split by machine, because those three live
+  in three places. It holds no field list or range of its own: it renders the engine's `--settings`
+  report and reads/writes the systemd timer units on the update server. Other tabs: categories,
+  prompts, narratives, verify, the update server.
 
 ---
 
@@ -149,7 +154,7 @@ peace-paths/
 │   ├── health.json.js      # Pages Function — pipeline run report
 │   └── events/
 │       └── [id].json.js    # Pages Function — events/<id>.json archive
-├── admin/                  # Admin panel (local only, committed)
+├── admin/                  # Admin panel (local only, committed) — General settings/timings first tab
 └── staging/                # Intermediate pipeline outputs
 ```
 
@@ -709,6 +714,14 @@ decides.
     call `_apply_frame` for exactly this reason. A row listed under two trackers would be a
     membership bug, not a display one: `also_in` names other facets and never moves the row.
     `python tools/check-frames.py` covers both.
+12. **A knob that seems ignored, or settings that differ between machines?** Ask the engine:
+    `python ai-analyze-prod.py --settings` (or the `/admin/` General tab, which renders that same
+    report). It prints every knob with its default, its accepted range and the value in force, a `⚙`
+    line for each one `site.json → tuning` moved, and a `⚠` line for every value it refused to use.
+    If the report is right but a **run** disagrees, the two copies of `site.json` disagree: the laptop's
+    and the update server's, which git will not reconcile because a deployment gitignores its own
+    identity. The General tab shows both shas and sends the file. `python tools/check-admin.py` covers
+    the panel, the write path and the unit-file surgery.
 
 ---
 

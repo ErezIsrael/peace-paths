@@ -463,6 +463,56 @@ After a `git pull` on the server, files that were removed from tracking are dele
 working tree — restore them from the local copy first (the operator keeps theirs in
 `~/peace-paths-local/`, and the laptop's copy lives in `local-config/`).
 
+## Asking the engine what it reads, and changing what it reads
+
+The engine answers questions about its own settings. It is the only thing allowed to say what a field
+means, because it is the only thing that reads them:
+
+```bash
+python ai-analyze-prod.py --settings            # prints what this site is, and every number in force
+python ai-analyze-prod.py --settings --settings-out report.json
+```
+
+The report carries: the engine version, the path of the `site.json` it read (or where it would have
+read one), the identity as parsed, the raw keys, any key nothing reads, every knob in `TUNABLES` with
+its default, its accepted range, its effective value and whether this site set it, the engine's own
+`⚠` sentences about values it cannot use, environment variables this engine has never heard of, the
+last run's report, and where a site's payload/state/locks/corpus live. A report is a question, not a
+run: it creates no `staging/`, `.locks/` or `.state/` in a site directory.
+
+`admin/`'s **General** page is built entirely out of that report plus the update server's unit files.
+It holds no field list, no knob list and no range of its own — the engine's `SITE_FIELDS` table names
+the identity fields and says which code reads each one, and `TUNABLES` supplies every number. The page
+covers what the old "Auto-Update" tab only pictured: that tab's endpoint answered a hardcoded "off",
+its interval boxes were read by nothing, and its "Deploy live" toggle had not been true since the
+updates moved to the AI server.
+
+**Writing settings.** The proposal is handed to the engine in a throwaway site directory first. If the
+engine reports anything it cannot use, the write is refused and the file on disk is untouched; the
+refusal quotes the engine's sentence (for example `⚠ tuning archive_retention_days = 2 is outside
+7..365 — keeping 45`). A write that is allowed backs the old file up as `site.json.bak` and replaces it
+atomically. `force` will write a file with keys nothing reads, and answers with which keys those are.
+
+**Writing the schedule.** Timers are not stored by this project; they are systemd user units on the
+machine that runs the updates. The panel reads the unit text and `systemctl --user show`, edits only
+`OnCalendar` (all of them), `RandomizedDelaySec`, `AccuracySec`, `WakeSec` and `Persistent` inside the
+`[Timer]` section, and refuses a proposal that would change any other line — an operator's comment or
+`Description` survives. Expressions are validated by `systemd-analyze calendar` **on that server**
+before any file is touched; then the unit is backed up there, written, `daemon-reload`ed and
+restarted, and the change is confirmed by asking systemd for the timer's next elapse. If the timer is
+not active with a next elapse, the backup is put back and restarted, and the answer says so.
+
+**Settings do not travel by git.** A deployment gitignores its own `site.json`, so saving on the laptop
+changes the laptop only. The panel compares the local file with the one on the update server (a sha1
+over SSH, not a commit) and says which is which; "send to the update server" copies just that file and
+checks it parses there. `./sync-local-config.sh` remains the way to move all of the local config.
+
+`tools/check-admin.py` measures all of the above: the tab bar and the panel/tab/loader maps as four
+lists that must agree, the page's knob groups against the engine's table, the unit-file surgery
+against the deployment's real unit text, `systemctl show` parsing in the order systemd really sends
+it, the arithmetic of the advice lines, the whole schedule write against a **fake update server** that
+can be made to come back dead, and the paths the page fetches against the routes the preview serves.
+
 ## Where a value can come from, and which one wins
 
 Three places can hold the same variable, in this precedence order:
