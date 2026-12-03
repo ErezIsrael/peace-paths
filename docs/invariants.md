@@ -243,6 +243,21 @@ implied.
   site. A pinned site never exports the engine's prose back; `--only` narrows a run to the paths a legacy fix
   touched; `--dry-run` answers "what would this write?" and writes nothing; and `tools/check-export.py` counts
   the files in the tree it builds (which is how 25 `__pycache__/*.pyc` riding along were found).
+- **A tool's report is not its work, so nothing may be able to stop the work by refusing the report.**
+  `papertrail-vendor.py` printed as it copied, so piping an engine bump through `| head -2` killed the run
+  between `ENGINE.lock` and the generated operator page: the live site's pin moved three versions while
+  `START-HERE.md` still said "engine pinned at v0.9.16", and no check objected because a generated page is
+  prose, not an engine file. Reports are buffered and written once at the end. Measured by `check-vendor`:
+  plant a stale pin line, bump with stdout closed after one line, require rc=0 with both the pin and the page
+  naming the new tag; strip the buffering and it fails with rc=120.
+- **A heartbeat has to beat from inside the work, not only at its boundaries.** The update server spent nine
+  minutes in `classifying` with the site lock's heartbeat aged to 505 seconds — past the five-minute stale
+  window — for a run that was alive and working, because pulses were written at stage boundaries and the
+  thread meant to pulse them was never started. Liveness is a question about the process (3.14.5) and that is
+  what protects a run; the heartbeat is still the instrument an operator reads and the number another
+  checkout on the same machine sees, so a long stage pulses it itself, rate-limited, and pulses only the
+  claims it holds — a site lock for a run, an endpoint claim for anything waiting on the model. Measured by
+  `check-endpoint-lock` section M.
 - **Engine prose is authored where the engine is.** If a file is shipped by a pin, the copy in a site exists
   because the pin put it there. Editing it in a site, or exporting it back from one, reverts the version that
   was written where it belongs.
