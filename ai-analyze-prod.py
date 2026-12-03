@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.2-a-waiting-run-says-it-is-waiting"
+SCRIPT_VERSION = "3.14.3-a-report-leaves-nothing-behind"
 
 # ─── Paths ───────────────────────────────────────────────────────────
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -200,7 +200,13 @@ DATA_DIR = os.path.join(SITE_ROOT, "app")
 DATA_JSON_FILE = os.path.join(DATA_DIR, "data.json")
 TAXONOMY_FILE = os.path.join(SITE_ROOT, "taxonomy.json")
 STAGING_DIR = os.path.join(SITE_ROOT, "staging")
-os.makedirs(STAGING_DIR, exist_ok=True)
+# A report is a question, not a run. `--settings` and `--status` answer questions about a site, and
+# both of them used to create staging/, .locks/ and .state/ in whichever directory they were pointed
+# at. Empty runtime directories left behind by a read are indistinguishable from a run that never
+# finished, and that is the exact directory an operator of a brand-new site is looking at.
+_REPORT_ONLY = any(a in ("--settings", "--status") for a in sys.argv[1:])
+if not _REPORT_ONLY:
+    os.makedirs(STAGING_DIR, exist_ok=True)
 
 MAX_ARTICLES_PER_FEED = 8
 MAX_AGE_DAYS = 7
@@ -212,13 +218,15 @@ FAST_AGE_HOURS = 6
 # ─── Lock file (prevents fast from running while daily is active) ───
 # Location: project root, accessible from both systemd and manual runs
 _LOCK_DIR = os.path.join(SITE_ROOT, ".locks")
-os.makedirs(_LOCK_DIR, exist_ok=True)
+if not _REPORT_ONLY:
+    os.makedirs(_LOCK_DIR, exist_ok=True)
 LOCK_FILE = os.path.join(_LOCK_DIR, "ai-update.lock")
 
 # Things that must survive between runs but are neither source config nor output
 # (translation cache, seen-article store).
 _STATE_DIR = os.path.join(SITE_ROOT, ".state")
-os.makedirs(_STATE_DIR, exist_ok=True)
+if not _REPORT_ONLY:
+    os.makedirs(_STATE_DIR, exist_ok=True)
 
 SEEN_STORE_FILE = os.path.join(_STATE_DIR, "seen.json")
 
@@ -1162,6 +1170,7 @@ def _load_seen_store():
 
 def _save_seen_store():
     try:
+        os.makedirs(_STATE_DIR, exist_ok=True)
         tmp = SEEN_STORE_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(_seen, f, ensure_ascii=False)
@@ -1341,6 +1350,74 @@ def _slug_of(text):
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:40]
 
 
+# What a site may say about itself, in one table, because there are two readers of site.json and a
+# settings page that guesses which key does what is a page that will be quietly wrong. `read_by` names
+# the code that actually looks at the key: the pipeline publishes identity into the payload, `pt build`
+# writes it into the static shell, and a key nobody reads is a key the operator will eventually stop
+# believing. tools/check-admin.py derives the same list from the source and fails if the two disagree.
+SITE_FIELDS = {
+    "slug": {"kind": "text", "read_by": ["pipeline", "build"],
+             "note": "one address-safe name for this site: lowercase letters, digits and hyphens. It is "
+                     "the payload's identity, the reader's language-storage key, and the /s/<id> prefix "
+                     "of every history page. Absent, it is derived from the English name."},
+    "name": {"kind": "textmap", "read_by": ["pipeline", "build"],
+             "note": "what the site calls itself, in every language it publishes. It goes into the "
+                     "payload, the page title, the landmark's accessible name and the wordmark a crawler "
+                     "reads before any script runs."},
+    "tagline": {"kind": "textmap", "read_by": ["pipeline", "build"],
+                "note": "one line under the name. The welcome voice on the page is this sentence, so it "
+                        "must not state a number the site has not measured."},
+    "description": {"kind": "textmap", "read_by": ["build"],
+                    "note": "the longer description a link preview and the structured data carry. Falls "
+                            "back to the tagline, then to the name."},
+    "base_url": {"kind": "url", "read_by": ["pipeline", "build"],
+                 "note": "the address this site is really served from. It wins over the request host in "
+                         "canonicals, hreflang and the sitemap, so a custom domain and its mirror cannot "
+                         "disagree \u2014 and a placeholder host is refused rather than published."},
+    "languages": {"kind": "langlist", "read_by": ["pipeline", "build"],
+                  "note": "the languages readers are shown. This list decides which text fields are "
+                          "filled, what the translator is asked for, the shape of its answer, which "
+                          "scripts count as contamination, and whether the translation stage runs at all."},
+    "default_language": {"kind": "lang", "read_by": ["pipeline", "build"],
+                         "note": "the language a first-time reader gets, and the one the sitemap lists at "
+                                 "the bare address. It must be one of the languages above."},
+    "language_names": {"kind": "map", "read_by": ["pipeline"],
+                       "note": "what to call a language when asking a model to write in it. Optional: the "
+                               "engine knows the names it grew up with and passes any other code through "
+                               "as itself."},
+    "logo": {"kind": "text", "read_by": ["build"],
+             "note": "the mark in front of the wordmark in the static shell. A site with no logo of its "
+                     "own gets the engine's."},
+    "donate_url": {"kind": "url", "read_by": ["build"],
+                   "note": "a site asking its own readers for money. Name nothing and the page asks for "
+                           "nothing \u2014 a copied page's donation link is a stranger's ask, which is why a "
+                           "build removes one it cannot account for."},
+    "issues_url": {"kind": "url", "read_by": ["build"],
+                   "note": "where a reader reports a mistake. It also tells a reader who maintains the "
+                           "site, so a copied page's repository link is identity, not a footer."},
+    "contact_email": {"kind": "email", "read_by": ["build"],
+                      "note": "a mailbox for readers. Same reason: it names who the page belongs to."},
+    "og_image": {"kind": "path", "read_by": ["build"],
+                 "note": "the social card this site owns, relative to the site root, or absolute. A "
+                         "social card is a picture: if the site has none, the page says nothing about "
+                         "one rather than promising a file that 404s."},
+    "dataset_name": {"kind": "textmap", "read_by": ["build"],
+                     "note": "the name of the archive in the structured data crawlers read. Defaults to "
+                             "'<name> \u2014 event archive'."},
+    "dataset_description": {"kind": "textmap", "read_by": ["build"],
+                            "note": "what the archive says it holds, in the structured data. Defaults to "
+                                    "the engine's sentence about attribution and importance levels."},
+    "footer_links": {"kind": "list", "read_by": ["build"],
+                     "note": "advanced: replaces the whole footer link list instead of adding one link. "
+                             "Rows are {label_key|label, url, id?, target?}. Edited as JSON, because "
+                             "half a list means the site loses the links it did not repeat."},
+    "tuning": {"kind": "tuning", "read_by": ["pipeline"],
+               "note": "the engine's own numbers \u2014 how far a run reads back, how long the site "
+                       "remembers, how patient it is at the AI endpoint. Every knob and its range is in "
+                       "the table below it."},
+}
+
+
 def load_site():
     """Read site.json, or say out loud that this checkout has no identity configured."""
     global _SITE
@@ -1446,7 +1523,122 @@ def _site_meta():
     }
 
 
-# ─── The site's languages ─────────────────────────────────────────
+def settings_report():
+    """One answer for whoever edits this site: who it is, which knobs exist, which are set, what the
+    engine made of the file, and which keys in it nothing reads.
+
+    The numbers here are what this process would act on, not what the file says: `tunables[].current` is
+    the engine's own constant after `load_site()` moved the site's values in, so "at its default" is a
+    fact about a run rather than a guess from the text of site.json. And the verdict lines are the
+    engine's own sentences about the config, which is the only way a settings page can report what the
+    run will do without becoming a second implementation of the reading.
+    """
+    import contextlib
+    import io
+    raw, problem = {}, ""
+    if os.path.exists(SITE_FILE):
+        try:
+            loaded = json.load(open(SITE_FILE, encoding="utf-8"))
+            if isinstance(loaded, dict):
+                raw = loaded
+            else:
+                problem = (f"{SITE_FILE} holds a {type(loaded).__name__}, not an object — the engine "
+                           "reads no identity from it")
+        except ValueError as exc:
+            problem = f"{SITE_FILE} is not readable JSON: {exc}"
+    else:
+        problem = f"{SITE_FILE} does not exist — the site publishes with no name of its own"
+
+    said, moved = [], {}
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            site = load_site()
+        lines = [l.rstrip() for l in buf.getvalue().splitlines() if l.strip()]
+        said += [l for l in lines if l.lstrip().startswith("\u26a0") or l.lstrip().startswith("\u2699")]
+    except SystemExit as exc:          # a config that fatal must still answer in JSON, not vanish
+        site = dict(_SITE or {})
+        said.append(f"the engine stopped while reading the config: {exc}")
+    unknown = sorted(str(k) for k in raw if str(k) not in SITE_FIELDS)
+
+    knobs = []
+    tuned = raw.get("tuning") if isinstance(raw.get("tuning"), dict) else {}
+    for name, spec in TUNABLES.items():
+        cur = globals().get(spec["const"], spec["default"])
+        knobs.append({"name": name, "const": spec["const"], "kind": spec["kind"].__name__,
+                      "default": spec["default"], "range": [spec["range"][0], spec["range"][1]],
+                      "up": spec["up"], "current": cur, "atDefault": cur == spec["default"],
+                      "inFile": name in tuned})
+
+    report_file = os.path.join(DATA_DIR, "health.json")
+    run_report = None
+    if os.path.exists(report_file):
+        try:
+            hr = json.load(open(report_file, encoding="utf-8"))
+            run_report = {"file": report_file, "mode": hr.get("mode"), "generatedAt": hr.get("generatedAt"),
+                          "published": hr.get("published"), "uploadSkipped": hr.get("uploadSkipped"),
+                          "events": (hr.get("counts") or {}).get("events"),
+                          "feeds": hr.get("feeds"), "warnings": hr.get("warnings") or [],
+                          "endpoint": hr.get("endpoint"), "staleAfterHours": hr.get("staleAfterHours")}
+        except (OSError, ValueError):
+            run_report = {"file": report_file, "unreadable": True}
+    return {
+        "engineVersion": SCRIPT_VERSION,
+        "siteFile": SITE_FILE,
+        "siteFileExists": os.path.exists(SITE_FILE),
+        "problem": problem,
+        "fields": SITE_FIELDS,
+        "raw": raw,
+        "site": site,
+        "unknownKeys": unknown,
+        "tunables": knobs,
+        "verdicts": said,
+        "unreadEnv": list(_UNREAD_ENV),
+        "runReport": run_report,
+        "paths": {"siteDir": SITE_ROOT, "payload": DATA_JSON_FILE, "runReport": report_file,
+                  "state": _STATE_DIR, "locks": _LOCK_DIR, "corpus": CORPUS_FILE or "(switched off)"},
+    }
+
+
+def cmd_settings(out_path=None):
+    """`--settings`: what this site is and which numbers it has moved.
+
+    With `--settings-out FILE` the whole report goes to that file as JSON, and stdout keeps the human
+    sentences. The file is not a courtesy: the pipeline prints which `.env` it read before any mode can
+    silence it \u2014 that line is the answer to "which config did this run see?" \u2014 so a mode that wants
+    machine-readable output asks for a file, which is the same shape `--probe-json` and `--find-feeds-out`
+    already have. Nothing here is locked, asked or written.
+    """
+    rep = settings_report()
+    if out_path:
+        with open(out_path, "w", encoding="utf-8") as fh:
+            json.dump(rep, ensure_ascii=False, indent=1, default=str, fp=fh)
+        print(f"  \U0001f4d0 settings report written: {out_path}")
+    for line in rep["verdicts"]:
+        print(line)
+    knobs = rep["tunables"]
+    moved = [k for k in knobs if not k["atDefault"]]
+    print(f"  \U0001f3f7 {rep['site'].get('slug') or '(no slug)'} \u00b7 "
+          f"{len(knobs)} knobs, {len(moved)} moved from their defaults")
+    for k in moved:
+        print(f"     \u2699 {k['name']} = {k['current']} (default {k['default']}, "
+              f"range {k['range'][0]}..{k['range'][1]})")
+    if rep["unknownKeys"]:
+        print(f"  \u26a0 site.json sets {len(rep['unknownKeys'])} key(s) nothing reads: "
+              + ", ".join(rep["unknownKeys"]) + " \u2014 they change nothing, which is different from "
+              "being wrong: a key the engine has never heard of is reported, a key the engine stopped "
+              "reading is not.")
+    if rep["unreadEnv"]:
+        print(f"  \u26a0 {len(rep['unreadEnv'])} environment variable(s) this engine does not read: "
+              + ", ".join(rep["unreadEnv"]))
+    if rep["runReport"]:
+        rr = rep["runReport"]
+        print(f"  \u23f1 last run here: {rr.get('mode') or '?'} at {rr.get('generatedAt') or '?'} \u2192 "
+              f"published={rr.get('published')}, events={(rr.get('events'))}")
+    return 0
+
+
+# ──── The site's languages ─────────────────────────────────
 # The engine writes in one working language and asks a model to render each reader-facing text in
 # whatever other languages the site declares in site.json. Nothing outside this block may name a
 # language — that is PLAN.md M0 0-4's criterion, and tools/check-vocabulary.py fails the build on a
@@ -5304,6 +5496,7 @@ def _load_translation_cache():
 
 def _save_translation_cache():
     try:
+        os.makedirs(_STATE_DIR, exist_ok=True)
         if len(_translation_cache) > TRANSLATION_CACHE_MAX:
             keep = list(_translation_cache.items())[-TRANSLATION_CACHE_MAX:]
             _translation_cache.clear()
@@ -6938,6 +7131,12 @@ def main():
     parser.add_argument("--probe-json", metavar="FILE", help="where to write the probe report")
     parser.add_argument("--corpus-status", action="store_true",
                       help="what the shared corpus holds, and what each feed last did")
+    parser.add_argument("--settings", action="store_true",
+                      help="print who this site is, which knobs exist, which are set and what the "
+                           "engine made of site.json; nothing is locked, asked or written")
+    parser.add_argument("--settings-out", metavar="FILE",
+                      help="where to write the settings report as JSON, so a settings page can read it "
+                           "without untangling the run's own preamble from stdout")
     parser.add_argument("--find-feeds", metavar="FILE", help="read a JSON list of publisher pages and report the feeds those pages advertise")
     parser.add_argument("--find-feeds-out", metavar="FILE", help="where to write the candidates file (a JSON list of [name, url] rows, ready for --probe-feeds)")
     parser.add_argument("--propose-categories-from", metavar="REPORT", help="propose the trackers a new site should follow, from a probe report")
@@ -6968,6 +7167,9 @@ def main():
 
     if args.corpus_status:
         sys.exit(cmd_corpus_status())
+
+    if args.settings:
+        sys.exit(cmd_settings(args.settings_out))
 
     if args.probe_feeds:
         report = probe_feeds(args.probe_feeds, out_json=args.probe_json)
