@@ -252,20 +252,47 @@
 <body>
 
 <h1>🕊 Peace Paths Admin</h1>
-<p class="subtitle">Manage categories · Local only</p>
+<p class="subtitle">General settings and timings · categories · prompts · narratives · verify · the update server · admin v1.0 · Local only, never deployed</p>
 
 <!-- Tab bar -->
 <div style="display:flex;gap:0;margin-bottom:14px;border-bottom:1px solid #30363d">
-  <button id="tabCategories" onclick="switchTab('categories')" style="padding:6px 16px;background:#161b22;color:#f0f6fc;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px;font-weight:600">Categories</button>
-  <button id="tabAutoUpdate" onclick="switchTab('auto-update')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px">Auto-Update</button>
-  <button id="tabServer" onclick="switchTab('server')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px">🖥 Server</button>
-  <button id="tabPrompts" onclick="switchTab('prompts')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px">Prompts</button>
-  <button id="tabNarratives" onclick="switchTab('narratives')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px">Narratives</button>
-  <button id="tabVerify" onclick="switchTab('verify')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px">Verify</button>
+  <button id="tabGeneral" onclick="switchTab('general')" style="padding:6px 16px;background:#161b22;color:#f0f6fc;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px;font-weight:600">General</button>
+  <button id="tabCategories" onclick="switchTab('categories')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px;font-weight:400">Categories</button>
+  <button id="tabServer" onclick="switchTab('server')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px;font-weight:400">🖥 Server</button>
+  <button id="tabPrompts" onclick="switchTab('prompts')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px;font-weight:400">Prompts</button>
+  <button id="tabNarratives" onclick="switchTab('narratives')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px;font-weight:400">Narratives</button>
+  <button id="tabVerify" onclick="switchTab('verify')" style="padding:6px 16px;background:#0d1117;color:#8b949e;border:1px solid #30363d;border-bottom:none;border-radius:6px 6px 0 0;cursor:pointer;font-size:12px;font-weight:400">Verify</button>
+</div>
+
+<!-- General Panel — who this site is, and when it runs.
+     Everything on this page is read back from the engine that acts on it (`ai-analyze-prod.py
+     --settings`) and from the machine that runs the updates (its systemd units), because an admin
+     panel that keeps its own idea of the settings is a second implementation of the reading, and it
+     is exactly how the old "Auto-Update" tab came to display intervals and a deploy toggle for a
+     schedule that lived in unit files on another machine — over an endpoint that answered "off". -->
+<div id="generalPanel" style="display:none">
+  <div class="toolbar" id="generalToolbar">
+    <span style="font-size:11px;color:#8b949e">Identity, schedule and memory. The values come from the engine and the update server, not from this page's own idea of them.</span>
+    <div class="sep"></div>
+    <button onclick="loadOverview()" style="font-size:11px">↻ Reload</button>
+    <button class="primary" id="saveSettingsBtn" onclick="saveSettings()" style="font-size:11px" disabled>💾 Save settings</button>
+    <button onclick="syncSiteToServer()" id="syncSiteBtn" style="font-size:11px;background:#1c2d1c;border-color:#238636;color:#3fb950">⇡ Send identity to the update server</button>
+    <span class="status" id="generalStatus"></span>
+  </div>
+  <div id="ovAdvice"></div>
+  <div id="ovStrip"></div>
+  <div id="idCard"></div>
+  <div id="schedCard"></div>
+  <div id="knobCards"></div>
+  <details id="advancedCard" style="margin-top:10px">
+    <summary style="font-size:11px;color:#8b949e;cursor:pointer">Advanced: the file exactly as it is, footer links, and per-language names for the model</summary>
+    <div id="rawCard"></div>
+  </details>
+  <div id="verdictBox"></div>
 </div>
 
 <!-- Categories Panel -->
-<div id="categoriesPanel">
+<div id="categoriesPanel" style="display:none">
 <!-- Toolbar -->
 <div class="toolbar" id="categoriesToolbar">
   <button class="primary" onclick="openModal()">+ Add</button>
@@ -336,53 +363,7 @@
 </div>
 
 <!-- Auto-Update Panel -->
-<div id="autoUpdatePanel" style="display:none">
-  <div class="toolbar" id="autoUpdateToolbar">
-    <span style="font-size:11px;color:#8b949e">Schedule AI analysis. Runs <code style="color:#58a6ff">ai-analyze-prod.py</code> in background, syncs data, optionally deploys live.</span>
-  </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:600px">
-    <!-- Fast (hourly) schedule -->
-    <div style="background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-size:10px;color:#8b949e;text-transform:uppercase">⚡ Hourly (--fast)</span>
-        <label style="display:flex;align-items:center;gap:4px;cursor:pointer">
-          <input type="checkbox" id="auFastEnabled" onchange="toggleFastUpdate()" style="width:14px;height:14px;accent-color:#388bfd">
-          <span style="font-size:10px;color:#6e7681">On</span>
-        </label>
-      </div>
-      <div style="font-size:10px;color:#6e7681;margin-bottom:2px">Interval (min):</div>
-      <input id="auFastInterval" type="number" min="10" max="4320" value="60" onchange="updateFastConfig()" style="width:80px;padding:4px 8px;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:12px;margin-bottom:6px">
-      <div id="auFastLast" style="font-size:10px;color:#6e7681">Last: Never</div>
-      <div id="auFastNext" style="font-size:10px;color:#6e7681">Next: —</div>
-    </div>
-    <!-- Daily schedule -->
-    <div style="background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-size:10px;color:#8b949e;text-transform:uppercase">📅 Daily (--daily)</span>
-        <label style="display:flex;align-items:center;gap:4px;cursor:pointer">
-          <input type="checkbox" id="auDailyEnabled" onchange="toggleDailyUpdate()" style="width:14px;height:14px;accent-color:#388bfd">
-          <span style="font-size:10px;color:#6e7681">On</span>
-        </label>
-      </div>
-      <div style="font-size:10px;color:#6e7681;margin-bottom:2px">Interval (hours):</div>
-      <input id="auDailyInterval" type="number" min="1" max="168" value="24" onchange="updateDailyConfig()" style="width:80px;padding:4px 8px;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:12px;margin-bottom:6px">
-      <div id="auDailyLast" style="font-size:10px;color:#6e7681">Last: Never</div>
-      <div id="auDailyNext" style="font-size:10px;color:#6e7681">Next: —</div>
-    </div>
-    <!-- Deploy setting -->
-    <div style="background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;grid-column:span 2">
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-        <input type="checkbox" id="auDeploy" onchange="updateDeployConfig()" style="width:14px;height:14px;accent-color:#388bfd">
-        <span style="font-size:11px;color:#c9d1d9">🔴 Deploy to Cloudflare KV live after each update</span>
-      </label>
-    </div>
-  </div>
-  <div style="display:flex;gap:8px;margin-top:10px;justify-content:center">
-    <button class="primary" id="auEnableBothBtn" onclick="enableBothUpdates()" style="font-size:11px">▶ Enable Both</button>
-    <button onclick="disableBothUpdates()" style="font-size:11px;background:#b62324;border-color:#d73a49;color:#fff;padding:5px 12px;border-radius:6px;cursor:pointer">⏹ Disable All</button>
-  </div>
-  <div id="auCountdown" style="margin-top:10px;font-size:11px;color:#6e7681;text-align:center"></div>
-</div>
+<!-- The old Auto-Update panel is gone. It edited nothing: its endpoint answered a hardcoded "everything is off", its interval boxes wrote a schedule no scheduler read, and its "Deploy live" toggle had not been true since the updates moved to the AI server. The schedule now lives where it is honoured — General → When it runs — reading and editing the timer units on that server.
 
 <!-- Server Updates Panel (AI server — LAN IP in .env, never hardcoded) -->
 <div id="serverPanel" style="display:none">
@@ -1139,16 +1120,16 @@ async function cancelAnalysis() {
 /* ── Tab Switching ─────────────────────────────────── */
 function switchTab(tab) {
   const panels = {
+    'general': 'generalPanel',
     'categories': 'categoriesPanel',
-    'auto-update': 'autoUpdatePanel',
     'server': 'serverPanel',
     'prompts': 'promptsPanel',
     'narratives': 'narrativesPanel',
     'verify': 'verifyPanel'
   };
   const tabs = {
+    'general': 'tabGeneral',
     'categories': 'tabCategories',
-    'auto-update': 'tabAutoUpdate',
     'server': 'tabServer',
     'prompts': 'tabPrompts',
     'narratives': 'tabNarratives',
@@ -1162,7 +1143,7 @@ function switchTab(tab) {
     tabEl.style.color = tab === key ? '#f0f6fc' : '#8b949e';
     tabEl.style.fontWeight = tab === key ? '600' : '400';
   }
-  if (tab === 'auto-update') loadAutoUpdateStatus();
+  if (tab === 'general') loadOverview();
   if (tab === 'server') loadServerStatus();
   if (tab === 'narratives') loadNarratives();
 }
@@ -1294,183 +1275,6 @@ document.getElementById('editModalOverlay').addEventListener('click', e => {
 });
 
 /* ── Auto-Update ───────────────────────────────────── */
-let auCountdownInterval = null;
-
-async function loadAutoUpdateStatus() {
-  try {
-    const res = await fetch(`${API}/auto-update`);
-    const data = await res.json();
-
-    // Fast schedule
-    document.getElementById('auFastEnabled').checked = data.fast.enabled;
-    document.getElementById('auFastInterval').value = data.fast.interval / 60;
-    document.getElementById('auFastLast').textContent = `Last: ${data.fast.last_run_str}`;
-    document.getElementById('auFastNext').textContent = data.fast.enabled ? `Next: ${data.fast.next_run_str}` : 'Next: —';
-
-    // Daily schedule
-    document.getElementById('auDailyEnabled').checked = data.daily.enabled;
-    document.getElementById('auDailyInterval').value = data.daily.interval / 3600;
-    document.getElementById('auDailyLast').textContent = `Last: ${data.daily.last_run_str}`;
-    document.getElementById('auDailyNext').textContent = data.daily.enabled ? `Next: ${data.daily.next_run_str}` : 'Next: —';
-
-    // Deploy
-    document.getElementById('auDeploy').checked = data.deploy;
-
-    // Countdown — show whichever is sooner
-    const countdownEl = document.getElementById('auCountdown');
-    if (auCountdownInterval) clearInterval(auCountdownInterval);
-    if (data.enabled) {
-      let sooner = null, soonerLabel = '';
-      if (data.fast.enabled && data.fast.next_run) {
-        sooner = data.fast.next_run;
-        soonerLabel = '⚡ hourly';
-      }
-      if (data.daily.enabled && data.daily.next_run) {
-        if (!sooner || data.daily.next_run < sooner) {
-          sooner = data.daily.next_run;
-          soonerLabel = '📅 daily';
-        }
-      }
-      if (sooner) {
-        auCountdownInterval = setInterval(() => {
-          const now = Date.now() / 1000;
-          const rem = Math.max(0, sooner - now);
-          const hrs = Math.floor(rem / 3600);
-          const mins = Math.floor((rem % 3600) / 60);
-          const secs = Math.floor(rem % 60);
-          if (hrs > 0)
-            countdownEl.textContent = `${soonerLabel} in ${hrs}h ${mins}m ${secs}s`;
-          else
-            countdownEl.textContent = `${soonerLabel} in ${mins}m ${secs}s`;
-          if (rem <= 0) countdownEl.textContent = '⏳ Running now…';
-        }, 1000);
-      }
-    } else {
-      countdownEl.textContent = '';
-    }
-  } catch(e) { console.error('Auto-update status load failed', e); }
-}
-
-async function loadAutoUpdateStatus_sync() {
-  const res = await fetch(`${API}/auto-update`);
-  return await res.json();
-}
-
-async function toggleFastUpdate() {
-  const enabled = document.getElementById('auFastEnabled').checked;
-  const interval = parseInt(document.getElementById('auFastInterval').value) * 60;
-  try {
-    const res = await fetch(`${API}/auto-update`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        action: enabled ? 'enable-fast' : 'disable-fast',
-        interval,
-        deploy: document.getElementById('auDeploy').checked
-      })
-    });
-    const j = await res.json();
-    if (!res.ok) { showToast(`Fast update failed: ${j.error}`, 'error'); return; }
-    showToast(`Hourly ${enabled ? 'enabled' : 'disabled'}`, 'success');
-    await loadAutoUpdateStatus();
-  } catch(e) { showToast(`Toggle failed: ${e}`, 'error'); }
-}
-
-async function toggleDailyUpdate() {
-  const enabled = document.getElementById('auDailyEnabled').checked;
-  const interval = parseInt(document.getElementById('auDailyInterval').value) * 3600;
-  try {
-    const res = await fetch(`${API}/auto-update`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        action: enabled ? 'enable-daily' : 'disable-daily',
-        interval,
-        deploy: document.getElementById('auDeploy').checked
-      })
-    });
-    const j = await res.json();
-    if (!res.ok) { showToast(`Daily update failed: ${j.error}`, 'error'); return; }
-    showToast(`Daily ${enabled ? 'enabled' : 'disabled'}`, 'success');
-    await loadAutoUpdateStatus();
-  } catch(e) { showToast(`Toggle failed: ${e}`, 'error'); }
-}
-
-async function updateFastConfig() {
-  const interval = parseInt(document.getElementById('auFastInterval').value) * 60;
-  try {
-    const res = await fetch(`${API}/auto-update`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ action: 'update', fast: { interval } })
-    });
-    const j = await res.json();
-    if (!res.ok) { showToast(`Config update failed: ${j.error}`, 'error'); return; }
-    await loadAutoUpdateStatus();
-  } catch(e) { showToast(`Config update failed: ${e}`, 'error'); }
-}
-
-async function updateDailyConfig() {
-  const interval = parseInt(document.getElementById('auDailyInterval').value) * 3600;
-  try {
-    const res = await fetch(`${API}/auto-update`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ action: 'update', daily: { interval } })
-    });
-    const j = await res.json();
-    if (!res.ok) { showToast(`Config update failed: ${j.error}`, 'error'); return; }
-    await loadAutoUpdateStatus();
-  } catch(e) { showToast(`Config update failed: ${e}`, 'error'); }
-}
-
-async function updateDeployConfig() {
-  try {
-    const res = await fetch(`${API}/auto-update`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ action: 'update', deploy: document.getElementById('auDeploy').checked })
-    });
-    const j = await res.json();
-    if (!res.ok) { showToast(`Config update failed: ${j.error}`, 'error'); return; }
-  } catch(e) { showToast(`Config update failed: ${e}`, 'error'); }
-}
-
-async function enableBothUpdates() {
-  try {
-    const res = await fetch(`${API}/auto-update`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        action: 'enable',
-        deploy: document.getElementById('auDeploy').checked,
-        fast_interval: parseInt(document.getElementById('auFastInterval').value) * 60,
-        daily_interval: parseInt(document.getElementById('auDailyInterval').value) * 3600
-      })
-    });
-    const j = await res.json();
-    if (!res.ok) { showToast(`Enable failed: ${j.error}`, 'error'); return; }
-    showToast('Both schedules enabled', 'success');
-    await loadAutoUpdateStatus();
-  } catch(e) { showToast(`Enable failed: ${e}`, 'error'); }
-}
-
-async function disableBothUpdates() {
-  try {
-    const res = await fetch(`${API}/auto-update`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ action: 'disable' })
-    });
-    const j = await res.json();
-    if (!res.ok) { showToast(`Disable failed: ${j.error}`, 'error'); return; }
-    showToast('All schedules disabled', 'success');
-    await loadAutoUpdateStatus();
-  } catch(e) { showToast(`Disable failed: ${e}`, 'error'); }
-}
-
-/* ── Narratives Editor ─────────────────────────────── */
-/* ── AI Server updates (LAN IP in .env, never hardcoded) ─── */
 const SRV_API = '/api/server';
 let srvLogTimer = null;
 let srvLogMode = 'fast';
@@ -1871,6 +1675,389 @@ function renderVerifyResults(results) {
   container.innerHTML = html;
 }
 
+/* ── General: this site's settings and timings ──────────────────────────
+   The page never decides what a field means or what a knob's range is. The engine's SITE_FIELDS
+   table and TUNABLES table arrive over /api/admin/overview, and the sentences about a value the
+   engine cannot use come back from the engine when the file is saved. tools/check-admin.py fails the
+   build if a knob exists in the engine and is missing from KNOB_GROUPS below — the same three-lists
+   rule the CLI wiring and the tab wiring are held to. */
+let OV = null;      // what /api/admin/overview answered: settings + schedule + live, by machine
+let EDIT = null;    // the copy being edited, in the shape site.json has
+
+const KNOB_GROUPS = {
+  fast_window_hours: 'readback', daily_window_days: 'readback', articles_per_feed: 'readback',
+  endpoint_wait_minutes: 'patience', stale_after_hours: 'patience',
+  archive_retention_days: 'memory', seen_days: 'memory', corpus_retention_days: 'memory',
+  translation_cache_max: 'memory',
+  archive_publish_rows: 'publish', recent_events_inline: 'publish',
+  archive_sim_threshold: 'decide', archive_window_hours: 'decide', archive_max_passes: 'decide',
+  archive_chain_floor: 'decide', archive_gate_sim: 'decide', archive_gate_words: 'decide',
+  milestone_window_hours: 'decide', milestone_sim_threshold: 'decide',
+  milestone_shared_entities: 'decide', cross_list_min_terms: 'decide',
+  cross_list_phrase_words: 'decide', cross_list_max: 'decide', shared_facets_listed: 'decide',
+};
+const GROUP_TITLES = {
+  readback: ['\u23f1 How far a run looks back',
+             'A window shorter than the gap between runs loses news silently; the advice line above says so when that is true.'],
+  patience: ['\u29d7 Patience and staleness',
+             'How long a run waits its turn at a shared AI endpoint, and how long the page waits before telling a reader it is out of date.'],
+  memory: ['\ud83e\udde0 How long the site remembers',
+           'The archive is the site\u2019s history, not a cache: a short value is a short memory, not a smaller page.'],
+  publish: ['\ud83d\udcc4 What travels to the reader',
+            'How much of the memory is published per tracker, and how much of the activity feed ships inside data.json.'],
+  decide: ['\u2696 How it decides what is one thing',
+           'Folding, turning points, cross-listing. Each of these trades a false merge against a missed one, and the range is the engine\u2019s, not this page\u2019s.'],
+};
+const GROUP_ORDER = ['readback', 'patience', 'memory', 'publish', 'decide'];
+const GCARD = 'background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px';
+const GINPUT = 'background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:4px 8px;font-size:12px';
+
+function gstat(msg) { const el = document.getElementById('generalStatus'); if (el) el.textContent = msg; }
+function gesc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function markDirty(dirty) {
+  const btn = document.getElementById('saveSettingsBtn');
+  if (btn) { btn.disabled = !dirty; }
+  if (dirty) gstat('unsaved changes');
+}
+
+async function loadOverview() {
+  gstat('reading\u2026');
+  try {
+    const res = await fetch('/api/admin/overview');
+    OV = await res.json();
+    if (!OV || !OV.settings) { gstat('the panel got no settings answer'); return; }
+    EDIT = JSON.parse(JSON.stringify(OV.settings.raw || {}));
+    renderAdvice(); renderStrip(); renderIdentity(); renderSchedule(); renderKnobs(); renderRaw();
+    markDirty(false);
+    gstat(`${OV.settings.engineVersion} \u00b7 ${OV.settings.siteFileExists ? 'site.json read' : 'no site.json here'}`);
+  } catch (e) {
+    gstat('failed to read: ' + e);
+    showToast('The settings could not be read', 'error');
+  }
+}
+
+function renderAdvice() {
+  const box = document.getElementById('ovAdvice');
+  const advice = (OV.schedule && OV.schedule.advice) || [];
+  const cfg = OV.configOnServer || {};
+  const lines = [];
+  advice.forEach(a => lines.push(`<div class="ai-health-warning" style="padding:6px 10px;margin:6px 0;border-radius:6px;font-size:11px">${gesc(a)}</div>`));
+  if (OV.settings.problem) lines.push(`<div class="ai-health-critical" style="padding:6px 10px;margin:6px 0;border-radius:6px;font-size:11px">${gesc(OV.settings.problem)}</div>`);
+  if (cfg.ok && cfg.same === false) lines.push(`<div class="ai-health-warning" style="padding:6px 10px;margin:6px 0;border-radius:6px;font-size:11px">The update server runs a <b>different</b> site.json (${gesc(cfg.serverSha)}) than this page edits (${gesc(cfg.localSha)}). The identity below changes nothing until it is sent.</div>`);
+  if (OV.settings.unknownKeys && OV.settings.unknownKeys.length) lines.push(`<div class="ai-health-warning" style="padding:6px 10px;margin:6px 0;border-radius:6px;font-size:11px">site.json holds ${OV.settings.unknownKeys.length} key(s) nothing reads: ${OV.settings.unknownKeys.map(k => `<code>${gesc(k)}</code>`).join(', ')}</div>`);
+  // What readers' own health endpoint complains about belongs here too: an operator who reads the
+  // panel and not /health.json should not be told the site is fine.
+  const live = OV.live || {};
+  (live.warnings || []).forEach(w => lines.push(`<div class="ai-health-warning" style="padding:6px 10px;margin:6px 0;border-radius:6px;font-size:11px">readers\u2019 /health.json warns: ${gesc(w)}</div>`));
+  (OV.settings.verdicts || []).forEach(v => {
+    if (String(v).indexOf('\u26a0') >= 0) lines.push(`<div class="ai-health-warning" style="padding:6px 10px;margin:6px 0;border-radius:6px;font-size:11px">${gesc(v)}</div>`);
+  });
+  box.innerHTML = lines.join('');
+}
+
+function renderStrip() {
+  const s = OV.settings, run = s.runReport || {}, live = OV.live || {};
+  const sched = OV.schedule || {}, cfg = OV.configOnServer || {};
+  const nextRuns = (sched.timers || []).map(t => t.missing
+    ? `<div>${gesc(t.mode)}: no such unit</div>`
+    : `<div>${gesc(t.mode)}: next ${gesc(t.nextElapse || 'never')} \u00b7 ${gesc(t.active || '?')} \u00b7 last ${gesc(t.lastTrigger || '\u2014')}</div>`).join('');
+  const localRun = run.file
+    ? `last run here: ${gesc(run.mode || '?')} ${gesc(run.generatedAt || '?')} \u2192 published=${gesc(run.published)}${run.uploadSkipped ? ' (upload skipped)' : ''}`
+    : 'no run has written its report in this checkout yet';
+  document.getElementById('ovStrip').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
+      <div style="${GCARD}">
+        <div style="font-size:10px;color:#8b949e;text-transform:uppercase;margin-bottom:6px">this machine</div>
+        <div style="font-size:11px">engine <b>${gesc(s.engineVersion)}</b></div>
+        <div style="font-size:10px;color:#8b949e;margin-top:4px">${gesc(s.siteFile)}</div>
+        <div style="font-size:11px;margin-top:6px">${gesc(s.git ? s.git.note : '')}</div>
+        <div style="font-size:11px;margin-top:6px">${localRun}</div>
+      </div>
+      <div style="${GCARD}">
+        <div style="font-size:10px;color:#8b949e;text-transform:uppercase;margin-bottom:6px">the update server</div>
+        <div style="font-size:11px">${gesc(OV.aiServer || 'not configured (PT_AI_SERVER)')}</div>
+        ${nextRuns || '<div style="font-size:11px;color:#8b949e">schedule unknown</div>'}
+        <div style="font-size:11px;margin-top:6px">site.json there: ${cfg.ok ? (cfg.same ? 'the same as here' : '<b>different from here</b>') : gesc(cfg.error || 'unknown')}</div>
+      </div>
+      <div style="${GCARD}">
+        <div style="font-size:10px;color:#8b949e;text-transform:uppercase;margin-bottom:6px">what readers get</div>
+        ${live.ok ? `<div style="font-size:11px">published <b>${gesc(live.published)}</b> \u00b7 ${gesc(live.generatedAt)}</div>
+          <div style="font-size:11px">engine ${gesc(live.engine)} \u00b7 ${gesc(live.events)} rows</div>
+          <div style="font-size:11px;margin-top:6px;color:${(live.warnings || []).length ? '#d29922' : '#3fb950'}">${(live.warnings || []).length} warning(s) in /health.json</div>`
+        : `<div style="font-size:11px;color:#8b949e">${gesc(live.error || 'unknown')}</div>`}
+      </div>
+    </div>`;
+}
+
+/* Identity: rendered from the engine's own field table, in the engine's own order of reading. */
+function renderIdentity() {
+  const fields = OV.settings.fields || {}, site = OV.settings.site || {};
+  const langs = (site.languages || ['en']);
+  const skip = ['tuning'];
+  let rows = '';
+  for (const [key, spec] of Object.entries(fields)) {
+    if (skip.includes(key) || key === 'footer_links') continue;
+    const val = EDIT[key];
+    if (spec.kind === 'textmap') {
+      const have = new Set([...langs, ...Object.keys(val || {})]);
+      const inputs = [...have].map(lang => `
+        <div style="display:flex;gap:6px;align-items:center;margin:3px 0">
+          <span style="font-size:10px;color:#8b949e;width:34px">${gesc(lang)}</span>
+          <input style="${GINPUT};flex:1" value="${gesc((val || {})[lang] || '')}"
+                 oninput="setFieldLang('${key}','${lang}',this.value)">
+        </div>`).join('');
+      rows += gfield(key, spec, inputs);
+    } else if (spec.kind === 'langlist') {
+      rows += gfield(key, spec, `<input style="${GINPUT};width:70%" value="${gesc((val || []).join(', '))}"
+                   oninput="setFieldList('${key}',this.value)" placeholder="he, en, ar">
+                   <div style="font-size:10px;color:#6e7681;margin-top:3px">default language:
+                   <select style="${GINPUT}" onchange="setFieldValue('default_language',this.value)">
+                     ${(val || []).map(l => `<option ${site.default_language === l ? 'selected' : ''}>${gesc(l)}</option>`).join('')}
+                   </select></div>`);
+    } else if (spec.kind === 'lang') {
+      rows += gfield(key, spec, `<select style="${GINPUT}" onchange="setFieldValue('${key}',this.value)">
+                   ${(site.languages || []).map(l => `<option ${val === l ? 'selected' : ''}>${gesc(l)}</option>`).join('')}
+                 </select>`);
+    } else {
+      rows += gfield(key, spec, `<input style="${GINPUT};width:70%" value="${gesc(val == null ? '' : val)}"
+                   oninput="setFieldValue('${key}',this.value)">`);
+    }
+  }
+  document.getElementById('idCard').innerHTML = `
+    <div style="${GCARD}">
+      <div style="font-size:11px;font-weight:600;margin-bottom:6px">\ud83c\udff7 Who this site is</div>
+      ${rows}
+      <div style="font-size:10px;color:#6e7681;margin-top:8px">Saving writes this checkout's site.json. The update server keeps its own copy: the button above sends this one there, because git will not \u2014 a deployment gitignores its own identity.</div>
+    </div>`;
+}
+
+function gfield(key, spec, control) {
+  const readers = (spec.read_by || []).join(' + ');
+  return `<div style="margin:6px 0">
+    <div style="font-size:10px;color:#8b949e"><code>${gesc(key)}</code>${readers ? ` \u00b7 read by ${gesc(readers)}` : ''}</div>
+    ${control}
+    <div style="font-size:10px;color:#6e7681;max-width:820px">${gesc(spec.note || '')}</div>
+  </div>`;
+}
+
+function setFieldValue(key, value) {
+  if (value === '' ) delete EDIT[key]; else EDIT[key] = value;
+  markDirty(true);
+}
+function setFieldLang(key, lang, value) {
+  EDIT[key] = EDIT[key] || {};
+  if (value === '') delete EDIT[key][lang]; else EDIT[key][lang] = value;
+  markDirty(true);
+}
+function setFieldList(key, value) {
+  EDIT[key] = String(value).split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  markDirty(true);
+}
+
+/* The schedule, which lives on the machine that runs the updates. */
+function renderSchedule() {
+  const sched = OV.schedule || {};
+  const box = document.getElementById('schedCard');
+  if (!sched.ok) {
+    box.innerHTML = `<div style="${GCARD}"><div style="font-size:11px;font-weight:600">\u23f0 When it runs</div>
+      <div style="font-size:11px;color:#8b949e;margin-top:6px">${gesc(sched.error || 'the schedule could not be read')}</div></div>`;
+    return;
+  }
+  const cards = (sched.timers || []).map(t => {
+    if (t.missing) return `<div style="font-size:11px;color:#8b949e">${gesc(t.unit)}: ${gesc(t.note)}</div>`;
+    return `<div style="border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px">
+      <div style="font-size:11px;font-weight:600;margin-bottom:4px">${gesc(t.mode)} \u2014 ${gesc(t.unit)}</div>
+      <div style="font-size:10px;color:#8b949e;margin-bottom:6px">state ${gesc(t.active)}/${gesc(t.subState)} \u00b7 unit file ${gesc(t.enabled)} \u00b7 next ${gesc(t.nextElapse || 'n/a')} \u00b7 last ${gesc(t.lastTrigger || '\u2014')} \u00b7 service timeout ${gesc(t.timeoutSec)}s</div>
+      <div style="font-size:10px;color:#8b949e">OnCalendar (one expression per line)</div>
+      <textarea id="cal-${gesc(t.mode)}" style="${GINPUT};width:96%;height:64px;font-family:monospace">${gesc((t.onCalendar || []).join('\n'))}</textarea>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:4px">
+        <label style="font-size:10px;color:#8b949e">jitter
+          <input id="delay-${gesc(t.mode)}" style="${GINPUT};width:70px" value="${gesc(t.randomizedDelaySec || '')}" placeholder="10min"></label>
+        <label style="font-size:10px;color:#8b949e"><input type="checkbox" id="persist-${gesc(t.mode)}" ${t.persistent ? 'checked' : ''}> run missed jobs at login</label>
+        <span style="font-size:10px;color:#6e7681">the description stays as the operator wrote it</span>
+      </div>
+    </div>`;
+  }).join('');
+  box.innerHTML = `<div style="${GCARD}">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+      <span style="font-size:11px;font-weight:600">\u23f0 When it runs \u2014 on ${gesc(OV.aiServer)}</span>
+      <button style="font-size:11px" onclick="previewSchedule()">\ud83d\udd0d Preview the unit files</button>
+      <button class="primary" style="font-size:11px" onclick="applySchedule()">\u21e3 Apply schedule to the update server</button>
+      <span style="font-size:10px;color:#6e7681" id="schedState"></span>
+    </div>
+    ${cards}
+    <div style="font-size:10px;color:#6e7681">Applying edits only the schedule lines of each timer unit, backs the unit up on the server, restarts it, and puts the backup back if systemd does not report a running timer with a next elapse.</div>
+    <pre id="schedPreview" style="display:none;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;font-size:11px;margin-top:8px;white-space:pre-wrap"></pre>
+  </div>`;
+}
+
+function schedDraft() {
+  const out = {};
+  ((OV.schedule && OV.schedule.timers) || []).forEach(t => {
+    if (t.missing) return;
+    const cal = (document.getElementById('cal-' + t.mode).value || '').split('\n').map(s => s.trim()).filter(Boolean);
+    out[t.mode] = { onCalendar: cal,
+                    randomizedDelaySec: document.getElementById('delay-' + t.mode).value.trim(),
+                    persistent: document.getElementById('persist-' + t.mode).checked };
+  });
+  return out;
+}
+
+async function previewSchedule() {
+  const el = document.getElementById('schedPreview');
+  el.style.display = '';
+  el.textContent = 'asking the update server\u2019s systemd what it makes of these expressions\u2026';
+  try {
+    const res = await fetch('/api/server/timers', { method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ timers: schedDraft(), dryRun: true }) });
+    const r = await res.json();
+    if (!r.ok) { el.textContent = 'refused: ' + (r.error || 'unknown'); return; }
+    el.textContent = (r.plans || []).map(p => `${p.mode}\n  before: ${(p.before || []).join('\n           ')}\n  after:  ${(p.after || []).join('\n          ')}`).join('\n\n');
+  } catch (e) { el.textContent = 'failed: ' + e; }
+}
+
+async function applySchedule() {
+  const draft = schedDraft();
+  const before = (OV.schedule.timers || []).map(t => `${t.mode}: ${(t.onCalendar || []).join(' | ')}`).join('\n');
+  const after = Object.entries(draft).map(([m, v]) => `${m}: ${(v.onCalendar || []).join(' | ')}`).join('\n');
+  if (!confirm(`Change the update schedule on ${OV.aiServer}?\n\nbefore:\n${before}\n\nafter:\n${after}`)) return;
+  document.getElementById('schedState').textContent = 'applying\u2026';
+  try {
+    const res = await fetch('/api/server/timers', { method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ timers: draft }) });
+    const r = await res.json();
+    const done = (r.applied || []).map(a => `${a.mode}: next ${a.state.NextElapseUSecRealtime || '?'} (backup ${a.backup})`).join('; ');
+    const bad = (r.failed || []).map(f => `${f.mode}: ${f.error}${f.rolledBack ? ' (rolled back)' : ' (NOT rolled back)'}`).join('; ');
+    document.getElementById('schedState').textContent = r.ok ? done : ('FAILED ' + bad);
+    if (!r.ok) showToast('The schedule change failed', 'error'); else showToast('Schedule applied', 'ok');
+    await loadOverview();
+  } catch (e) { document.getElementById('schedState').textContent = 'failed: ' + e; }
+}
+
+function renderKnobs() {
+  const knobs = OV.settings.tunables || [];
+  const grouped = {};
+  GROUP_ORDER.forEach(g => grouped[g] = []);
+  const orphans = [];
+  knobs.forEach(k => {
+    const g = KNOB_GROUPS[k.name];
+    if (g) grouped[g].push(k); else orphans.push(k.name);
+  });
+  const cards = GROUP_ORDER.filter(g => grouped[g].length).map(g => {
+    const rows = grouped[g].map(k => {
+      const here = (EDIT.tuning || {})[k.name];
+      const shown = here === undefined ? k.current : here;
+      return `<div style="display:flex;gap:8px;align-items:center;margin:5px 0;flex-wrap:wrap">
+        <code style="font-size:11px;width:190px">${gesc(k.name)}</code>
+        <input type="number" step="${k.kind === 'float' ? '0.01' : '1'}" style="${GINPUT};width:80px"
+               value="${gesc(shown)}" min="${gesc(k.range[0])}" max="${gesc(k.range[1])}"
+               oninput="setKnob('${k.name}',this.value)">
+        <span style="font-size:10px;color:${k.inFile ? '#d29922' : '#6e7681'}">${k.inFile ? 'this site set it' : 'default ' + gesc(k.default)} \u00b7 range ${gesc(k.range[0])}\u2013${gesc(k.range[1])}</span>
+        <button style="font-size:10px" onclick="resetKnob('${k.name}')">\u21ba default</button>
+        <span style="font-size:10px;color:#6e7681;flex:1 1 420px">${gesc(k.up)}</span>
+      </div>`;
+    }).join('');
+    return `<div style="${GCARD}">
+      <div style="font-size:11px;font-weight:600">${GROUP_TITLES[g][0]}</div>
+      <div style="font-size:10px;color:#8b949e;margin-bottom:6px">${GROUP_TITLES[g][1]}</div>
+      ${rows}</div>`;
+  }).join('');
+  const orphanLine = orphans.length
+    ? `<div class="ai-health-warning" style="padding:6px 10px;margin:6px 0;border-radius:6px;font-size:11px">this page has no place for ${orphans.length} knob(s) the engine offers: ${orphans.map(gesc).join(', ')}</div>`
+    : '';
+  document.getElementById('knobCards').innerHTML = orphanLine + cards;
+}
+
+function setKnob(name, raw) {
+  EDIT.tuning = EDIT.tuning || {};
+  if (raw === '') { delete EDIT.tuning[name]; }
+  else { EDIT.tuning[name] = Number(raw); }
+  markDirty(true);
+}
+function resetKnob(name) {
+  if (EDIT.tuning) delete EDIT.tuning[name];
+  const k = (OV.settings.tunables || []).find(x => x.name === name);
+  const el = document.querySelector(`input[oninput="setKnob('${name}',this.value)"]`);
+  if (el && k) el.value = k.default;
+  markDirty(true);
+}
+
+function renderRaw() {
+  const box = document.getElementById('rawCard');
+  const fl = JSON.stringify(EDIT.footer_links || null, null, 1);
+  const ln = JSON.stringify(EDIT.language_names || null, null, 1);
+  box.innerHTML = `<div style="${GCARD}">
+    <div style="font-size:11px;font-weight:600;margin-bottom:6px">site.json exactly as it will be written</div>
+    <pre style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;font-size:11px;white-space:pre-wrap" id="rawView">${gesc(JSON.stringify(EDIT, null, 2))}</pre>
+    <div style="font-size:10px;color:#8b949e;margin-top:8px">footer_links (advanced: replaces the whole footer list, or leave null)</div>
+    <textarea id="rawFooterLinks" style="${GINPUT};width:96%;height:64px;font-family:monospace">${gesc(fl)}</textarea>
+    <div style="font-size:10px;color:#8b949e;margin-top:6px">language_names (what the model is told to call a language, or null)</div>
+    <textarea id="rawLangNames" style="${GINPUT};width:96%;height:48px;font-family:monospace">${gesc(ln)}</textarea>
+    <div style="font-size:10px;color:#6e7681;margin-top:8px">This view updates as you edit above. It is here so a save can be read before it happens: a settings page that hides the file it writes is a page whose output nobody checks.</div>
+  </div>`;
+}
+
+function syncRawExtras() {
+  const fl = document.getElementById('rawFooterLinks');
+  const ln = document.getElementById('rawLangNames');
+  if (fl) {
+    const v = fl.value.trim();
+    if (v && v !== 'null') { EDIT.footer_links = JSON.parse(v); } else { delete EDIT.footer_links; }
+  }
+  if (ln) {
+    const v = ln.value.trim();
+    if (v && v !== 'null') { EDIT.language_names = JSON.parse(v); } else { delete EDIT.language_names; }
+  }
+  const view = document.getElementById('rawView');
+  if (view) view.textContent = JSON.stringify(EDIT, null, 2);
+}
+
+async function saveSettings() {
+  try { syncRawExtras(); } catch (e) { showVerdicts(['the footer-links or language-names box is not valid JSON: ' + e]); return; }
+  gstat('saving\u2026');
+  try {
+    const res = await fetch('/api/admin/settings', { method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ site: EDIT }) });
+    const r = await res.json();
+    if (r.refused) {
+      showVerdicts(r.verdicts || [r.problem || 'the engine refused this file'], r.note);
+      gstat('not saved');
+      return;
+    }
+    if (!r.ok) { showVerdicts([r.error || 'the save failed']); gstat('not saved'); return; }
+    showVerdicts(r.verdicts || [], r.note || (r.written ? 'written' : 'nothing changed'));
+    showToast(r.written ? 'Settings written' : 'Nothing to write', 'ok');
+    await loadOverview();
+  } catch (e) { showVerdicts(['the save failed: ' + e]); gstat('not saved'); }
+}
+
+async function syncSiteToServer() {
+  gstat('sending site.json\u2026');
+  try {
+    const res = await fetch('/api/admin/sync-site', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+    const r = await res.json();
+    showVerdicts(r.ok ? [] : [r.error || 'the send failed'], (r.verified || '') + (r.note ? ' ' + r.note : ''));
+    gstat(r.ok ? 'sent' : 'not sent');
+    if (r.ok) showToast('site.json is on the update server', 'ok'); else showToast('Could not send site.json', 'error');
+    await loadOverview();
+  } catch (e) { showVerdicts(['the send failed: ' + e]); }
+}
+
+function showVerdicts(lines, note) {
+  const box = document.getElementById('verdictBox');
+  const bad = (lines || []).filter(l => String(l).indexOf('\u26a0') >= 0);
+  const other = (lines || []).filter(l => String(l).indexOf('\u26a0') < 0);
+  box.innerHTML = `<div style="${GCARD}">
+    <div style="font-size:11px;font-weight:600;margin-bottom:6px">What the engine said about this file</div>
+    ${bad.map(l => `<div style="font-size:11px;color:#f85149;margin:3px 0">${gesc(l)}</div>`).join('')}
+    ${other.map(l => `<div style="font-size:11px;color:#8b949e;margin:3px 0">${gesc(l)}</div>`).join('')}
+    ${note ? `<div style="font-size:11px;color:#d29922;margin-top:6px">${gesc(note)}</div>` : ''}
+  </div>`;
+}
+
 /* ── Theme Toggle ──────────────────────────────────── */
 let adminTheme = localStorage.getItem('adminTheme') || 'dark';
 
@@ -1889,6 +2076,9 @@ document.getElementById('adminThemeToggle').addEventListener('click', () => {
 /* ── Boot ──────────────────────────────────────────── */
 (async function() {
   applyAdminTheme(adminTheme);
+  // General first: it is the page that answers "what is this site, when does it run, and what did it
+  // last do", and the answer is different on each of the three machines involved.
+  switchTab('general');
   await loadData();
   await loadPrompts();
 })();

@@ -49,6 +49,9 @@ EXCLUDE = {
     "tools/build-fonts.py": "subsets the fonts this site chose; a site picks its own typefaces",
     "engine/docs/m2-cutover.md": "one deployment's Cloudflare runbook, with its project name in it",
     "admin/index.html": "the admin panel is being rebuilt against the engine (PLAN M6); not shippable",
+    "tools/check-admin.py": "it measures that panel: its tab wiring, its settings write path, its "
+                            "unit-file surgery. A tree that ships no admin panel has nothing here for it "
+                            "to measure, and a check that can only skip is noise in someone else's battery",
     "app/og.png": "this site's social card image",
     "app/index.html": "transformed into a template, see TRANSFORMS",
     "app/404.html": "transformed into a template, see TRANSFORMS",

@@ -41,6 +41,7 @@ CHECKS = [
     ("check-endpoint-lock", [PY, "tools/check-endpoint-lock.py"], "offline"),
     ("check-wizard", [PY, "tools/check-wizard.py"], "offline"),
     ("check-tuning", [PY, "tools/check-tuning.py"], "offline"),
+    ("check-admin", [PY, "tools/check-admin.py"], "offline"),
     ("test-functions", ["node", "tools/test-functions.mjs"], "offline"),
     ("py-compile", [PY, "-m", "py_compile", "ai-analyze-prod.py"], "offline"),
     ("check-signal-levels --live", [PY, "tools/check-signal-levels.py", "--live"], "model"),
