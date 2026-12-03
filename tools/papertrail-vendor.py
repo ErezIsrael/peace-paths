@@ -340,6 +340,15 @@ def revendor(args, dest, prev):
     updated, unchanged, added, both, only_site, dropped = [], [], [], [], [], []
     deferred_added = []
     for rel in sorted(_walk_files(tree) - SITE_OWNED):
+        if _is_site_owned(rel):
+            # The engine ships a version of this file, and this directory owns the one in it: `app/` is a
+            # finished frontend with this site's name and wording, `README.md` says what this repository
+            # is. Comparing them to the engine's copy and writing a `<file>.new` beside them buries the
+            # files that genuinely need reconciling, and `--force` would overwrite a site's frontend with
+            # a marker template. Only the bare SITE_OWNED names were skipped here, so README.md and
+            # app/app.js came through as "both sides changed this" on the bump that changed the served-from
+            # header — a lie about who owns the file.
+            continue
         src_p = os.path.join(tree, *(rel.split("/")))
         dst_p = os.path.join(dest, *(rel.split("/")))
         if not os.path.exists(dst_p):
@@ -377,6 +386,8 @@ def revendor(args, dest, prev):
 
     if old:
         for rel in sorted((_walk_files(old) - _walk_files(tree)) - SITE_OWNED):
+            if _is_site_owned(rel):
+                continue
             if os.path.exists(os.path.join(dest, *(rel.split("/")))):
                 dropped.append(rel)
 

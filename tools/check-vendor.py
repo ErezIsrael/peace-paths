@@ -151,6 +151,13 @@ def main():
             fh.write("# this site's own line, added by hand\n")
         with io.open(os.path.join(site, ".gitignore"), "a", encoding="utf-8") as fh:
             fh.write("\nscratch/site-notes.md\n")
+        # A site's frontend and its README are the site's, even though the engine ships a copy of each —
+        # the engine's is a marker template with {{placeholders}}, the site's is a finished page with its
+        # own name, fonts and wording. Planted before the bump so the bump has to decide whose file it is.
+        with io.open(os.path.join(site, "app/app.js"), "a", encoding="utf-8") as fh:
+            fh.write("\n// this site's own line, added by hand\n")
+        with io.open(os.path.join(site, "README.md"), "a", encoding="utf-8") as fh:
+            fh.write("\n<!-- this site's own words, added by hand -->\n")
         # Project instructions belong to whoever works in the directory. The engine ships its own, and a
         # site checkout that receives them is told, in its own root, that it is the engine.
         agents_at_new = sh(["git", "show", f"{t_new}:AGENTS.md"], cwd=src).returncode == 0
@@ -222,6 +229,31 @@ def main():
            not agents_now or "the engine" not in io.open(os.path.join(site, "AGENTS.md"),
                                                          encoding="utf-8", errors="replace").read()[:400].lower(),
            f"{t_new} ships an AGENTS.md; the site holds at most its own")
+
+        # The skip that was missing: the bump loop subtracted the bare SITE_OWNED names, so `app/app.js`
+        # and `README.md` — owned by the site, shipped by the engine as a template — were compared as
+        # engine files. Measured on the live deployment the day the served-from header changed: the bump
+        # called them "this site and the engine both changed them" and wrote `app/app.js.new` and
+        # `README.md.new`, and `--force` would have replaced a finished frontend with the marker template.
+        mine = []
+        for rel, marker in (("app/app.js", "this site's own line"), ("README.md", "this site's own words")):
+            body = io.open(os.path.join(site, rel), encoding="utf-8", errors="replace").read()
+            if marker not in body:
+                mine.append(f"{rel} lost this site's words")
+            if os.path.exists(os.path.join(site, rel + ".new")):
+                mine.append(f"{rel}.new was written beside it")
+        ok("a bump does not treat a site's frontend or README as engine code: nothing written beside "
+           "them, and this site's words still in them", not mine, "; ".join(mine)
+           if mine else "app/app.js and README.md both left alone, no <file>.new for either")
+        forced = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
+                     "--engine", src, "--tag", t_new, "--force"])
+        ok("and --force does not hand them back to the engine either — a forced bump cannot put a "
+           "marker template over a finished page",
+           "this site's own line" in io.open(os.path.join(site, "app/app.js"),
+                                             encoding="utf-8", errors="replace").read()
+           and not os.path.exists(os.path.join(site, "app/app.js.new")),
+           (forced.stdout + forced.stderr).strip().splitlines()[-1][:150] if mine else
+           "forced bump left the site's frontend where it was")
 
         # An operator may write in START-HERE; a generated file does not get to assume otherwise.
         with io.open(sh_p, "a", encoding="utf-8") as fh:

@@ -14,7 +14,8 @@
 //    writes and the data.json write) answered 503 and the page went blank. The
 //    pipeline now copies the previous good payload to `data.json.prev` before
 //    replacing it, so this function can answer with last-good data and say which
-//    copy it served, via the `X-Peace-Paths-Data` header the frontend reads.
+//    copy it served, via the `X-Papertrail-Data` header the frontend reads. The older
+//    name this engine grew up with is sent beside it; see DATA_SIGNAL below.
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "public, max-age=0, s-maxage=120, stale-while-revalidate=600",
@@ -45,6 +46,17 @@ function unusable(value) {
   return false;
 }
 
+// One answer, two header names. `X-Papertrail-Data` is the name CONTRACT.md declares and the
+// engine's own; `X-Peace-Paths-Data` is the name this engine grew up with, which the frontend of
+// every site already reads and any external monitor may act on. Every answer sends both, so a
+// site can move to the new name whenever it wants: a rename that changes one side at a time is a
+// rename that breaks the page in between. The old name is dropped only once no site's frontend
+// asks for it — and a site's frontend is its own file, so that day arrives per site, not per engine.
+const DATA_SIGNAL = (source) => ({
+  "X-Papertrail-Data": source,
+  "X-Peace-Paths-Data": source,
+});
+
 export async function onRequest(context) {
   // The KV binding is named per deployment (`peace_data` on this site, `site_data` in the engine
   // template). Reading whichever one exists keeps one set of Functions deployable to either.
@@ -52,7 +64,7 @@ export async function onRequest(context) {
   if (!kv) {
     return new Response("Data not available", {
       status: 503,
-      headers: { "Cache-Control": "no-store", "X-Peace-Paths-Data": "none" },
+      headers: { "Cache-Control": "no-store", ...DATA_SIGNAL("none") },
     });
   }
   let body = await kv.get("data.json", { cacheTtl: 60 });
@@ -63,14 +75,14 @@ export async function onRequest(context) {
     if (unusable(snapshot)) {
       return new Response("Data not available", {
         status: 503,
-        headers: { "Cache-Control": "no-store", "X-Peace-Paths-Data": "none" },
+        headers: { "Cache-Control": "no-store", ...DATA_SIGNAL("none") },
       });
     }
     body = snapshot;
     source = "snapshot";
   }
 
-  const headers = { ...JSON_HEADERS, "X-Peace-Paths-Data": source };
+  const headers = { ...JSON_HEADERS, ...DATA_SIGNAL(source) };
   if (source === "snapshot") {
     // A rescue answer must not sit in any cache while the primary is being fixed, and
     // Warning: 110 tells a honest cache (and the frontend) the content is stale.

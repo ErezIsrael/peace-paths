@@ -13,7 +13,8 @@
 //        pipeline from site.json; an unknown ?lang= is not an error, it is the site's default
 //   200  HTML for a solution that exists in the published data.json
 //   404  the site's own 404 body, noindex, for an unknown id or a bad id
-//   503  nothing published at all — same "X-Peace-Paths-Data: none" answer as /data.json,
+//   503  nothing published at all — same "X-Papertrail-Data: none" answer (under both
+//        header names, as /data.json sends) as /data.json,
 //        or a deployment whose KV binding is missing (named per site: peace_data, site_data)
 // Headers: the same CSP the static pages get from _headers (a Function response does not
 // inherit _headers), and a 5-minute CDN life because the pipeline republishes every ~2 h.
@@ -467,7 +468,8 @@ export async function onRequest(context) {
   if (!raw || raw.charCodeAt(0) !== 123 || raw.indexOf('"solutions"') === -1) {
     return new Response("<!doctype html><title>503</title><p>no data published yet</p>", {
       status: 503,
-      headers: { ...HTML_HEADERS, "Cache-Control": "no-store", "X-Peace-Paths-Data": "none" },
+      headers: { ...HTML_HEADERS, "Cache-Control": "no-store",
+        "X-Papertrail-Data": "none", "X-Peace-Paths-Data": "none" },
     });
   }
 

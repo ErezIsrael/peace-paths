@@ -70,9 +70,12 @@ const check = (name, ok, detail) => {
 
 for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   const res = await dataJson(kv(store));
-  const src = res.headers.get("X-Peace-Paths-Data");
+  const src = res.headers.get("X-Papertrail-Data");
+  const srcOld = res.headers.get("X-Peace-Paths-Data");
   const warn = res.headers.get("Warning");
-  const ok = res.status === wantStatus && src === wantSource &&
+  // Both names must agree: the new one the contract declares, the old one a site pinned to an
+  // earlier engine still reads. A pair that drifts is worse than either name alone.
+  const ok = res.status === wantStatus && src === wantSource && srcOld === wantSource &&
              (wantWarning ? (warn || "").startsWith(wantWarning) : warn === null);
   check(name, ok, `status=${res.status} source=${src} warning=${warn ? "yes" : "no"} ` +
                   `cache=${res.headers.get("Cache-Control")}`);
@@ -312,6 +315,7 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   check("/s/<bad id> never reaches KV", traversal.status === 404, `status=${traversal.status}`);
   const noData = await solutionPage(pageCtx("geneva-initiative", "", {}));
   check("/s/<id> with nothing published is 503", noData.status === 503 &&
+        noData.headers.get("X-Papertrail-Data") === "none" &&
         noData.headers.get("X-Peace-Paths-Data") === "none", `status=${noData.status}`);
   const noArchive = await solutionPage(pageCtx("abraham-accords", "", store));
   check("/s/<id> survives a missing archive", noArchive.status === 200 &&

@@ -956,8 +956,11 @@ class TestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(raw)))
                 self.send_header("Cache-Control", "no-cache")
                 # functions/data.json.js answers kv | snapshot. Run the test server with
-                # PP_SERVED_FROM=snapshot to exercise the frontend's rescue path.
-                self.send_header("X-Peace-Paths-Data", os.environ.get("PP_SERVED_FROM", "kv"))
+                # PP_SERVED_FROM=snapshot to exercise the frontend's rescue path. Both header
+                # names are sent, exactly as the Function sends them.
+                _src = os.environ.get("PP_SERVED_FROM", "kv")
+                self.send_header("X-Papertrail-Data", _src)
+                self.send_header("X-Peace-Paths-Data", _src)
                 self.end_headers()
                 self.wfile.write(raw)
             else:
