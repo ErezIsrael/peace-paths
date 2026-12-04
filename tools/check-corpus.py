@@ -39,7 +39,9 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 fails = []
-TMP = os.path.join(tempfile.gettempdir(), "pt-corpus-check")
+# Per process, not per machine. Two batteries on one machine ran this check at the same time and the
+# first line of the other run was rmtree(TMP): both then failed rows about a corpus neither had written.
+TMP = tempfile.mkdtemp(prefix="pt-corpus-check-")
 CORPUS = os.path.join(TMP, "corpus", "articles.sqlite")
 SLUGS = ("corpus-a", "corpus-b")
 STATE = {"dead": False, "asks": 0, "etag": '"w1"', "items": 0}

@@ -535,7 +535,7 @@ def main():
         probe.close()
         # The server's own log goes to a file, never a pipe: reading a pipe to EOF waits for the
         # server to exit, which is the opposite of what this check does.
-        logpath = os.path.join(tempfile.gettempdir(), "pt-check-serve.log")
+        logpath = os.path.join(tempfile.gettempdir(), f"pt-check-serve-{os.getpid()}.log")
         logfile = io.open(logpath, "w", encoding="utf-8", newline="")
         proc = subprocess.Popen([sys.executable, PT, "serve", "--site", SLUG, "--port", str(port)],
                                 cwd=ROOT, stdout=logfile, stderr=subprocess.STDOUT, text=True)

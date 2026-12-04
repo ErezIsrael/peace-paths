@@ -10,6 +10,7 @@ an operator something false about the tree they are standing in.
 Offline against a real engine checkout and its real version tags. Where this checkout has no tags to
 pin, the checks skip and say which thing is missing rather than passing on nothing.
 """
+import importlib.util
 import io
 import json
 import os
@@ -75,6 +76,19 @@ def main():
     if src:
         cands.append((os.path.abspath(src), whence))
     else:
+        # The helper knows both site layouts: a repository beside the engine, and a site under the engine's
+        # own `sites/` — the second has no sibling called `papertrail`, so a flat candidate list silently
+        # turns this check into a skip for exactly the site the engine ships as an example.
+        try:
+            _spec = importlib.util.spec_from_file_location(
+                "ptvendor_helper", os.path.join(ROOT, "tools", "papertrail-vendor.py"))
+            _vend = importlib.util.module_from_spec(_spec)
+            _spec.loader.exec_module(_vend)
+            found, how = _vend.engine_checkout(ROOT)
+            if found:
+                cands.append((found, how))
+        except Exception:
+            pass
         cands.append((ROOT, "this checkout"))
         cands.append((os.path.join(os.path.dirname(ROOT), "papertrail"), "a papertrail checkout beside it"))
     engines = [(c, w) for c, w in cands

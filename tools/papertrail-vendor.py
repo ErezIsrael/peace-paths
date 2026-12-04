@@ -59,9 +59,62 @@ def run(argv, cwd=None, capture=True, binary=False):
 
 
 def is_engine(dirpath):
+    """A tree that authors the engine, as distinct from a site that holds a copy of it.
+
+    A pinned site carries the same three files as the engine — the pipeline, `pt.py`, the Functions — so
+    shape alone cannot tell them apart, and getting this wrong makes a site overwrite itself from its own
+    copy. The discriminator is the pin: a tree with `ENGINE.lock` has declared that its engine is a copy
+    taken from somewhere else.
+    """
+    if os.path.exists(os.path.join(dirpath, "ENGINE.lock")):
+        return False
     return (os.path.exists(os.path.join(dirpath, "ai-analyze-prod.py"))
             and os.path.exists(os.path.join(dirpath, "pt.py"))
             and os.path.isdir(os.path.join(dirpath, "functions")))
+
+
+def engine_candidates(start, named=None):
+    """Every engine checkout the discovery rule would consider, in the order it prefers them.
+
+    Two layouts exist and both have to work without the operator typing a path: a site repository beside
+    the engine (`projects/peace-paths` next to `projects/papertrail`), and a site *inside* the engine
+    checkout (`sites/<slug>` under it - which is where `pt new` puts a site, and where the example site
+    lives). Walking up from the site finds the second; the sibling lookup finds the first. A directory
+    that is itself the engine is answered by the engine - and a directory carrying `ENGINE.lock` is a
+    pinned copy, not an engine, so a site never answers for itself.
+
+    This is a list rather than a `return` inside the lookup because a failure has to be able to name the
+    *other* checkout the operator probably meant: a tag that does not exist where it was looked for is
+    usually a tag that exists one directory over.
+    """
+    if named:
+        return [(os.path.abspath(named), "$PT_ENGINE_CHECKOUT / --engine")]
+    s = os.path.abspath(start)
+    out = []
+    if is_engine(s):
+        out.append((s, "this checkout, which authors the engine"))
+    seen, cur = set(), s
+    while True:
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+        if cur in seen:
+            continue
+        seen.add(cur)
+        if is_engine(cur):
+            out.append((cur, f"the engine checkout this site lives inside ({os.path.relpath(cur, s)} up)"))
+            break
+    sibling = os.path.join(os.path.dirname(s), "papertrail")
+    if is_engine(sibling):
+        out.append((sibling, "a papertrail checkout beside this one"))
+    return out
+
+
+def engine_checkout(start, named=None):
+    """The one this rule prefers: the first candidate, or (None, None) when there is none."""
+    cands = engine_candidates(start, named)
+    return cands[0] if cands else (None, None)
 
 
 def export_to_temp():
@@ -80,7 +133,7 @@ def export_to_temp():
 
 def engine_tree(args):
     """Where the engine files come from, and what version they are."""
-    src = args.engine or (ROOT if is_engine(ROOT) else None)
+    src, _whence = engine_checkout(ROOT, args.engine)
     if src is None:
         tmp, _ = export_to_temp()
         return tmp, "the tree exported from this checkout, at its current contents"
@@ -105,8 +158,21 @@ def engine_tree(args):
     # engine change this file?) was answered from the wrong pair of trees.
     head = run(["git", "rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=src)
     if head.returncode != 0:
+        # Measured on the deployment, bumping it from a copy of this tool older than the discovery rule:
+        # "v0.9.26 does not resolve to a commit in <the site>" told me the pin was wrong somewhere, but not
+        # that the tag lives in the repository one directory over. A dead end that names the way out is a
+        # different tool than a dead end.
+        near = (run(["git", "tag", "--sort=-v:refname"], cwd=src).stdout or "").split()[:6]
+        hint = "\n   tags this checkout carries: " + (", ".join(near) if near else "none")
+        for cand, whence in engine_candidates(ROOT):
+            if os.path.abspath(cand) == os.path.abspath(src):
+                continue
+            if run(["git", "rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=cand).returncode == 0:
+                hint += (f"\n   {ref} is a tag in {cand} ({whence}) - name it for this run:\n"
+                         f'     --engine "{cand}"')
+                break
         sys.exit(f"❌ {ref} does not resolve to a commit in {src}: the pin would record something other "
-                 "than the tree it copied")
+                 "than the tree it copied" + hint)
     remote = run(["git", "remote", "get-url", "origin"], cwd=src)
     out = os.path.join(tempfile.mkdtemp(prefix="papertrail-vendor-"))
     r = run(["git", "archive", "--format=tar", ref], cwd=src, binary=True)
@@ -329,7 +395,7 @@ def revendor(args, dest, prev):
     is exactly the file it will notice missing.
     """
     tree, pin = engine_tree(args)
-    src = os.path.abspath(args.engine) if args.engine else None
+    src = os.path.abspath(args.engine) if args.engine else (engine_checkout(ROOT)[0] or None)
     old_ref = prev.get("commit") or prev.get("tag")
     old = _tree_at(src, old_ref, "oldpin")
     if old is None:
@@ -690,7 +756,7 @@ def adopt(args, dest):
               '`cmd //c del "\\\\.\\<absolute path>"`.')
     unread, keys = report_unread(dest, pin["tag"], os.path.join(dest, ".env"))
     sh_p = os.path.join(dest, "START-HERE.md")
-    src_of_engine = args.engine or (ROOT if is_engine(ROOT) else None)
+    src_of_engine = engine_checkout(ROOT, args.engine)[0]
     if not os.path.exists(sh_p):
         # Generated from the site's own site.json, the same way a pin bump regenerates it. Using the
         # directory name instead would write a page about a site called "peace-paths" with base_url
@@ -750,7 +816,7 @@ def main():
         revendor(args, dest, prev)
         now = json.load(io.open(os.path.join(dest, "ENGINE.lock"), encoding="utf-8"))
         report_unread(dest, now["tag"])
-        src = args.engine or (ROOT if is_engine(ROOT) else None)
+        src = engine_checkout(ROOT, args.engine)[0]
         print("  " + refresh_start_here(dest, now["tag"], prev.get("tag") or prev.get("commit") or "",
                                        os.path.abspath(src) if src else None,
                                        prev.get("commit") or prev.get("tag")))
@@ -923,6 +989,17 @@ if __name__ == "__main__":
         _real_out.write(_buf.getvalue())
         _real_out.flush()
     except (BrokenPipeError, OSError):
-        sys.stderr.write("note: the report could not be shown (stdout was closed early); the work itself "
-                         "finished. Re-run without `| head` to read it.\n")
+        # The note about a lost report must not die on the same closed pipe: `2>&1 | head -2` is a normal
+        # way to run this tool, and stderr is then the very pipe that hung up. The job has already
+        # finished, so a lost echo is not a failure and the exit code stays the one the tool meant.
+        # (Measured on Windows: with the note unguarded, the exit code here was still 0 — the guard is
+        # defence in depth, not the explanation for a chain that once stopped after this tool ran. Do not
+        # believe that a broken pipe is harmless in general: unbuffered prints into a closed pipe killed
+        # this tool mid-job once already, which is why the report is buffered at all.)
+        try:
+            sys.stderr.write("note: the report could not be shown (stdout was closed early); the work itself "
+                             "finished. Re-run without `| head` to read it.\n")
+            sys.stderr.flush()
+        except (BrokenPipeError, OSError):
+            pass
     sys.exit(_code)

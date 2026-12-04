@@ -58,8 +58,17 @@ def load_vendor():
 
 
 def engine_source():
-    """Where the pinned commit can be had from: named first, then a papertrail checkout beside this one."""
-    named = (os.environ.get("PT_ENGINE_CHECKOUT") or "").strip()
+    """Where the pinned commit can be had from: named first, then the engine this site lives in,
+    then a papertrail checkout beside it. The middle case is a site under the engine's own `sites/`.
+    """
+    named = (os.environ.get("PT_ENGINE_CHECKOUT") or "").strip() or None
+    try:
+        vend = load_vendor()
+        got, whence = vend.engine_checkout(ROOT, named)
+        if got:
+            return got, whence
+    except Exception:
+        pass                      # the helper ships beside this check; fall back to the short list
     cands = []
     if named:
         cands.append((os.path.abspath(named), "$PT_ENGINE_CHECKOUT"))
@@ -71,22 +80,66 @@ def engine_source():
     return None, None
 
 
+def finish():
+    """The one exit. An early return that prints "PASS" unconditionally would hide a failure found
+    earlier in the run, and the nested-site rows below can fail while the pin row is skipped."""
+    print(f"\n{'PASS: 0 problem(s)' if not fails else 'FAIL: ' + str(len(fails)) + ' problem(s)'}")
+    return 0 if not fails else 1
+
+
+def nested_site_rows():
+    """Measure a pinned site that lives *inside* this checkout — `sites/<slug>`, which is where `pt new`
+    puts a site and where the example site lives.
+
+    Such a site cannot find its engine by looking for a sibling directory called `papertrail`; the engine is
+    an ancestor. Measured by running that site's own check-pin: if the walk-up rule regresses, the spawned
+    check has nothing to compare against, prints a skip instead of a comparison, and this row fails.
+    """
+    if os.path.exists(os.path.join(ROOT, "ENGINE.lock")):
+        return                      # only the engine tree asks; a site's copy would recurse
+    sites_dir = os.path.join(ROOT, "sites")
+    nested = []
+    if os.path.isdir(sites_dir):
+        for slug in sorted(os.listdir(sites_dir)):
+            sdir = os.path.join(sites_dir, slug)
+            if os.path.exists(os.path.join(sdir, "ENGINE.lock")) and \
+                    os.path.exists(os.path.join(sdir, "tools", "check-pin.py")):
+                nested.append((slug, sdir))
+    if not nested:
+        skip("a pinned site inside this checkout finds its engine by walking up",
+             f"nothing under {os.path.normpath(sites_dir)} carries an ENGINE.lock — a fresh clone has no "
+             "site here yet, so this row has nothing to measure; `pt new <slug>` gives it something")
+        return
+    for slug, sdir in nested:
+        try:
+            r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(sdir, "tools", "check-pin.py")],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               cwd=sdir, timeout=900)
+        except Exception as e:
+            ok(f"the nested site {slug} could even be asked", False, str(e)[:150])
+            continue
+        out = (r.stdout or "") + (r.stderr or "")
+        ok(f"a pinned site living inside this checkout ({slug}) finds its engine by walking up, and its "
+           "pin guards clean",
+           r.returncode == 0 and "lives inside" in out,
+           next((l.strip()[:175] for l in out.splitlines() if "compared against" in l), out[:175]))
+
+
 def main():
+    nested_site_rows()
     lock_p = os.path.join(ROOT, "ENGINE.lock")
     if not os.path.exists(lock_p):
         skip("the pin matches the code beside it",
              f"this tree has no ENGINE.lock, so nothing pins it: it carries its engine as its own code "
              f"(that is the engine checkout itself, or a site adopted before it declared a pin). "
              f"`tools/papertrail-vendor.py --adopt --tag <v>` writes the record this check then guards.")
-        print("\nPASS: 0 problem(s)")
-        return 0
+        return finish()
 
     try:
         lock = json.load(io.open(lock_p, encoding="utf-8"))
     except (OSError, ValueError) as e:
         ok("ENGINE.lock is readable", False, str(e))
-        print(f"\nFAIL: {len(fails)} problem(s)")
-        return 1
+        return finish()
 
     tag, commit = lock.get("tag") or "", lock.get("commit") or ""
     ok("the pin names both a tag and the exact commit it was taken at",
@@ -94,11 +147,10 @@ def main():
     src, whence = engine_source()
     if not src:
         skip("the pinned version is compared byte for byte",
-             f"no engine checkout to compare against: looked at $PT_ENGINE_CHECKOUT and "
-             f"'papertrail' beside {os.path.normpath(ROOT)}. Set PT_ENGINE_CHECKOUT and this check runs; "
-             f"the pin currently claims {tag or '?'} ({commit[:9] or '?'})")
-        print("\nPASS: 0 problem(s)")
-        return 0
+             f"no engine checkout to compare against: looked at $PT_ENGINE_CHECKOUT, the engine this site "
+             f"lives inside, and 'papertrail' beside {os.path.normpath(ROOT)}. Set PT_ENGINE_CHECKOUT and "
+             f"this check runs; the pin currently claims {tag or '?'} ({commit[:9] or '?'})")
+        return finish()
 
     tmp = tempfile.mkdtemp(prefix="check-pin-")
     try:
@@ -108,8 +160,7 @@ def main():
             skip("the pinned version is compared byte for byte",
                  f"the engine checkout at {os.path.normpath(src)} ({whence}) does not contain commit "
                  f"{commit[:9]} — fetch there, and this check compares against it")
-            print("\nPASS: 0 problem(s)")
-            return 0
+            return finish()
         with subprocess.Popen(["git", "-C", src, "archive", commit], stdout=subprocess.PIPE) as p:
             subprocess.run(["tar", "-x"], cwd=tmp, stdin=p.stdout, check=True)
         vend = load_vendor()
@@ -157,8 +208,7 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    print(f"\n{'PASS: 0 problem(s)' if not fails else 'FAIL: ' + str(len(fails)) + ' problem(s)'}")
-    return 0 if not fails else 1
+    return finish()
 
 
 if __name__ == "__main__":

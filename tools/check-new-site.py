@@ -145,7 +145,8 @@ def wipe(path=None):
 
 
 def main():
-    tmp = os.path.join(tempfile.gettempdir(), "pt-new-check")
+    # Per process: a fixed name here means two batteries on one machine delete each other's fixture.
+    tmp = tempfile.mkdtemp(prefix="pt-new-check-")
     os.makedirs(tmp, exist_ok=True)
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Wire)
     port = srv.server_address[1]
@@ -460,7 +461,7 @@ def main():
                for p in ("data.json.js", "health.json.js", "s/[id].js", "sitemap.xml.js")))
 
         port = free_port()
-        logpath = os.path.join(tempfile.gettempdir(), "pt-new-serve.log")
+        logpath = os.path.join(tempfile.gettempdir(), f"pt-new-serve-{os.getpid()}.log")
         logfile = io.open(logpath, "w", encoding="utf-8")
         proc = subprocess.Popen([sys.executable, PT, "serve", "--site", SLUG, "--port", str(port)],
                                 cwd=ROOT, stdout=logfile, stderr=subprocess.STDOUT)

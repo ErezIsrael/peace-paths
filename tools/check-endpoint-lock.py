@@ -252,6 +252,25 @@ def queue_of(out):
     return ""
 
 
+def queue_dir_is_honest(path, here):
+    """Is this endpoint queue directory where the queue is supposed to live?
+
+    The rule this enforces is about sharing one model: a site *of this checkout* (one whose pipeline lives
+    one level up, under `sites/<slug>`) must not take a private queue for a model its siblings are also
+    asking — that is what `PT_ENDPOINT_LOCK_DIR` is for. But a **vendored** site under `sites/` is not a
+    site of this checkout: it carries its own pipeline copy and its own `ENGINE.lock`, so it is a checkout
+    exactly like a site repository standing beside the engine, and a per-checkout queue is the correct
+    default for it. Path shape alone cannot tell those two apart; the pin file can.
+    """
+    if not path:
+        return False
+    qdir = os.path.dirname(path)              # the `.locks` directory itself
+    checkout = os.path.dirname(qdir)          # the directory whose pipeline took that queue
+    if os.sep + "sites" + os.sep not in os.path.normpath(qdir):
+        return True
+    return os.path.exists(os.path.join(checkout, "ENGINE.lock"))
+
+
 def main():
     shutil.rmtree(TMP, ignore_errors=True)
     os.makedirs(TMP, exist_ok=True)
@@ -278,10 +297,23 @@ def main():
               else os.path.normcase(os.path.join(mod._SCRIPT_DIR, ".locks")))
     ok("the queue file lives with the engine, or with the machine when the operator said so — never with one site",
        bool(path) and os.path.normcase(os.path.dirname(path)) == expect
-       and os.sep + "sites" + os.sep not in path,
+       and queue_dir_is_honest(path, ROOT),
        (os.path.relpath(path, ROOT) if path else "no path")
        + (f" \u2014 PT_ENDPOINT_LOCK_DIR is set here, so the queue is the machine's"
           if shared_dir else " \u2014 the checkout's own .locks, which is the default"))
+
+    # The rule above must not be a path-shape guess, or it forbids exactly the site the engine ships as an
+    # example. Fixture in this run's own scratch: a queue under `sites/beta/.locks` is wrong while that
+    # directory is a site of the checkout, and becomes right the moment it declares a pin of its own.
+    fx = os.path.join(TMP, "checkout")
+    qpath = os.path.join(fx, "sites", "beta", ".locks", "ai-endpoint-abc.lock")
+    os.makedirs(os.path.dirname(qpath), exist_ok=True)
+    plain = queue_dir_is_honest(qpath, fx)
+    io.open(os.path.join(fx, "sites", "beta", "ENGINE.lock"), "w", encoding="utf-8").write("{}\n")
+    pinned = queue_dir_is_honest(qpath, fx)
+    ok("and the `sites/` queue rule is not a path-shape guess: it changes when that directory declares a pin",
+       plain is False and pinned is True,
+       json.dumps({"a site of the checkout": plain, "a pinned checkout": pinned}))
 
     a = subprocess.Popen([sys.executable, child, url, "4", "5", "1",
                           os.path.join(ROOT, "ai-analyze-prod.py")],
