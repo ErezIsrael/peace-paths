@@ -59,6 +59,16 @@ TMP = tempfile.mkdtemp(prefix="pt-endpoint-check-")
 # presented it as this machine's last run. An endpoint child that pulsed its heartbeat also left the
 # deployment's site lock pointing at an exited pid, which the next real update then waited behind.
 SCRATCH_SITE = os.path.join(TMP, "site")
+# The fetch corpus belongs to the checkout and is shared by every site in it, so an engine child left on the
+# default writes into it. Measured in a fresh clone of the engine: `None -> (0, 1)` — no corpus existed, and
+# this check made one, with a single row, for the scratch site's feed on port 9 that answered nothing. That
+# row is not a fixture article: it is the record of a failed fetch, which is precisely what the pipeline is
+# supposed to keep, and the engine was right to write it. So the fix is not to relax the rule about the row;
+# it is to point the corpus somewhere else, because a check gets to decide nothing about what a checkout
+# remembers about its sources. (In the engine checkout the same check looked clean all along — the dead feed
+# was already a row there, so nothing new appeared. A bug that only shows in a fresh clone is still a bug.)
+SCRATCH_CORPUS = os.path.join(TMP, "corpus.sqlite")
+os.environ["PT_CORPUS"] = SCRATCH_CORPUS
 # The queue directory a planted .env names, and the breadcrumb directory. Both live with the check: a
 # check that plants a holder in the machine-level queue used by real sites steals an update slot from
 # them, which is exactly what one did before this file was pointed at its own scratch site.
@@ -891,6 +901,25 @@ def main():
     ok("and the fetch corpus this checkout shares with its other sites gained no rows from this check "
        "\u2014 opening it is fair, filling it with fixtures is not",
        rows_before == rows_after, f"{rows_before} -> {rows_after}")
+    # And the corpus this check does own proves the child really fetched. Without that, the isolation above
+    # could be satisfied by a run that never reached a fetch at all — which is how a green row stops
+    # meaning anything.
+    sc, bad = {}, []
+    if os.path.exists(SCRATCH_CORPUS):
+        import sqlite3
+        con = sqlite3.connect(SCRATCH_CORPUS)
+        try:
+            sc = {t: con.execute(f"select count(*) from {t}").fetchone()[0]
+                  for t in ("articles", "feeds")}
+            bad = con.execute("select url, fails, last_status from feeds").fetchall()
+        finally:
+            con.close()
+        ok("and the fetch this check did was recorded, in the corpus this check owns",
+           sc.get("feeds", 0) >= 1 and any("127.0.0.1" in (u or "") for u, _f, _s in bad),
+           json.dumps({"counts": sc, "feeds": [u for u, _f, _s in bad][:2]}))
+    else:
+        ok("and the fetch this check did was recorded, in the corpus this check owns", False,
+           f"nothing at {SCRATCH_CORPUS} — PT_CORPUS={os.environ.get('PT_CORPUS')}")
     fake = os.path.join(SCRATCH_SITE, "app", "health.json")
     fixture = {}
     if os.path.exists(fake):
