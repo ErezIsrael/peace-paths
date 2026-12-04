@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.8-a-record-about-a-site-lives-with-the-site"
+SCRIPT_VERSION = "3.14.9-a-hosted-endpoint-and-a-stage-label-a-reader-can-read"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -2103,6 +2103,72 @@ def _momentum(counts, active=None):
     return m_dir, m_label, _ui_text("momentum_summary_active", **fields)
 
 
+def _is_language_map(raw):
+    """Does this object map the site's own language codes to text?
+
+    Those are stages the frontend translates at reading time — a real site's `categories.json` holds
+    stages like `{"en": …, "he": …, "ar": …}`, and its payload must keep all three. So the test is
+    against the site's language list rather than against a pattern: a dict whose keys are all
+    languages this site publishes is a stage in several languages, and anything else is a machine
+    artifact. Flattening one of these would delete a translation, which is the opposite of the fix.
+    """
+    if not isinstance(raw, dict) or not raw:
+        return False
+    known = set(_langs()) | {WORK_LANG}
+    return (all(str(k) in known for k in raw)
+            and all(isinstance(v, str) and v.strip() for v in raw.values()))
+
+
+def _phase_label(raw):
+    """One stage of a tracker as the ladder prints it.
+
+    A stage in `categories.json` is a string, or a localized object like `{"en": "Ceasefire"}`: the
+    frontend and the per-tracker page print it as one rung label, in a space about 28 characters
+    wide. A model asked to design stages sometimes answers an object with `name` and `description`,
+    and the `str()` of that object is what a reader used to get — measured on a wizard-made site,
+    the ladder printed `1. {'name': 'Issue Publicatio…` and the per-tracker page printed the whole
+    repr as the current stage. So the label is taken out of such an object, and the description is
+    left out of a place it never fitted; a stage carrying the site's languages is left whole.
+    """
+    if _is_language_map(raw):
+        return raw
+    if isinstance(raw, dict):
+        for key in (WORK_LANG, "name", "label", "title", "description"):
+            value = str(raw.get(key) or "").strip()
+            if value:
+                return value
+        return ""
+    text = str(raw).strip()
+    if text.startswith("{") and text.endswith("}"):
+        # A stage written as the repr of the object a model answered with. Older pins left these in
+        # real sites' categories.json, so the artifact is parsed as the literal it is (ast, not a
+        # guess) and the label survives; a string that only looks like this is left alone.
+        try:
+            import ast
+            parsed = ast.literal_eval(text)
+        except (SyntaxError, ValueError):
+            return text
+        if isinstance(parsed, dict):
+            return _phase_label(parsed)
+        return text
+    return text
+
+
+def _phase_stages(raw):
+    """The stages of a tracker, capped at 6 rungs, empty ones dropped, machine artifacts reduced to
+    the label a reader can read."""
+    return [s for s in (_phase_label(p) for p in (raw or [])) if s][:6]
+
+
+def _stage_needs_label(value):
+    """Is this stage something other than what the ladder prints — a model's stage object, or the
+    repr of one? A stage in the site's own languages is not one of those."""
+    if isinstance(value, dict):
+        return not _is_language_map(value)
+    text = value.strip() if isinstance(value, str) else ""
+    return text.startswith("{") and text.endswith("}")
+
+
 def load_categories():
     if not os.path.exists(CATEGORIES_FILE):
         print(f"❌ {CATEGORIES_FILE} not found — which subjects this site tracks is local config. "
@@ -2110,6 +2176,18 @@ def load_categories():
         sys.exit(1)
     with open(CATEGORIES_FILE, "r", encoding="utf-8") as f:
         cats = json.load(f)
+    # This is the one door every path reads a tracker through — the payload, the asks and the
+    # rendered ladder — so stage labels are settled here, once, instead of at each of the places
+    # that print them. Said out loud, because a file carrying a machine artifact is still the site's
+    # editorial file, and the operator should know it is being read as labels.
+    broken = sum(1 for c in cats for v in (c.get("phases") or []) if _stage_needs_label(v))
+    for c in cats:
+        if c.get("phases"):
+            c["phases"] = _phase_stages(c["phases"])
+    if broken:
+        print(f"  \u26a0 categories.json: {broken} stage(s) are not plain labels (an object, or the "
+              'repr of one) \u2014 read as their label. Write them as strings, or {"en": \u2026} per '
+              "language, and the ladder shows exactly what you wrote.")
     cat_map = {c["id"]: c for c in cats}
     all_ids = list(cat_map.keys())
     core_ids = [c["id"] for c in cats if c.get("core", False)]
@@ -2507,7 +2585,8 @@ _DEFAULT_PROMPTS = {
         ),
         "user": (
             "Define a tracked subject named {CATEGORY_NAME}. It needs a one-paragraph description, "
-            "5 stages that describe progress through it, and 6-10 identifying keywords.\n"
+            "5 stages naming the rungs of progress through it \u2014 each one a short label of a few "
+            "words, never an object \u2014 and 6-10 identifying keywords.\n"
             'Output: {{"description": "...", "icon": "...", "phases": [...], "keywords": [...]}}'
         ),
     },
@@ -2521,7 +2600,8 @@ _DEFAULT_PROMPTS = {
             "(\"trackers\") this site should follow side by side. Each needs: id (lower-case "
             "letters, digits and single hyphens, at most 40 characters, stable \u2014 it becomes "
             "part of a URL), name, one-sentence description, 5-12 keywords that identify the "
-            "subject in a headline, and 4-6 stages describing progress through it. Keywords are a "
+            "subject in a headline, and 4-6 stages naming the rungs of progress through it \u2014 each "
+            "one a short label of a few words, never an object. Keywords are a "
             "prior for a classifier, not a filter: prefer words that actually appear in the "
             "headlines above. A subject with no natural progress still gets stages; they are "
             "ignored for it. Do not propose a subject the headlines above cannot support.\n"
@@ -3631,7 +3711,9 @@ def propose_trackers_from_probe(report_path, subject, out_path=None, limit=60):
         if len(keywords) < 3:
             dropped.append((f"only {len(keywords)} keyword(s)", cid))
             continue
-        phases = [str(p).strip() for p in (cat.get("phases") or []) if str(p).strip()][:6]
+        # The ask invites stages; a model often answers objects. Reduced to their label here, at
+        # the door, so a site's categories.json never starts life holding a repr.
+        phases = _phase_stages(cat.get("phases"))
         if any(cid == c["id"] for c in proposals):
             dropped.append(("duplicate id", cid))
             continue
@@ -5448,28 +5530,70 @@ def _resolve_model():
         "LLAMA_CPP_URL at a server that answers /v1/models.")
 
 
+# Whether this endpoint knows `chat_template_kwargs`: llama.cpp and vLLM do, a strict OpenAI-shaped
+# one has never heard of it and says so with a 400 naming the key. Decided by that answer rather
+# than by a guess about the URL, and remembered for the rest of the run.
+_TEMPLATE_KWARGS_OK = True
+
+
 def _post_llm(body, timeout=180, retries=3, backoff=30):
+    """POST to the AI endpoint with retry + backoff, and two rules for an endpoint that is not the
+    llama.cpp server this engine grew up beside.
+
+    The server is single-slot and shared with other clients (agent sessions); a busy server returns
+    503 or refuses connections, and that is what the waiting is for.
+
+    * `chat_template_kwargs` is a llama.cpp (and vLLM) extension, not part of the OpenAI schema. A
+      strict endpoint refuses the whole request over a key it does not know: HTTP 400 "Unsupported
+      parameter" / "Additional properties are not allowed". Before this was handled that sentence
+      cost 30 s + 60 s of backoff per call, about 2.5 minutes per ask and some 25 minutes of a daily
+      run, after which the run went on to publish a payload with no prose. So the field is sent only
+      until the endpoint objects to it *by name*, and that answer is remembered.
+    * A 4xx other than 429 is a decision about the request, not a busy server: wrong key, a model
+      this endpoint does not serve, a body it will not take. Waiting fixes none of those, so it is
+      reported once with what the endpoint actually said, and never retried.
+
+    Returns parsed response dict or None.
+    """
+    global _TEMPLATE_KWARGS_OK
     _resolve_model()
-    """POST to llama.cpp with retry + backoff.
-    The server is single-slot and shared with other clients (agent sessions);
-    a busy server returns 503 or refuses connections. Wait and retry instead
-    of failing immediately.
-    Returns parsed response dict or None."""
     headers = {"Content-Type": "application/json"}
     if LLAMA_API_KEY:
         headers["Authorization"] = f"Bearer {LLAMA_API_KEY}"
     last_err = None
-    for attempt in range(retries):
+    attempt = 0
+    while attempt < retries:
+        sent = dict(body)
+        if not _TEMPLATE_KWARGS_OK:
+            sent.pop("chat_template_kwargs", None)
         try:
-            req = Request(f"{LLAMA_CPP_URL}/v1/chat/completions", data=json.dumps(body).encode(), headers=headers)
+            req = Request(f"{LLAMA_CPP_URL}/v1/chat/completions", data=json.dumps(sent).encode(), headers=headers)
             with urlopen(req, timeout=timeout) as f:
                 return json.loads(f.read().decode())
+        except HTTPError as e:
+            detail = ""
+            try:
+                detail = e.read().decode("utf-8", "replace").strip()[:300]
+            except Exception:
+                pass
+            if e.code == 400 and "chat_template_kwargs" in sent and "chat_template_kwargs" in detail:
+                _TEMPLATE_KWARGS_OK = False
+                print("  \u21bb this endpoint does not know chat_template_kwargs (a llama.cpp "
+                      "extension) \u2014 asking again without it, and for the rest of this run")
+                continue                        # the same request, minus one key, no waiting
+            if 400 <= e.code < 500 and e.code != 429:
+                print(f"  \u274c the endpoint refused the request: HTTP {e.code} {detail or e.reason}")
+                print("     Not retried: a 4xx answers about the request \u2014 a wrong key, a model "
+                      "this endpoint does not serve, or a body it will not take.")
+                return None
+            last_err = f"HTTP {e.code} {detail or e.reason}"
         except Exception as e:
-            last_err = e
-            if attempt < retries - 1:
-                wait = backoff * (attempt + 1)
-                print(f"  ⏳ LLM busy/unreachable ({e}) — retry {attempt + 1}/{retries - 1} in {wait}s")
-                time.sleep(wait)
+            last_err = str(e)
+        attempt += 1
+        if attempt < retries:
+            wait = backoff * attempt
+            print(f"  \u23f3 LLM busy/unreachable ({last_err}) \u2014 retry {attempt}/{retries - 1} in {wait}s")
+            time.sleep(wait)
     print(f"  AI unavailable: {last_err}")
     return None
 

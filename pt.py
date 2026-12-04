@@ -187,6 +187,23 @@ def _is_copy_of(real, example):
         return False
 
 
+def _env_file_keys(path):
+    """Which config names one `.env` file actually sets. A commented-out line sets nothing.
+
+    The values are never read past here: doctor reports presence, never secrets.
+    """
+    keys = set()
+    try:
+        with io.open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    keys.add(line.split("=", 1)[0].strip())
+    except OSError:
+        pass
+    return keys
+
+
 def _doctor_endpoint(notes, problems):
     """The endpoint questions a checkout can answer without being told which site you mean.
 
@@ -324,10 +341,29 @@ def cmd_doctor(args):
             problems.append(f"{name} is missing and no example is present")
             print(f"  ✗ {name}: missing")
     print("\nenvironment (values are never printed)")
+    # Where a value came from is part of the answer. `load_env` lets a .env win over the shell, but it
+    # can only win with a key the file actually lists — and `pt new` deliberately leaves `AI_MODEL`
+    # commented out so the pipeline asks the endpoint what it serves. On a machine with a stray shell
+    # variable, "AI_MODEL = set" is then a statement about somebody's terminal rather than about this
+    # site: that is how a site ends up running on a model its own .env never named.
+    own_env = os.path.join(site["dir"], ".env")
+    root_env = os.path.join(ROOT, ".env")
+    own_keys, root_keys = _env_file_keys(own_env), _env_file_keys(root_env)
     for name in ENV_NAMES:
         v = os.environ.get(name)
-        print(f"  {'✓' if v else '·'} {name}{' = set' if v else ' not set'}")
-    if not os.path.exists(os.path.join(ROOT, ".env")):
+        where = ("this site's .env" if name in own_keys
+                 else os.path.relpath(root_env, ROOT) if name in root_keys
+                 else "the shell — no .env here lists it" if v else "")
+        print(f"  {'✓' if v else '·'} {name}{' = set' if v else ' not set'}"
+              + (f"  ({where})" if v else ""))
+        if v and name in ("AI_MODEL", "LLAMA_CPP_URL") and name not in (own_keys | root_keys):
+            notes.append(
+                f"{name} is set in the shell, not in {os.path.relpath(own_env, ROOT)}, so it is this "
+                "site's value although the site never named it. "
+                + ("That file leaves AI_MODEL commented so the pipeline asks the endpoint what it "
+                   "serves — write the model into the site's .env, or unset the shell variable."
+                   if name == "AI_MODEL" else "Put it in the site's .env to make it a site fact."))
+    if not os.path.exists(root_env) and not os.path.exists(own_env):
         notes.append("no .env in this checkout — the pipeline reads config from it")
     if not os.environ.get("LLAMA_CPP_URL"):
         problems.append("LLAMA_CPP_URL is not set, so there is no AI endpoint to run against")
@@ -1474,6 +1510,12 @@ def cmd_wizard(args):
     print("\nwhat to do next")
     print(f"   look at it:  python pt.py serve --site {slug} --port 8770")
     print(f"   read/edit:   sites/{slug}/START-HERE.md, then categories.json and prompts.json")
+    print("   version:     this site is engine-local — not a git repository, and this repository "
+          "ignores `sites/`,")
+    print("                so nothing in it is versioned. Make it a site carrying a pinned copy of the "
+          "engine:")
+    print(f"                python tools/papertrail-vendor.py --dest sites/{slug} --slug {slug} "
+          f"--name \"{name}\" --languages {','.join(langs)} --tag <engine tag>")
     print(f"   publish:     1. create a Cloudflare KV namespace; put its id in sites/{slug}/.env")
     print(f"                2. create a git-integrated Pages project whose build command is "
           f"`python pt.py build --site {slug}`")
@@ -1684,12 +1726,28 @@ def cmd_new(args):
         except OSError:
             pass
         written.append(".env")
+    # The note a newcomer reads first has to describe the file they actually got. `pt new` writes a
+    # placeholder tracker; the wizard hands over trackers a model proposed from this site's own
+    # fetched headlines. Calling the second one a placeholder tells the operator to undo work that is
+    # already evidence, and calling the first one a subject tells them there is nothing left to write.
+    if chosen:
+        sh_spine = [
+            f"**categories.json** is the site's editorial spine. It holds the {len(chosen)} tracker(s)",
+            f"proposed from what these sources published ({os.path.relpath(chosen_path, ROOT)}) —",
+            "evidence, but not a decision you made. Narrow them to the processes you intend to follow,",
+            "give each `keywords` (they are a prior for the classifier, not a filter), and set",
+            "`frame` to `facet` for a tracker that reports a state rather than a process with stages.",
+        ]
+    else:
+        sh_spine = [
+            "**categories.json** is the site's editorial spine: one placeholder tracker is there because",
+            "the pipeline needs a file, not because that is your subject. Name the processes you intend",
+            "to follow, give each `keywords` (they are a prior for the classifier, not a filter), and set",
+            "`frame` to `facet` for a tracker that reports a state rather than a process with stages.",
+        ]
     start_here = "\n".join([
         f"# what to do before {slug} means anything", "",
-        "**categories.json** is the site's editorial spine: one placeholder tracker is there because",
-        "the pipeline needs a file, not because that is your subject. Name the processes you intend",
-        "to follow, give each `keywords` (they are a prior for the classifier, not a filter), and set",
-        "`frame` to `facet` for a tracker that reports a state rather than a process with stages.",
+        *sh_spine,
         "",
         "**prompts.json** (optional) is where a site's terms live. Without it the pipeline runs on",
         "generic prompts and warns, and the translator has no ban list for your subject's words —",
@@ -1705,8 +1763,22 @@ def cmd_new(args):
         "and description in their language yourself — a reader should not have to read a site"
         "that is named in somebody else's language.",
         "",
-        "**your history starts today.** The probe above reported how far back these feeds reach, and",
-        "no feed reaches further. Run a daily pass now: it is the only backfill this site will get.",
+        "**your history starts today, and today is wider than it looks.** The probe above said how far",
+        "back these feeds reach, and no feed reaches further. A daily pass reads `daily_window_days` of",
+        "that — 7 by default, up to 30 — and `site.json → tuning` is where the key lives. Measured on a",
+        "brand-new site: the same 5 sources published 1 event at 7 days and 6 events at 30, with",
+        "nothing else changed. Widen it for the first pass and record that you did; after that the",
+        "archive, not the window, is the history.",
+        "",
+        "**nothing here is versioned yet.** A site made inside the engine checkout lives under `sites/`,",
+        "which the engine repository ignores, and it is not a repository of its own — so `git status`",
+        "says nothing about these files. Make it a site carrying a pinned copy of the engine with:",
+        "",
+        f"    python tools/papertrail-vendor.py --dest sites/{slug} --slug {slug} \\",
+        f"        --name \"{args.name.strip()}\" --languages {','.join(langs)} --tag <engine tag>",
+        "",
+        "That writes `ENGINE.lock`, and `python tools/run-checks.py` in the site then proves the pin",
+        "against the bytes on disk.",
         "",
         "The shipped `*.example.json` files sit beside this note: copy whichever you need ("
         "`prompts.example.json` is the one that carries a site's terms) and edit the copy.",
@@ -1764,8 +1836,12 @@ def cmd_new(args):
               f"{probe_report['entries']} items, oldest {probe_report['oldest']}")
         print(f"   the record of that probe is kept with the site: "
               f"{os.path.relpath(report_path, ROOT).replace(os.sep, '/')}")
-    print("   edit START-HERE.md before running it: categories.json is a placeholder until you "
-          "write your subject.")
+    if chosen:
+        print(f"   the trackers in categories.json were proposed from fetched headlines — evidence, "
+              f"not yet your subject. Open sites/{slug}/categories.json and narrow them.")
+    else:
+        print("   edit START-HERE.md before running it: categories.json is a placeholder until you "
+              "write your subject.")
     print("\nnext:")
     print(f"  1. python pt.py run --site {slug} --daily --skip-upload    # the only backfill you get")
     print(f"  2. python pt.py build --site {slug} && python pt.py serve --site {slug} --port 8770")
@@ -1773,6 +1849,12 @@ def cmd_new(args):
           f"{slug}/.env, and bind it to the Pages project as `site_data`;")
     print(f"     the Pages project is git-integrated with output directory sites/{slug}/public "
           "(a git-integrated project can never become Direct Upload).")
+    print(f"  4. this site is engine-local: it is not a git repository, and this repository ignores "
+          "`sites/`,")
+    print("     so none of its files are versioned yet. Make it its own site carrying a pinned copy of "
+          "the engine:")
+    print(f"     python tools/papertrail-vendor.py --dest sites/{slug} --slug {slug} "
+          f"--name \"{args.name.strip()}\" --languages {','.join(langs)} --tag <engine tag>")
     if args.json:
         print(json.dumps({"slug": slug, "dir": os.path.relpath(target, ROOT), "written": written,
                           "languages": langs, "feeds": len(feeds),

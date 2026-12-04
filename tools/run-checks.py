@@ -41,6 +41,7 @@ CHECKS = [
     ("check-export", [PY, "tools/check-export.py"], "offline"),
     ("check-corpus", [PY, "tools/check-corpus.py"], "offline"),
     ("check-endpoint-lock", [PY, "tools/check-endpoint-lock.py"], "offline"),
+    ("check-ai-transport", [PY, "tools/check-ai-transport.py"], "offline"),
     ("check-wizard", [PY, "tools/check-wizard.py"], "offline"),
     ("check-tuning", [PY, "tools/check-tuning.py"], "offline"),
     ("check-admin", [PY, "tools/check-admin.py"], "offline"),

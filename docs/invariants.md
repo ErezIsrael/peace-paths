@@ -24,6 +24,14 @@ implied.
 - **Frame, ladder and rung are restated from config on every path that carries a tracker forward**
   (fast merge, daily quiet carry-over), never inherited from the previous payload. Enforced:
   `tools/check-frames.py`.
+- **A stage is what the ladder prints.** A rung in `categories.json` is a string or an object over the
+  site's **own** language codes; an object of any other shape — a model answering a stage as
+  `{name, description}` — is reduced to its label at the one door every path reads a tracker through,
+  and said to be doing so rather than repaired in silence. A stage carrying the site's languages is
+  never flattened: that would delete a translation. The `str()` of a stage object that an older pin
+  left in a real file is parsed as the literal it is, so those sites render too. Measured 2026-12-04
+  on a wizard-made page: the ladder read `1. {'name': 'Issue Publicatio…` and the per-tracker page
+  printed the whole repr as the current stage. Enforced: `tools/check-ai-transport.py`, section F.
 
 ## Judgement
 
@@ -115,6 +123,15 @@ implied.
   `published: false`, `stopped` and `stillPublishedAt`. Nothing is lost: the fetched items are in the
   corpus and unmarked in the seen store, so the next run retries them. Enforced: `check-endpoint-lock`,
   section G, which asserts the local payload is not touched.
+- **An endpoint that is not llama.cpp is answered, not waited on.** `chat_template_kwargs` (a llama.cpp
+  and vLLM extension, not part of the OpenAI schema) is sent until an endpoint refuses a request *while
+  naming that key*, and is not offered again for the rest of the run. Any other 4xx — wrong key, a
+  model this endpoint does not serve, a body it will not take — is reported once with the endpoint's
+  own sentence and never retried, because waiting cannot change a decision about the request; 429, 503
+  and refused connections are still retried with backoff, which is what the backoff exists for.
+  Measured 2026-12-04, trying a hosted endpoint: the strict 400 cost 30 s + 60 s per ask, some 25
+  minutes of a daily run, and the run then published a payload with no prose. Enforced:
+  `tools/check-ai-transport.py`, sections A–E, against fixtures that answer 400/401/429/503.
 - **A holder that has gone quiet is dead, not busy**, and the takeover names it. Enforced:
   `check-endpoint-lock`, section C.
 - **Every lock asks whether that process is running, not whether the file is fresh.** A heartbeat stops
@@ -179,6 +196,13 @@ implied.
   phrase, then stems of words of five letters or more, then every word of a shorter phrase. The
   headlines are the only evidence a brand-new site has about its own subject; a tracker from the
   model's general knowledge is a tracker that will not match what these sources print.
+- **What a new site is told about itself is what it actually got.** Trackers proposed from fetched
+  headlines are named as evidence to narrow, not as a placeholder; a placeholder that was written is
+  named a placeholder. A site scaffolded inside the engine checkout is told it is **not a repository**
+  — this repository ignores `sites/`, so none of its files are versioned — with the exact vendoring
+  command that makes it a site carrying a pinned engine copy. Measured 2026-12-04: the wizard wrote 4
+  proposed trackers and then announced categories.json was a placeholder, and nothing said the new
+  directory held no git history.
 - **The wizard publishes nothing.** It writes config, runs, builds and serves locally. A KV namespace,
   a Pages project and a git push stay human.
 - **A required answer missing from an unattended run stops the run.** The engine does not invent a
