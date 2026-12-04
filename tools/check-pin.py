@@ -164,7 +164,16 @@ def main():
         with subprocess.Popen(["git", "-C", src, "archive", commit], stdout=subprocess.PIPE) as p:
             subprocess.run(["tar", "-x"], cwd=tmp, stdin=p.stdout, check=True)
         vend = load_vendor()
-        tree_files = sorted(vend._walk_files(tmp))
+        tree_files = sorted(rel for rel in vend._walk_files(tmp) if not vend.is_engine_only(rel))
+        # The other half of the same rule. `examples/<slug>/` is the engine's documentation about a *different*
+        # site, and pins up to v0.9.30 copied it into every site: the deployment ended up holding another
+        # subject's feeds, trackers and prompts, most of them invisible to its own git. So a site must not
+        # merely match what the pin placed — it must not be holding what a pin no longer places.
+        stranded = [rel for rel in vend._walk_site(ROOT) if vend.is_engine_only(rel)]
+        ok("and what the engine keeps for itself is not lying around in this site",
+           not stranded,
+           ("these came from a pin older than v0.9.31: " + ", ".join(sorted(stranded)[:4])
+            + (" …" if len(stranded) > 4 else "")) if stranded else "no engine-only path here")
         same, eol_only, differing, missing = [], [], [], []
         for rel in tree_files:
             if rel in vend.DEFERRED:

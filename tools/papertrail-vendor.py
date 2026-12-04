@@ -378,6 +378,26 @@ SITE_OWNED_EXTRA = {"README.md"}
 # and a site's own rules that happen to match the engine's are the site's, not the tool's litter.
 TAKE_BACK = {"AGENTS.md"}
 
+# Some of what the engine carries is the engine's own, and does not travel into a site. `examples/<slug>/`
+# is the editorial recipe of *another* site — its feeds, its trackers, the prompts it was asked in. It is
+# documentation the engine keeps so a stranger can see what a site consists of; it is not this site's
+# configuration, and vendoring it put one site's editorial files inside another site's tree, where that
+# tree's own ignore rules then hid most of them from git (measured: the deployment's pin at v0.9.30 shipped
+# five files under `examples/inspection-watch/`, and only the README was tracked, so the site carried three
+# quarters of somebody else's editorial policy as untracked litter).
+ENGINE_ONLY_PREFIXES = ("examples/",)
+
+
+def is_engine_only(rel):
+    return any(rel.startswith(pfx) for pfx in ENGINE_ONLY_PREFIXES)
+
+
+# A path the engine used to place in sites and has stopped placing. Removal follows the same proof as
+# TAKE_BACK below — the copy in the site must be byte-identical to what the previous pin shipped — and a
+# file that is not is left alone and named, because "identical to what the tool would have written" is not
+# proof the tool wrote it.
+TAKE_BACK_PREFIXES = ENGINE_ONLY_PREFIXES
+
 # The engine stores LF and ships .gitattributes to keep it that way. Dropping that file into a checkout
 # that already stores CRLF makes git report every existing text file as modified, which buries an
 # adoption commit in a line-ending diff nobody asked for. So it is offered rather than applied: the site
@@ -406,6 +426,8 @@ def revendor(args, dest, prev):
     updated, unchanged, added, both, only_site, dropped = [], [], [], [], [], []
     deferred_added = []
     for rel in sorted(_walk_files(tree) - SITE_OWNED):
+        if is_engine_only(rel):
+            continue                      # the engine's own file; it never enters a site
         if _is_site_owned(rel):
             # The engine ships a version of this file, and this directory owns the one in it: `app/` is a
             # finished frontend with this site's name and wording, `README.md` says what this repository
@@ -452,7 +474,7 @@ def revendor(args, dest, prev):
 
     if old:
         for rel in sorted((_walk_files(old) - _walk_files(tree)) - SITE_OWNED):
-            if _is_site_owned(rel):
+            if _is_site_owned(rel) or is_engine_only(rel):
                 continue
             if os.path.exists(os.path.join(dest, *(rel.split("/")))):
                 dropped.append(rel)
@@ -464,7 +486,21 @@ def revendor(args, dest, prev):
     # what the previous pin placed" was true, and the bump deleted the file that keeps app/data.json,
     # .state/, corpus/ and .locks/ out of git. Restored from HEAD; the rule is now a named list, and the
     # only entry in it is a file the engine writes and a site never should have.
-    took_back, kept_because_mine = [], []
+    took_back, kept_because_mine, emptied = [], [], []
+    # Walk the site, not the difference against the new tree: the engine still *ships* `examples/…` (it is
+    # the engine's own documentation), it simply stops placing it in sites. Subtracting the new tree's files
+    # therefore hid every copy an older pin had left in place — measured, the first version of this loop
+    # removed nothing and the check caught it.
+    for rel in sorted(_walk_site(dest)):
+        if not any(rel.startswith(pfx) for pfx in TAKE_BACK_PREFIXES):
+            continue
+        dst = os.path.join(dest, *rel.split("/"))
+        old_p = os.path.join(old, *rel.split("/")) if old else None
+        if old_p and os.path.exists(old_p) and _same_bytes(old_p, dst, rel):
+            os.remove(dst)
+            took_back.append(rel)
+        else:
+            kept_because_mine.append(rel)
     for rel in sorted(TAKE_BACK):
         dst = os.path.join(dest, *rel.split("/"))
         if not os.path.exists(dst):
@@ -496,13 +532,33 @@ def revendor(args, dest, prev):
         for rel in dropped[:12]:
             print(f"    {rel}")
         print("  nothing was deleted. If this site does not use one, delete it yourself.")
+    # A removed file leaves a directory behind, and an empty `examples/inspection-watch/` inside a site is
+    # a claim that this site has something to show there when it has nothing. Prune only directories that
+    # are empty, only below a take-back prefix, and never the site root.
+    for rel in sorted(took_back):
+        d = os.path.dirname(os.path.join(dest, *rel.split("/")))
+        while len(d) > len(dest) and any(
+                os.path.relpath(d, dest).replace(os.sep, "/").startswith(pfx)
+                for pfx in TAKE_BACK_PREFIXES):
+            if not os.path.isdir(d):
+                break          # already pruned by an earlier file in the same directory
+            if os.listdir(d):
+                break
+            os.rmdir(d)
+            emptied.append(os.path.relpath(d, dest).replace(os.sep, "/"))
+            d = os.path.dirname(d)
+
     if took_back:
         print("  removed, because this copy is byte-identical to what the previous pin placed here, so "
               "it was the tool's own file and not this site's:")
         for rel in took_back:
             print(f"    {rel}")
-        print("  the engine's AGENTS.md says how to work on the engine, which is not what a site "
-              "checkout is. Write this site's own if it wants instructions.")
+        if "AGENTS.md" in took_back:
+            print("  the engine's AGENTS.md says how to work on the engine, which is not what a site "
+                  "checkout is. Write this site's own if it wants instructions.")
+    if emptied:
+        print("  and the empty directories they left are gone too: "
+              + ", ".join(sorted(emptied)))
     if kept_because_mine:
         print("  left alone because this site wrote or edited them, whatever the engine ships:")
         for rel in kept_because_mine:
@@ -681,6 +737,8 @@ def adopt(args, dest):
     verified, added, site_own, site_missing, diverged = [], [], [], [], []
     deferred = []
     for rel in rels:
+        if is_engine_only(rel):
+            continue          # the engine's own files are not part of what a site is pinned to hold
         src_p = os.path.join(tree, *rel.split("/"))
         dst_p = os.path.join(dest, *rel.split("/"))
         if rel in DEFERRED and not os.path.exists(dst_p):
@@ -840,8 +898,11 @@ def main():
         rel_dir = os.path.relpath(base, tree)
         for n in names:
             rel = n if rel_dir == "." else os.path.join(rel_dir, n)
-            if rel.replace(os.sep, "/") in SITE_OWNED:
+            rel_sl = rel.replace(os.sep, "/")
+            if rel_sl in SITE_OWNED:
                 continue      # the site's own: it writes its own ignore rules and its own instructions
+            if is_engine_only(rel_sl):
+                continue      # the engine's own: another site's recipe never enters this one
             dst = os.path.join(dest, rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(os.path.join(base, n), dst)

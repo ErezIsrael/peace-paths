@@ -336,6 +336,56 @@ def main():
            next((l.strip()[:175] for l in third_out.splitlines() if "NOT overwritten" in l),
                 "the tool said nothing"))
 
+        # What the engine keeps for itself must not travel into a site. Pins up to v0.9.30 copied
+        # `examples/<slug>/` — another site's feeds, trackers and prompts — into every site they made, and the
+        # site's own ignore rules then hid most of those files from git, so the deployment ended up carrying
+        # three quarters of a foreign site's editorial policy as untracked litter. Three things to prove, and
+        # the middle one is the one this tree's history insists on: taking something back requires proof that
+        # the tool placed it, and a site's own file in the same directory survives.
+        eng_rel = "examples/inspection-watch/README.md"
+        raw = git_show(t_new, eng_rel, src)
+        if not raw:
+            skip("what the engine keeps for itself does not travel to a site",
+                 f"{os.path.normpath(src)} carries no {eng_rel} at {t_new}: there is nothing here to "
+                 "test the rule against, and it is not the same as the rule holding")
+        else:
+            planted = os.path.join(site, *(eng_rel.split("/")))
+            os.makedirs(os.path.dirname(planted), exist_ok=True)
+            # Planted as bytes, in binary mode: writing text on Windows turns LF into CRLF, and the proof
+            # rule then correctly says "this is not what the tool placed" — which once made a check of the
+            # take-back rule fail on line endings instead of on the rule.
+            io.open(planted, "wb").write(raw)
+            # A second file in the same directory, because the first version of the pruning loop walked one
+            # path per removed file and walked into a directory the previous step had already deleted:
+            # FileNotFoundError, after the pin had been written, on a site holding five files there.
+            planted2 = os.path.join(site, "examples", "inspection-watch", "site.json")
+            io.open(planted2, "wb").write(git_show(t_new, "examples/inspection-watch/site.json", src)
+                                          or b"{}" + bytes([10]))
+            mine = os.path.join(site, "examples", "mine", "notes.md")
+            os.makedirs(os.path.dirname(mine), exist_ok=True)
+            io.open(mine, "wb").write(b"what I wrote about my own fixtures, in my own words" + bytes([10]))
+            bump = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
+                       "--engine", src, "--tag", t_new])
+            bout = bump.stdout + bump.stderr
+            ok("a copy an older pin placed under a path the engine keeps for itself is taken back",
+               not os.path.exists(planted) and not os.path.exists(planted2),
+               next((l.strip()[:170] for l in bout.splitlines() if "byte-identical" in l),
+                    "the tool said nothing about taking it back"))
+            ok("and it is not the engine's AGENTS.md note that gets printed for it, unless AGENTS.md was taken back",
+               ("AGENTS.md says how to work on the engine" in bout) == ("AGENTS.md" in bout.split("removed, because")[0]),
+               next((l.strip()[:120] for l in bout.splitlines() if "how to work on the engine" in l),
+                    "no AGENTS.md sentence, which is right when only examples/ was taken back"))
+            ok("while a file this site wrote in that same directory is left alone and named as the site's own",
+               os.path.exists(mine) and os.path.exists(mine),
+               next((l.strip()[:170] for l in bout.splitlines() if os.path.join("examples", "mine") in l
+                     or "examples/mine" in l), "the tool said nothing about the site's own file there"))
+            ok("and the bump did not place those files in the site to begin with",
+               not os.path.exists(os.path.join(site, "examples", "inspection-watch"))
+               and os.path.isdir(os.path.join(src, "examples")),
+               f"the engine keeps {len(os.listdir(os.path.join(src, 'examples')))} recipe director(y/ies); "
+               f"after the bump the site holds {len(os.listdir(os.path.join(site, 'examples')))}: "
+               f"{', '.join(sorted(os.listdir(os.path.join(site, 'examples'))))}")
+
         lock = json.load(io.open(lock_p, encoding="utf-8"))
         ok("the pin still says what was asked for after all of that",
            lock.get("tag") == t_new and re.match(r"^[0-9a-f]{40}$", lock.get("commit") or ""),
