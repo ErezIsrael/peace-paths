@@ -5,7 +5,7 @@ This directory is a **site repository**: the engine pinned at one version, plus 
 own config. The engine is a copy, not something fetched at run time — see `ENGINE.lock`.
 
 ```text
-engine pinned at   v0.9.27
+engine pinned at   v0.9.30
 slug               peace
 base_url           https://peace-paths.pages.dev
 languages          he, en, ar
@@ -36,7 +36,7 @@ repository does that for you, and `pt` never will.
 
 ## Configuration this pinned engine cannot read
 
-None. This site's `.env` sets 3 `PT_`/`PP_` key(s) and engine **v0.9.27** reads every one of them. That was checked when this pin was written, and it is written down because a key a pinned copy ignores leaves no trace anywhere else: the run still prints that it queued, and the queue it means is its own.
+None. This site's `.env` sets 3 `PT_`/`PP_` key(s) and engine **v0.9.30** reads every one of them. That was checked when this pin was written, and it is written down because a key a pinned copy ignores leaves no trace anywhere else: the run still prints that it queued, and the queue it means is its own.
 
 ## Updating the engine here
 

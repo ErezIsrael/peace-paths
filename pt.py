@@ -1538,9 +1538,43 @@ def cmd_new(args):
     if os.path.isdir(target) and os.listdir(target) and not args.force:
         _die(f"{os.path.relpath(target, ROOT)} already holds a site. Edit it, or pass --force to "
              "overwrite the configuration files this command writes (it never deletes the site).")
+    # The site directory is made before the probe, not after it, so that the probe's record can live where
+    # it is about. Three batteries on one machine each left `.state/probe-ptnew-quiet.json` behind in the
+    # tree that happened to run them — the engine checkout and two live sites — a record of feeds that were
+    # fetched once for a fixture site and then deleted. A record about a site belongs to that site: it is
+    # the answer to "which feeds were checked when this site was made, and what did each say", and the
+    # person who wants that answer is the site's operator, looking in the site.
     probe_report = None
+    made_site_dir = not os.path.isdir(target)
+    if made_site_dir:
+        os.makedirs(target, exist_ok=True)
+
+    def _abandon():
+        """Remove the site directory only if this command created it and nothing of value is in it.
+        `pt new` promises to leave no half-built site behind when the probe refuses, and this tree's rule is
+        that a tool removes only what it can prove it placed: a directory that already held a site is never
+        touched, and a directory holding something other than the probe record is left alone."""
+        if not made_site_dir:
+            return
+        keep = []
+        state = os.path.join(target, ".state")
+        for root, _dirs, files in os.walk(target):
+            for f in files:
+                full = os.path.join(root, f)
+                if os.path.dirname(full) == state:
+                    continue                      # the probe record this very command wrote
+                keep.append(os.path.relpath(full, target))
+        if keep:
+            print(f"  ℹ leaving {target} in place: it holds {', '.join(sorted(keep)[:4])}, "
+                  "which this command did not write")
+            return
+        shutil.rmtree(target, ignore_errors=True)
+        print(f"  ℹ removed the empty "
+              f"{os.path.relpath(target, ROOT).replace(os.sep, '/')} again: the probe refused, "
+              "and a half-built site is not a site")
+
     if not args.no_probe:
-        report_path = os.path.join(ROOT, ".state", f"probe-{slug}.json")
+        report_path = os.path.join(target, ".state", f"probe-{slug}.json")
         os.makedirs(os.path.dirname(report_path), exist_ok=True)
         argv = [sys.executable, os.path.join(ROOT, "ai-analyze-prod.py"),
                 "--probe-feeds", os.path.abspath(args.feeds), "--probe-json", report_path]
@@ -1550,10 +1584,12 @@ def cmd_new(args):
         except Exception:                                         # noqa: BLE001
             probe_report = None
         if rc == 3:
+            _abandon()
             _die("none of these feeds gave a single item, so there is nothing to build a site on. "
                  "Fix the sources, or pass --force if you are sure they are reachable from the "
                  "machine that will run this site (this probe ran from here).")
         elif rc == 2:
+            _abandon()
             _die("the probe could not read the feeds file — the site was not created")
     else:
         note = getattr(args, "probe_note", None)
@@ -1726,6 +1762,8 @@ def cmd_new(args):
     if probe_report:
         print(f"   evidence: {probe_report['answered']}/{len(probe_report['feeds'])} feeds answered, "
               f"{probe_report['entries']} items, oldest {probe_report['oldest']}")
+        print(f"   the record of that probe is kept with the site: "
+              f"{os.path.relpath(report_path, ROOT).replace(os.sep, '/')}")
     print("   edit START-HERE.md before running it: categories.json is a placeholder until you "
           "write your subject.")
     print("\nnext:")
@@ -1738,7 +1776,10 @@ def cmd_new(args):
     if args.json:
         print(json.dumps({"slug": slug, "dir": os.path.relpath(target, ROOT), "written": written,
                           "languages": langs, "feeds": len(feeds),
-                          "probe": probe_report}, ensure_ascii=False, indent=1))
+                          "probe": probe_report,
+                          "probeRecord": (os.path.relpath(report_path, ROOT).replace(os.sep, "/")
+                                          if not args.no_probe else None)},
+                         ensure_ascii=False, indent=1))
     return 0
 def cmd_build(args):
     site = resolve_site(args)

@@ -160,6 +160,16 @@ def main():
     json.dump([["Dead Wire", f"http://127.0.0.1:{dead}/feed.xml"]],
               open(dead_feeds, "w", encoding="utf-8"), indent=1)
 
+    # Records this check's own earlier runs left in the checkout. `pt new` used to write the probe record of
+    # every site it made into `.state` of whichever tree ran the command, so this machine ended up carrying
+    # `probe-ptnew-quiet.json` in the engine checkout and in two live sites — the record of feeds fetched for
+    # a fixture that had been deleted long ago. Deleting the records of sites *this* check plants is
+    # deleting what this check placed, which is the only removal allowed here.
+    for _old in (f"probe-{SLUG}.json", f"probe-{OWN_SLUG}.json"):
+        _p = os.path.join(ROOT, ".state", _old)
+        if os.path.exists(_p):
+            os.remove(_p)
+
     # The deployment's own memory, which a second site must never touch.
     root_state = {}
     for f in ("seen.json", "translation-cache.json"):
@@ -218,9 +228,34 @@ def main():
            " ".join((r.stdout + r.stderr).strip().splitlines()[-2:])[:110])
         ok("and it leaves no half-built site behind", not os.path.isdir(SITE),
            "sites/%s exists" % SLUG if os.path.isdir(SITE) else "nothing planted")
+        ok("and a refused probe leaves no record of that fixture in the checkout either",
+           not os.path.exists(os.path.join(ROOT, ".state", f"probe-{SLUG}.json")),
+           "the checkout's .state holds " + ", ".join(sorted(
+               os.listdir(os.path.join(ROOT, ".state")))[:4])
+           if os.path.isdir(os.path.join(ROOT, ".state")) else "no .state in the checkout")
         created = run("new", *base)
         ok("the same command, with a feed that answers, then succeeds", created.returncode == 0,
            "exit %d" % created.returncode)
+        # The probe record is about *this site*: which feeds were fetched when it was made, and what each
+        # said. It used to land in the checkout that happened to run `pt new`, where it described a site
+        # someone else was building and nobody looking at that site would ever find it.
+        rec_site = os.path.join(SITE, ".state", f"probe-{SLUG}.json")
+        rec_root = os.path.join(ROOT, ".state", f"probe-{SLUG}.json")
+        said = (created.stdout + created.stderr)
+        ok("the probe's record travels with the site it describes, and the checkout keeps nothing of it",
+           os.path.exists(rec_site) and not os.path.exists(rec_root),
+           ("site has " + os.path.relpath(rec_site, ROOT) if os.path.exists(rec_site)
+            else "no record in the site") + "; " +
+           ("checkout left with one" if os.path.exists(rec_root) else "checkout clean"))
+        ok("and the command says out loud where it put that record",
+           "record of that probe" in said and os.path.relpath(rec_site, ROOT).replace("\\", "/") in said,
+           " ".join([ln for ln in said.splitlines() if "record of that probe" in ln][:1])[:110])
+        try:
+            _rec = json.load(open(rec_site, encoding="utf-8"))
+            ok("the record is the evidence, not a receipt",
+               {"feeds", "answered", "entries"} <= set(_rec), json.dumps(_rec)[:110])
+        except Exception as e:                                    # noqa: BLE001
+            ok("the record is the evidence, not a receipt", False, str(e)[:110])
         again = run("new", *base)
         ok("a site directory is never silently overwritten",
            again.returncode != 0 and "already holds a site" in (again.stdout + again.stderr),
