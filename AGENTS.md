@@ -44,10 +44,11 @@ This is the **Peace Paths site**: its subject, its sources, its wording, its fro
 
 Rules that follow from that:
 
-- **This checkout holds no engine source of its own.** `ai-analyze-prod.py`, `pt.py`, `functions/`,
-  `tools/check-*.py` and the template `app/` files you see here are the pinned copy named by
-  `ENGINE.lock`. They are not a fork and not a place to fix something: a fix made here is invisible to
-  the engine and is overwritten by the next bump.
+- **This checkout holds no engine source of its own.** `ai-analyze-prod.py`, `pt.py`, `functions/` and the
+  engine's `tools/check-*.py` you see here are the pinned copy named by `ENGINE.lock`. (`app/` is the
+  exception and it is *not* a copy to obey: it is this site's finished frontend, and the vendoring tool
+  treats it, `README.md`, `.gitignore` and this file as the site's own and never overwrites them.) A fix
+  made to an engine file here is invisible to the engine and is overwritten by the next bump.
 - **Engine work happens in another pi project.** Open the session in
   `C:/Users/Erez/.pi/agent/projects/papertrail`, which has its own `AGENTS.md` describing that tree. A
   session opened *here* treats those files as read-only and answers engine questions by reading the
@@ -61,9 +62,10 @@ Rules that follow from that:
   the engine checkout is somewhere else. `--revendor` leaves files this site changed alone; `.gitignore`
   and `AGENTS.md` are this site's and are never replaced.
 - **`python -X utf8 tools/check-pin.py` proves the pin.** It compares every file the pinned commit ships
-  against what is on disk. If an outage ever forces a hand-fix to an engine file here, that fix must go
-  upstream and the pin moved forward, or this check stays red — a pin that misdescribes the code beside it
-  poisons every later decision about whose change a file is.
+  against what is on disk, and it also refuses a site that still holds something a newer engine keeps for
+  itself (`examples/…`, which pins up to v0.9.30 copied in). If an outage ever forces a hand-fix to an
+  engine file here, that fix must go upstream and the pin moved forward, or this check stays red — a pin
+  that misdescribes the code beside it poisons every later decision about whose change a file is.
 - **Frontend changes are site work** and still follow the version-bump + push + live-verify pipeline
   below. Engine behaviour changes reach this site only through a pin bump.
 
