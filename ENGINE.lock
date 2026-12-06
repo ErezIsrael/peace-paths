@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/ErezIsrael/papertrail.git",
-  "tag": "v0.9.40",
-  "commit": "ee5930304197664226abafc266b91cb80875382a",
+  "tag": "v0.9.41",
+  "commit": "aea4a66d77b60956c6f5cef8f7152313ea86ae1f",
   "vendored": "2026-12-06",
   "note": "a pinned copy, not a dependency fetched at run time; update it by bumping the tag and re-running the battery"
 }
