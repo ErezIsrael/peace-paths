@@ -126,44 +126,27 @@ which read example config, and which read a fixture.
 
 ---
 
-## ⚠️ Two repositories, one seam (decided 2026-12-03)
+## The engine, and what is not this project's business
 
-- **`ErezIsrael/papertrail`** = the generic engine: pipeline, `pt`, Pages Functions, checkers,
-  `.example` configs, `CONTRACT.md`, `docs/invariants.md`, one default template. No corpus, no site
-  brand, no deployment of its own.
-- **This repository** = one live deployment: its Pages project (`main` → output dir `app` →
-  `peace-paths.pages.dev`), its local config, its corpus fixtures, its frontend, its admin panel,
-  its diary.
-- **The live site does not move.** Do not re-point this Pages project, change its output directory,
-  rename its KV keys, or make a real second site here. New sites get their own repositories and
-  their own
-  Pages projects — one git connection counts toward **5 Pages projects**, which is why the engine is
-  not a monorepo.
-- **`sites/<slug>/` in this checkout is for *running* a site locally, never for publishing one.** `pt new`
-  and `pt wizard` scaffold there; `pt run --site <slug>` points the pipeline at that directory through
-  `PT_SITE_DIR`; the checkers plant throwaway sites under `sites/` and remove them. A site's config under
-  `sites/` is source, while its `public/` deploy tree, `.state`, `.locks`, `staging/`, `.env` and
-  `app/data.json` are runtime and ignored. The worked example of a real second site is **not** here: it is
-  `projects/papertrail/sites/inspection-watch`, its own git repository carrying its own pinned copy, with
-  the editorial files that made it copied into `projects/papertrail/examples/inspection-watch/`.
-- The engine reaches a site as a **pinned copy**, never fetched at runtime, and the pin is a claim about
-  bytes that gets checked:
-  ```bash
-  python -X utf8 tools/check-pin.py      # every file the pinned commit ships, against what is on disk
-  ```
-  `tools/papertrail-export.py` is the other direction and is a deployment tool of mine, not the site's
-  update path: it pushed mechanism out of this checkout into the engine repository while that was the only
-  way to author engine code. Engine code is authored in the engine repository now, so a site only ever
-  *receives* — with `--revendor`.
-- Engine code must not name this deployment: no `peace-paths.pages.dev`, no Pages project name, no
-  KV namespace id, no tracker ids. Tools read `base_url` from `site.json` and trackers from
-  `categories.json`.
-- A check with no fixture data **skips loudly** and says what to bring; it never crashes and never
-  passes an unmeasured rule.
-- **The fetch corpus is shared, verdicts are not.** `corpus/articles.sqlite` belongs to the engine
-  checkout, so every site in it reads and writes one file: conditional GET, and a feed that answers
-  with nothing is refilled from within `corpus_retention_days`. What the second site inherits is the
-  text and the fetch validators — never a category, a tier, a vocabulary or a translation.
+This site runs a **pinned copy** of the `papertrail` engine. Everything about the engine as a thing of its
+own — its code, its roadmap, its other sites, its worked example site, its release tags, the decisions about
+what the engine should become — lives in `C:/Users/Erez/.pi/agent/projects/papertrail`, which is a separate
+pi project with its own `AGENTS.md`. **A session opened here changes this site's page and this site's data
+pipeline, and nothing else.** The only legitimate way for engine behaviour to reach this site is a pin bump.
+
+The rules below bind *here* even though the engine is somewhere else:
+
+| rule | why it is still this repository's business |
+|---|---|
+| The engine arrives as a pinned copy, never fetched: `python -X utf8 tools/papertrail-vendor.py --dest . --revendor --tag vX.Y.Z`, then `python -X utf8 tools/check-pin.py`, then commit `ENGINE.lock`. The engine is found by walking up to `../papertrail`. | it is how this site's pipeline version changes, and `check-pin.py` is the proof |
+| Never edit an engine file here (`ai-analyze-prod.py`, `pt.py`, `functions/`, engine `tools/check-*.py`). `app/`, `README.md`, `.gitignore`, `AGENTS.md` and `admin/` are this site's own and the vendoring tool protects them. | a fix made here is invisible to the engine and is overwritten by the next bump |
+| **The live site does not move.** Do not re-point the Pages project, change its output directory (`app`), rename its KV keys, or stand up a second site in this repository. | readers, bookmarks and the sitemap all hang off `peace-paths.pages.dev` |
+| One git connection counts toward **5 Pages projects**, so new sites are separate repositories. | explains why this repository is one site and never a collection of them |
+| `sites/<slug>/` in this checkout is for *running* a site locally, never for publishing one (`pt new`, `pt run --site`, and the checkers' throwaway sites). Its `public/`, `.state`, `.locks`, `staging/`, `.env`, `app/data.json` are runtime and ignored. | it is where this site's own checks plant fixtures; publishing a site is not this repository's job |
+| Engine code must not name this deployment: no `peace-paths.pages.dev`, no Pages project name, no KV namespace id, no tracker ids. | it is how a pin bump can be reviewed at all: if the engine hard-codes a site, every other site inherits it |
+| A check with no fixture data **skips loudly** and says what to bring; it never crashes and never passes an unmeasured rule. | this site's fixtures are real reporting (4679-line diary aside them) and a green row that measured nothing is worse than a skip |
+| **The fetch corpus is shared, verdicts are not.** `corpus/articles.sqlite` belongs to the engine checkout: conditional GET, and a feed that answered with nothing is refilled from within `corpus_retention_days`. | it decides what a run can recover, and what it must re-judge |
+
 
 ## Project Structure
 
@@ -702,9 +685,10 @@ The pipeline uses a lock file (`.locks/ai-update.lock`) to prevent concurrent ru
 
 ### Old Windows tasks (DECOMMISSIONED)
 
-The old Windows Task Scheduler tasks (`PeacePaths-FastUpdate`, `PeacePaths-DailyUpdate`) on this laptop are **no longer used**.
-They were disabled because this laptop is off most of the time.
-`auto-fast-update.bat`, `auto-daily-update.bat` and `setup-tasks.ps1` were removed from the tree on 2026-12-02 — a clone should not open with scripts that schedule work on a machine that no longer runs it. `git log --diff-filter=D --name-only` finds their bytes.
+Nothing schedules updates on this laptop. The Windows Task Scheduler tasks that used to
+(`PeacePaths-FastUpdate`, `PeacePaths-DailyUpdate`) are gone, and so are `auto-fast-update.bat`,
+`auto-daily-update.bat` and `setup-tasks.ps1` — a clone should not open with scripts that schedule work on a
+machine that no longer runs it. `git log --diff-filter=D --name-only` finds their bytes.
 
 ---
 
@@ -784,23 +768,15 @@ decides.
 
 ---
 
-## Productization — the plan, and where it actually stands
+## The diary, and where plans live
 
-- **`PLAN.md`** is the roadmap to a beta of the generalized product: one engine (`papertrail`, public)
-  serving several sites, each in its own repository, one shared AI endpoint, one shared fetch corpus.
-- Five decisions were locked on 2026-12-01 and are **not to be re-litigated in passing**: the product
-  name; public engine repo + separate site repos; deploys stay git-integrated; each site stays in its own
-  repository (the earlier "Peace Paths moves to `sites/peace`" idea is dead — one git connection counts
-  toward **5 Pages projects**, so the engine cannot be a monorepo of deployments); engine updates on the
-  server eventually become pinned tags applied by `pt update`.
-- **What is true today.** `ErezIsrael/papertrail` exists, is public and has its own history back to the
-  first export; this repository is a *site* whose engine is a copy pinned at a tag, with `check-pin.py`
-  proving it. M1 (split) is done, and so is the part of it that moved fixtures and the diary here.
-- **What is still open, and is the operator's call:** moving the update server off
-  `ExecStartPre=git pull --ff-only` onto a pinned `pt update`; whether `pt update` should be a command at
-  all, given `papertrail-vendor.py --revendor` already does the work; and when this site stops sending the
-  legacy `X-Peace-Paths-Data` header beside `X-Papertrail-Data`.
-- **`AUDIT-2026-11.md`** is the log, not the plan: it records what was measured, what broke, and why a
-  rule exists. It belongs to this deployment. The engine's equivalent is `docs/invariants.md` in the engine
-  repository — that file is authored there and arrives here as pinned prose, which is why the export tool
-  refuses to copy it *out* of a pinned site.
+- **`AUDIT-2026-11.md`** is this site's log: what was measured, what broke, and why a rule exists. It is a
+  diary, not a plan, and it stays here. The engine's equivalent, `docs/invariants.md`, is authored in the
+  engine repository and arrives here as pinned prose.
+- **There is no roadmap in this repository.** The plan for the engine as a product (`PLAN.md`) lives in the
+  engine project, along with the decisions about other sites, publishing them, and the engine's own release
+  tags. If a change here seems to need a roadmap decision, that is a sign it belongs in the other project.
+- Older history that no longer describes anything running (the M2 cutover runbook, superseded migration
+  plans) has been moved to the engine repository's `docs/history/` so it stays findable without pretending
+  to be current. `AGENTS.md` itself was trimmed on 2026-12-06; the file as it read before that is kept at
+  `ops/history/AGENTS-2026-12-06-pre-trim.md`, and every earlier state is in `git log --follow AGENTS.md`.
