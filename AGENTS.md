@@ -344,320 +344,47 @@ Rules that keep this working:
 - To change the schedule/units: edit `~/.config/systemd/user/peace-paths-{fast,daily}.{service,timer}`
   then `systemctl --user daemon-reload`. Back up the unit first; they are not in git.
 
-### Site invariants (measured, do not regress silently)
+### What this site's own files must keep
 
-- **Payload:** the pipeline logs `publishing N KB + M/N event files (K KB) (local data.json is M KB)`. KV holds the
-  slim publish view (~115 KB raw / ~36 KB brotli); the on-disk file stays the full memory.
-  If you add a field to the publish view, the frontend must actually read it — otherwise
-  drop it in `_slim_for_publish()`.
-- **Event archives:** `events/<id>.json` in KV, written *before* `data.json` so the
-  `eventsFiles` flag can be trusted. If you change the event shape, change both the archive
-  files and the inline `recentEvents`/2-per-solution floor in the same commit — the frontend
-  renders all three with the same row markup.
-- **Caching:** `functions/data.json.js` reads KV with `cacheTtl: 60` (edge-cached value, so a
-  page view is not an origin KV read) and must never return `no-store`. Measured caveat: the
-  CDN does **not** cache Pages Function responses on this plan (probe-verified — the Function
-  runs per request), so there is still 1 Function invocation per page view (free tier 100k/day).
+The pipeline's behaviour rules are **not written in this file any more**. They live in
+`docs/invariants.md` — engine prose that arrives with the pin, byte-identical to the copy in the engine
+repository — and they are enforced by the battery:
+
+```bash
+python -X utf8 tools/run-checks.py     # this site's own battery; the engine's rules fail here if they regress
+```
+
+A pin bump is allowed to change those rules; this repository does not argue with them locally. What *is*
+this repository's, and is therefore written here, is the surface this site owns — `app/` and its assets,
+`admin/`, the local config, and this deployment's diary:
+
 - **Quiet tracks:** the grid renders `data.activeSolutions`; every solution in `data.solutions`
   with zero events and a narrative archive renders in the "quiet tracks" section (`renderQuietTracks`
   in `app/app.js`) as a collapsed disclosure whose panel reuses `buildLayeredCard`. So dormant
   entries in the publish view **are** read by the UI now — do not drop them from `_publish_view()`,
   and do not hide them from the UI again. `t('quietTracks')` / `noNewDevelopments` / `lastActivity`
   carry the labels in all three languages.
+
 - **Fonts:** Hebrew/Arabic text requires `app/fonts/heebo-hebrew.woff2` (+ Arabic subset).
   Regenerate with `python tools/build-fonts.py`; check `--dry-run` coverage before changing
   the typeface. Never hand-add a TTF: an uncovered script silently falls back to system fonts.
+
 - **Contrast & keyboard:** the dark and light themes measure 0 WCAG AA failures, and every
   collapsible is a real `<button aria-expanded aria-controls>`. Keep the contrast floor
   `--text-dim ≥ 5.9:1` on `--card` and don't reintroduce `href="#"` action links or
   `div onclick` toggles.
-- **Fast-run cost:** a steady-state fast run is ~10 s, not ~130 s. It stays that way only if
-  `.state/seen.json` and `.state/translation-cache.json` survive (see below). If the journal
-  starts showing whole-window re-classification, those stores are gone or the keys changed.
-- **Batch classification:** `_batch_classify()` appends its own output contract to the classifier
-  system prompt (one `{"results": […]}` array, one object per article, same order). The shared
-  single-article prompt plus `response_format: json_object` makes the model answer for the first
-  article only, and the whole batch is then redone one call per article. Check the journal for
-  `⚠ Batch JSON parse failed` after any prompt change.
-- **Event resolution:** similarity is IDF-weighted over title+snippet inside a solution bucket,
-  threshold 0.52, entity-gated, with a headline-subset rule. Judge any change with
-  `python tools/check-clustering.py --fixture tests/fixtures/articles-2026-11-27.json` — it prints
-  the old rule's merge groups next to the new rule's. 0.45 already merges different events that
-  merely share a topic.
-- **Keyword pass is advisory only:** a keyword match may attach a `<hint-category>` to an article,
-  it may not assign sentiment/type/signal or skip the LLM. Every published judgement carries
-  `classified_by` (`llm` | `keyword`) and `aiHealth.classifiedBy` shows the split — keep it honest.
-- **The engine owns no words about this subject.** Category keywords come only from
-  `categories.json`; the pre-filter's `exclude_terms`, the rescuing `subject_terms` and the headline
-  `outlet_names` come only from `vocabulary.json` (missing file → the run continues with no
-  exclusion policy and prints that it does). They used to be hard-coded (`_EXPANDED_KEYWORDS`,
-  `EXCLUDE_KW`, `ME_OVERRIDE`, `_EXTRA_OUTLETS`), which meant a second subject inherited them.
-  A keyword **tie** is now settled by the order categories appear in `categories.json`, never by
-  dictionary order — measured: moving the lists changed 0 of 348 decisions that reach the LLM
-  (113 hints and 14 pre-filters identical), and the 21 that changed were discarded conf-1 guesses.
-  `python tools/check-vocabulary.py` pins the list shape, pins pass-1 counts over the 266-article
-  fixture (82 hints / 20 pre-filtered), fails if a term list of three or more config words appears
-  inside the pipeline, and asserts the tie-break.
-- **The engine owns no sentence a reader reads.** The phase ladder, the direction words
-  (advancing/stable/stalling), the phase-change and direction-change sentences, the momentum summary
-  and the `developments` metric label all come from the `ui` block of `vocabulary.json`; a loanword
-  the model writes instead of the site's term is repaired by `calque_repairs`. They used to be
-  literals inside `detect_shifts` and the publish path — in English, Hebrew and Arabic — which meant
-  a second subject inherited this site's phrasing, and the two momentum summaries had drifted apart
-  (one counted active trackers, the other did not). Both now go through one `_momentum()` helper and
-  `_connect()`; `tools/check-vocabulary.py` pins the exact wording a reader gets and fails if a
-  Hebrew or Arabic word reappears in the code outside two named exemptions (the multilingual month
-  table, and the translation rules still sitting in the batch translator's prompt).
-- **`events[]` is the archive; `summary` is derived.** Never pop the newest event out of
-  `events[]` to build `summary` — the frontend does not render `solution.summary`, and doing that
-  deleted one event per solution per run (see AUDIT §12.1). Compare per-solution `eventCount`
-  between two consecutive runs: only genuine new events may move.
-- **A quiet window is not an AI failure.** The keyword fallback in `main()` requires
-  `not classified_pairs and llm_answered == 0`. Triggering it on "nothing was relevant" re-inserts
-  keyword verdicts and publishes `classificationMethod: "keyword-fallback"`, which turns on the
-  warning banner in the live UI.
-- **Publish order is snapshot → archives → `data.json` → `health.json`.** `upload_to_cloudflare(data,
-  health=…)` copies the value currently in KV to `data.json.prev` *before* replacing `data.json`, and
-  writes the health report *last* — if a run dies before publishing, the previous report stays in KV
-  and its age is what makes the banner fire. Never publish without snapshotting, and never move the
-  health write earlier. Snapshot is one generation deep; `events/<id>.json` has no snapshot.
-- **`functions/data.json.js` owns the fallback chain and the `X-Peace-Paths-Data: kv | snapshot |
-  none` header — `app.js` reads that header for the rescue banner.** Unusable means: <1000 bytes, no
-  leading `{`, no trailing `}`, no `"solutions"`, `"solutions":[]`, or it does not parse (the shape
-  check is trusted only if the value also parses). Snapshot responses keep a 15 s cache, not 120 s.
-  Both unusable → 503 + `no-store`. Do not make the checks cheaper to "save CPU".
-- **`/health.json` is the only evidence the site has about the pipeline.** `functions/health.json.js`
-  answers 404 when there is no report — that is *unknown*, not healthy. `renderFreshness()` compares
-  `data.lastUpdated` (falling back to `health.generatedAt`) against `health.staleAfterHours`, default
-  **26 h** (a daily runs every 24 h; a skipped fast run is normal, a missed daily is the fault). Keep
-  the banner re-evaluated on the 15-min refresh even when `lastUpdated` is unchanged — that is when it
-  becomes true. Labels: `staleData`/`staleDataDesc`/`snapshotTitle`/`snapshotDesc`, all three languages.
-- **`node tools/test-functions.mjs` is the repo's only runnable test — run it after touching anything
-  in `functions/`.** It drives the real function code against a stubbed KV and stubbed `ASSETS`
-  (27 cases: truncated, missing, not-JSON, `"solutions":[]`, too short, nothing in KV, both broken,
-  corrupt-middle pass-through, health 404/200, events id guard, and 15 cases for `/s/<id>` +
-  `/sitemap.xml` + the translation key sets). Its one deliberate assertion is the pass-through
-  limit: corruption with a valid head *and* tail is served as-is.
-- **`/s/<id>` is a published route with a status contract** (`functions/s/[id].js`): 200 for a
-  tracker that exists in the payload, 404 with the site's own 404 document (`robots: noindex`) for
-  an unknown **or malformed** id — a malformed id must never reach KV, or the route becomes a key
-  prober — and 503 with `X-Peace-Paths-Data: none` when nothing is published. `_routes.json` must
-  keep `/s/*` and `/sitemap.xml` in `include`.
-- **A Function response does not inherit `app/_headers`.** `/s/<id>` sets its own CSP, `nosniff`,
-  `X-Frame-Options` and `Referrer-Policy`. If a new function serves HTML, copy those headers.
-- **Every published string reaching that page is escaped, and its UI words come from
-  `app/translations.json`** (read through `ASSETS.fetch`, with a small built-in fallback). The test
-  asserts all three language blocks carry identical key sets (124 × 3), so a key added for English
-  cannot ship untranslated. Do not add page-specific strings to the function.
-- **Structured data is only allowed to promise what the same render emits.** JSON-LD `item`/`url`
-  must be absolute, and any `#anchor` in it must be an id produced by `milestoneId()` in the same
-  response (dates repeat, so it suffixes). Three real defects — root-relative URLs, anchors that
-  existed nowhere, duplicate element ids — were found only by asserting the page's own bytes.
-- **`/sitemap.xml` is derived, never hand-written** (`functions/sitemap.xml.js` reads the payload:
-  home + every tracker × 3 languages, with `lastmod` and `hreflang`). It answers 503 rather than
-  publish a plausible sitemap of pages that would 404. Same rule for the card links: every tracker
-  card name links to `/s/<id>` — a route with no inbound link is not indexable.
-- **`app/robots.txt` is the live robots.txt** (measured 2026-11-30: the repo file is served and the
-  Cloudflare dashboard's generated robots did *not* override it). Re-check with
-  `curl -s https://peace-paths.pages.dev/robots.txt` if the dashboard's Robots setting is touched.
+
 - **Cache-busting:** `app/index.html` must load `app.js?v=X` and `styles.css?v=X` at the current
   `APP_VERSION`. They drifted to `?v=0.7.3` while the app was `v0.8.1`, so returning visitors kept
   old JS/CSS.
-- **Server deploys:** a file that exists *untracked* on the server and becomes tracked in the repo
-  makes `git pull --ff-only` print `Aborting` and leave the tree behind (seen with
-  a documentation file since removed from the tree, whose bytes matched the committed copy). When a deploy appears to no-op, check
-  `git status` and `git rev-parse --short HEAD` on the server.
 
-### Content invariants (measured with `tools/eval-content.py`, do not regress silently)
-
-Baseline fixture: `tests/fixtures/published-events-2026-11-28.json` (199 events). Re-measure with
-`python tools/eval-content.py` (live) or `--fixture <file>` after any prompt, model or taxonomy
-change. Scope judging moves ±2 points between runs at temperature 0.
-
-- **Tier, not just topic.** Every event carries `tier: "initiative" | "context"` — the initiative
-  itself, or the war/politics around it. The user's product decision: *war escalation is content for
-  a peace tracker, but it must be labelled context and must never count as initiative progress.*
-  Keyword verdicts, `_fallback_classify` and `--fetch-only` output are always `context`. Do not let
-  anything default to `initiative`.
-- **The classifier must not see a tracker's own recent headlines.** `_make_classifier_prompt(cat_map)`
-  is called without `solution_contexts` in `main()`. Injecting them made a mislabelled bucket recruit
-  more of the same (measured: the Costa Rica/Albanese saga reproduced 8/8). Phase and narrative
-  prompts may still use context.
-- **The editorial policy is in `prompts.json`, which is local config; the mechanism is in
-  `_DEFAULT_PROMPTS`, which is in git.** The built-in prompts state the output contract, the tier
-  definition and the signal rubric, and no opinion about which news matters — a machine without
-  `prompts.json` runs, but classifies by the contract alone, and `load_prompts()` prints that fact
-  instead of staying quiet. Keep the shared invariants (the rubric wording, the tier/level
-  independence sentence) identical in both copies; `tools/check-signal-levels.py` and
-  `tools/check-narrative-contract.py` check the local file, the example and the built-in defaults.
-- **Archive resolution:** `_dedupe_events` (threshold 0.55, 8-day window, entity gate) runs on **every**
-  mode right after clustering *and* when fast runs merge into memory — it used to run only on the merge
-  path, so the daily re-introduced duplicates on every overwrite. Three properties the measurement
-  forced: similarity takes the better of two token measures (headline alone vs headline+blurb — a
-  re-phrased match scored 0.58 on headlines and 0.40 with the blurbs in); merges work on **groups**, so
-  a survivor carries the tokens of everything it absorbed and a chain of phrasings folds into one row;
-  and it **iterates to a fixed point** (measured pass sequence 3 then 0), because IDF weights are
-  computed over the rows in front of them. Judge any change with `python tools/check-archive-dedupe.py`
-  — it fails when a known pair stops behaving. Sweep measured on the fixture: 0.65 leaves duplicates
-  (3 checks fail), 0.50 folds one extra correct pair but the fixture is only 81 rows and a false merge
-  silently deletes an event (at 0.45 it merged two distinct two-state diplomacy items), so 0.55 stays.
-- **Snippets are prose, never markup.** `_extract_text` unescapes (twice — some feeds double-escape),
-  strips tags and drops URL debris. Google News escapes its anchor markup inside CDATA and BeautifulSoup
-  unescapes it, so `get_text()` handed back a `<a href="https://news.google.com/rss/articles/CBMi…">`
-  blob: 34 of 130 archived rows had that as their snippet, it was the classifier's `[SNIPPET]` for all
-  eight Google News feeds, and it invented fake entities for the resolution entity gate. New rows are
-  clean at ingest; `_fix_event_snippet` repairs memory rows at publish. Do not let a snippet field
-  contain tags or links — the link lives in `link`.
-- **Title hygiene is applied at ingest** (`_clean_title`) — before dedup, classification and
-  clustering. Outlet suffixes are only stripped when the tail is a publisher we know
-  (`source-profiles.json` + `rss-feeds.json` + `_EXTRA_OUTLETS`). Never strip a trailing fragment you
-  cannot name; it may be part of the headline.
-- **Metrics must mean what they look like they mean.** `confidence` is `_evidence_confidence()`
-  (volume + outlet diversity + attestation share + initiative share), not an event-count test —
-  `len(events) > 5` returned "high" for all seven trackers. `compute_direction()` reads
-  initiative-tier events when there are ≥3, with a wider dead zone when it must use context.
-  `keyMetric` is developments; `initiativeCount`/`contextCount` are written into `app/data.json` and
-  the publish view, and the card header uses them (a bare row count read as progress was the bug).
-- **`article["source"]` names the publisher, never the aggregator.** Google News items carry
-  `<source url=…>Name</source>`; `fetch_rss` must take the publisher from the item and keep the feed
-  name in `article["feed"]`. Filing those items under the feed name destroyed cross-source
-  attestation, mislabelled bias for the classifier, and made the site report 4 "publishers" where
-  there were 48.
-- **A feed's name is not its publisher either.** 23 of the 72 feeds are a section or topic of one
-  outlet ("Haaretz - Domestic", "BBC - Yemen", "Washington Times - Iran"); those rows carry a 4th
-  element naming the publisher. Iterate feeds through `_feed_entry()`, never
-  `for name, url, tag in feeds`. `_publisher_label` / `_fix_event_publishers` repair rows written
-  before that, at publish time — no migration, no hand-editing of state. A second label for the same
-  publisher becomes a `reprint`, never an attestation: measured live, "Haaretz - Domestic" had been
-  counted as a second source for "Haaretz".
-- **Feed fetch failures must be recorded before returning.** `fetch_rss` used to
-  `print(…); return []` and only then append to `_FEED_ERRORS` — unreachable, so `health.json`'s
-  `feeds.failing` could only ever be `[]`. Any new early return there must record first.
-- **`sourceMix` is a published contract, not a debug field.** Computed per solution from the **full
-  archive after `_fix_event_publishers`** (`publishers`, `reported`, `attested`, `topShare`,
-  `top[5]`, `leans[6]`); `buildSourceMix` in `app.js` renders it under the card header. Lean labels
-  live in `app/translations.json → leanLabels` (en/he/ar) — a new `lean` value in
-  `source-profiles.json` needs a label there or the UI shows the raw slug; publishers with no profile
-  show `unclassified` rather than disappearing. Show the attestation number **even when it is zero**
-  (hiding zeros turns evidence into decoration), keep numbers in `<bdi>` for RTL, and never invent a
-  row for a payload that has no `sourceMix`.
-- **Attestation is one entry per publisher**, compared with `_norm_name`. Same-publisher duplicates
-  go to `event["reprints"]` — never counted as confirmation, never dropped. Profile lookups go
-  through `_profile_for()` (normalised), not `source in source_profiles`.
-- **The seen store is written by daily *and* fast**, never by `--fetch-only` (keyword verdicts stay
-  retryable). A fast run skipping an article the daily already judged is correct: the daily already
-  clustered it into the archive.
-- **Long-term memory (`narrative.milestones`, `narrative.weeklyHistory`) is deduped, trilingual
-  and published — in the archive file, not in `data.json`.** `_dedupe_milestones` runs on update
-  *and* at publish (40% of the live timeline slots were verbatim repeats). `_localize_memory`
-  adds `he`/`ar` under a time budget (900 s daily / 240 s fast) so a fast run cannot exceed its
-  15-min systemd timeout. Do not hand-edit memory on the server and do not add these fields back
-  to `_DROP_NARRATIVE`/`data.json`: `_publish_view` ships them inside `events/<id>.json`, and
-  `app.js` accepts both the object and the older bare-array form.
-- **A milestone must reference an eligible event.** `milestoneUpdates` items carry
-  `"index"`, the 1-based number in `EVENTS_TEXT`; `_add_milestones` discards anything whose
-  index is missing/zero/negative/non-numeric/out-of-range or points at a `[context]` event.
-  Deduping the timeline needs the same two gates as archive resolution: a title rule for verbatim
-  repeats, plus the paraphrase rule **with an entity gate and a 36 h window** — without entities,
-  "Israel and Kazakhstan signed a double taxation agreement" and "Saudi Arabia and Syria signed a
-  defense cooperation agreement" score 0.63 on words alone; without the window, two separate
-  escalations four days apart merge.
-  Wording-only rules were measured to fail (2.7.1: 0 milestones proposed, 54 legacy day
-  reports untouched). Keep the prompt structure line in `prompts.json` and `_DEFAULT_PROMPTS`
-  in step with the gate, and never index `featured[...]` with a raw user-supplied integer —
-  `featured[-1]` is a silent false accept.
-- **Milestone quality is measured**, not assumed: `python tools/eval-memory.py`
-  (baseline: 28% turning points / 70% day reports, fixture
-  `tests/fixtures/memory-2026-11-29.json`; use `--only-new <fixture>` to judge only the
-  additions from a given run).
-- **Translation chunks are bounded by characters (≤10 lines / ≤3000 chars), not just count.**
-  Long text in big batches makes the model drop entries and takes minutes.
-- **Phase transitions are structured** (`shifts[].type == "phase"` with `from`/`to`/indices). Never
-  put a pipeline log sentence into narrative text: it gets machine-translated into the Hebrew/Arabic
-  editorial content and can contradict the direction chip.
-- **Importance is three levels — `major | notable | minor` — never a 1-10 grade.** The grade was
-  measured as mush (25% of 158 published events sat exactly on the default 5, 9 and 10 were never
-  used, and the one consumer that looked for "something big", `signal_score >= 9`, had never fired
-  once in any run). `event.signal_level` is the published contract; `signal_score` survives only as
-  a derived ranking weight from `SIGNAL_VALUE` (`_signal_of` writes the level first and the number
-  second — never the other way round) and is dropped from attestation entries by
-  `_DROP_ATTESTATION`. Do not reintroduce a numeric grade in a prompt or in the UI.
-- **The rubric lives in two places and must say the same thing in both** (local `prompts.json`
-  `classifier.system` + `batch_user.user`, and `_DEFAULT_PROMPTS` in `ai-analyze-prod.py`). The
-  servers read their local `prompts.json`; a machine without one reads the built-in defaults —
-  drift means the two classify different news. `python tools/check-signal-levels.py` asserts the
-  helpers, the rubric marker and the shared tie-breaker sentences in all three prompt copies, and
-  that `signal_level` is neither dropped from published rows nor carried on attestations.
-  `--live` sends the anchor headlines through the router.
-- **A `[context]` verdict can never be `major`.** The prompt says it and `_signal_of` enforces it,
-  because prompts.json is editable by anyone and the reader's card is not. Measured while writing
-  the tie-breaker sentence: the model alone promoted "Two Italians killed in Iranian drone attack
-  on Kuwait" to major; with the authority-bounded wording plus the code cap it comes back minor.
-- **Rows written before the levels existed are repaired at publish**, in `_publish_view`'s repair
-  loop (`_signal_of(ev, ev.get("tier"))`, next to `_fix_event_publishers`/`_fix_event_snippet`).
-  `_level_from_score` folds an old grade (≥8 initiative → major, ≥5 → notable, else minor) and
-  refuses major for context rows. No migration, no hand-editing of `app/data.json`.
-- **The frontend shows no chip rather than inventing a grade** (`signalChip` returns `''` when
-  `signal_level` is absent), labels come from `translations.json → signalLevels` and follow the
-  reader's language, and the rubric sentence is the chip's `title`. The activity feed marks
-  **only `major` rows** — 40 rows carrying three chips each is a table, not a news list — while the
-  card and the archive show all three, where rows are compared against one another. Card order reads
-  `signalCounts` (major×1000 + notable×100 + minor×10 + initiativeCount) — the old sum of
-  `keyEvents` scores rewarded volume and is kept only as the fallback for a cached payload.
 - **Any state-coloured sentence at 15px or more uses the `--*-text` variables, not the chip fills.**
   The chip fills are only legible inside their own tint; the summary sentence measured 4.39:1
   (light, advancing) and 4.29:1 (dark, reversing). The `-text` pair is the AA-tuned one.
 
-### LLM call contracts (measured with `tools/check-narrative-contract.py`, 34 checks)
-
-- **One call, one kind of question.** Asked to write 400 words of prose AND pick key events AND
-  propose milestones in one answer, the model obeyed the requested shape **0 times in 21 attempts**
-  (as shipped, with an explicit output contract, and with `response_format: json_object`): every
-  answer copied whole event objects back, so `keyEventIndices`/`milestoneUpdates` were absent and
-  the pipeline silently used its own defaults while the milestone timeline stopped growing. The
-  narrative is therefore **two calls** — `narrative_select` (json_mode, ~900 tokens) and
-  `narrative_prose`. After the split: 7/7 obeyed first time, and the pair is faster (9.3 s vs 17 s).
-- **JSON grammar buys syntax, not structure.** It fixed nothing in the combined call, and it is
-  deliberately **not** used for translation: measured equal completeness and time, but the model
-  wrote Hebrew abbreviations with `"` (ארצ"הב, כטב"ם) instead of the geresh the prompt requires.
-  Choose per stage on measured output quality, not for consistency.
-- **Validate, repair once with the exact complaints, then degrade loudly.** `_validate_select`
-  rejects non-numeric/out-of-range indices and milestones on a `[context]` event; `_validate_prose`
-  requires length, at least one `YYYY-MM-DD` date, complete trilingual shift descs, and strips
-  `[initiative]`/`[context]`/`signal=N` markers copied from the prompt; `_validate_phases` keeps only
-  numbers naming a real tracker and a stage that tracker has. Never let a bad answer pass silently.
-- **Publish what each stage managed** — `aiHealth.narratives`, `aiHealth.phases`,
-  `aiHealth.translation` land in `health.json` with warnings. A degraded narrative is otherwise
-  invisible: the page still shows a paragraph, it is just the wrong one.
-- **`narrative.longTerm` and `narrative.weeklyHighlight` are `{en,he,ar}` maps, never bare strings.**
-  The prose call answers in English because the site translates it; shipping the raw string made the
-  Hebrew page render English prose for all seven trackers (measured: 0 Hebrew narrative fields in
-  that publish, 79-152 Hebrew/Arabic words per tracker after the fix). `_narrative_pair` builds the
-  container, the translation stage normalises a string, `_validate_and_fix_data` repairs a
-  carried-over one.
-- **Milestone dedupe gates on the number of shared actors.** `MILESTONE_SHARED_ENTITIES = 3` with
-  `MILESTONE_SIM_THRESHOLD = 0.20` and the 36 h window: it folds two proposals of the Gaza
-  stabilisation-force decision (0.269, 4 shared actors) and keeps "Saudi Arabia and Syria signed a
-  defense cooperation agreement" apart from "The Turkish Parliament approved the joint defense pact
-  with Saudi Arabia and Pakistan" (0.204, only saudi/arabia shared). Entities normalise the
-  possessive, or "Israel's" and "Israel" share nothing. Cases live in
-  `tools/check-archive-dedupe.py` → *milestone memory pairs*. Changing either number means running
-  that section.
-- **One development, one pick.** `_distinct_key_events` plus the selection prompt's rule that
-  several rows may be the same decision phrased by different outlets: the Gaza tracker's five picks
-  were five outlets' versions of one cabinet decision; the card now shows two, plus two developments
-  it had not shown. `keyEventDupes` counts the folds. Lexical similarity alone cannot do this — the
-  six live phrasings score 0.22-0.51 against each other.
-- **Prompt placeholders are asserted, not assumed.** Four of the previous built-in prompts
-  (`article_user`, `taxonomy`, `research`, `generate_category`) carried single braces inside a
-  `.format()` string and would have raised `KeyError` had `prompts.json` ever been missing — the
-  one literal that was known-bad (`phases`) was only the visible one. Any new prompt literal that
-  is `.format()`ed must double its braces, and `tools/check-narrative-contract.py` now *renders*
-  every prompt with the placeholders its call site passes, for the built-in defaults, the local
-  `prompts.json` and `prompts.example.json`.
-- **Keep `prompts.json`, `prompts.example.json` and `_DEFAULT_PROMPTS` aligned on contract** (same
-  rule as the classifier): the narrative split lives in all three, and none of them carries a
-  `narrative` key — a stale entry there would look like a live prompt that the code ignores.
+If one of the rules above needs to change, change it here. If a rule in `docs/invariants.md` needs to
+change, it is changed in the engine and arrives at the next bump — see "The engine, and what is not this
+project's business".
 
 ### Pipeline runtime state (`.state/`, gitignored, server-owned)
 
