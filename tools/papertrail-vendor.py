@@ -385,12 +385,59 @@ TAKE_BACK = {"AGENTS.md"}
 # tree's own ignore rules then hid most of them from git (measured: the deployment's pin at v0.9.30 shipped
 # five files under `examples/inspection-watch/`, and only the README was tracked, so the site carried three
 # quarters of somebody else's editorial policy as untracked litter).
-ENGINE_ONLY_PREFIXES = ("examples/",)
+# What the engine keeps for itself, and does not place in a site. `examples/<slug>/` is one site's editorial
+# recipe kept as documentation; `docs/history/` and `PLAN.md` are this project's past and its intentions. A
+# site has a diary, not a roadmap: shipping these put a roadmap and another subject's feeds into a deployment
+# that would have to maintain them.
+ENGINE_ONLY_NAMES = {"PLAN.md"}
+ENGINE_ONLY_PREFIXES = ("examples/", "docs/history/")
 
 
 def is_engine_only(rel):
-    return any(rel.startswith(pfx) for pfx in ENGINE_ONLY_PREFIXES)
+    return rel in ENGINE_ONLY_NAMES or any(rel.startswith(pfx) for pfx in ENGINE_ONLY_PREFIXES)
 
+
+# Which commit the machine that runs this site should stand on. A branch tip is not a deployment: it is
+# wherever the last push happened to land, which means an unfinished commit reaches production as surely as
+# a finished one (measured on 2026-12-06: the deployment repository held the v0.9.34 bump locally, the update
+# server was still running v0.9.33, and both batteries were green — each on its own tree, neither wrong).
+# So a site names a tag, and the update unit checks that tag out instead of pulling a branch.
+DEPLOY_REF = "DEPLOY_REF"
+NL = chr(10)   # the vendor tool keeps its own newlines; files must not arrive CRLF-mangled
+
+
+def deploy_ref_name(tag):
+    return f"deploy/{tag}"
+
+
+def write_deploy_ref(dest, pin):
+    """Record the deployment ref for this pin, and say how to make it exist.
+
+    The tag itself is the operator's to create — this tool does not commit, and a tag on an uncommitted tree
+    would name a state that never existed.
+    """
+    ref = deploy_ref_name(pin["tag"])
+    p = os.path.join(dest, DEPLOY_REF)
+    body = (f"# which ref the machine that runs this site checks out, instead of a branch tip.{NL}"
+            f"# created with the pin in ENGINE.lock ({pin['tag']}, {pin['commit'][:9]}).{NL}"
+            f"# make the tag exist at the commit that carries this pin, then push it:{NL}"
+            f"#   git tag {ref} && git push origin {ref}{NL}"
+            f"# `tools/check-pin.py` refuses while this names a tag that does not exist, is not pushed,"
+            f" or points at a commit carrying a different pin.{NL}"
+            f"{ref}{NL}")
+    io.open(p, "w", encoding="utf-8").write(body)
+    return ref
+
+
+def read_deploy_ref(dest):
+    p = os.path.join(dest, DEPLOY_REF)
+    if not os.path.exists(p):
+        return None
+    for line in io.open(p, encoding="utf-8", newline=""):
+        line = line.strip()
+        if line and not line.startswith("#"):
+            return line
+    return ""
 
 # A path the engine used to place in sites and has stopped placing. Removal follows the same proof as
 # TAKE_BACK below — the copy in the site must be byte-identical to what the previous pin shipped — and a
@@ -514,6 +561,7 @@ def revendor(args, dest, prev):
 
     io.open(os.path.join(dest, "ENGINE.lock"), "w", encoding="utf-8").write(
         json.dumps(pin, ensure_ascii=False, indent=2))
+    dref = write_deploy_ref(dest, pin)
     print(f"re-vendored: {prev.get('tag')} -> {pin['tag']}; {len(updated)} updated, "
           f"{len(unchanged)} unchanged, {len(added)} added, {len(both)} left because this site and the "
           f"engine both changed them, {len(only_site)} left because only this site changed them, "
@@ -565,6 +613,21 @@ def revendor(args, dest, prev):
             print(f"    {rel}")
     for rel in deferred_added:
         print(f"  {rel} was NOT added: {DEFERRED[rel]}")
+    # A pin the update machine never receives is a pin that protects nobody: the deployment repository once
+    # ran a day behind its own recorded pin because a bump was committed and never pushed, and both
+    # batteries were green — each on its own tree, neither wrong. So a bump names the tag that makes the
+    # deployment real.
+    print("then commit ENGINE.lock, and mark the state you deploy so the update machine never follows a "
+          "branch tip:")
+    print(f"    git tag {read_deploy_ref(dest) or deploy_ref_name(pin['tag'])} && "
+          f"git push origin {read_deploy_ref(dest) or deploy_ref_name(pin['tag'])}")
+    # A bump is performed by the *previous* copy of this tool, so anything this version adds to what a site
+    # records is missing from the bump that installed it. Measured on 2026-12-06: the v0.9.34 copy made the
+    # v0.9.35 bump and did not know about DEPLOY_REF, so the site's pin existed with no deployment ref until
+    # the same command was run a second time. Saying so beats discovering it in a check's failure.
+    print(f"  note: this bump was performed by the copy of the tool that was pinned before it "
+          f"({prev.get('tag') or 'an unrecorded pin'}). If the new copy records anything the old one did "
+          f"not, run the same --revendor command again — it is a no-op except for what it writes.")
     report_eol()
     return pin
 
@@ -590,6 +653,7 @@ def start_here(site, slug, base, tag, langs, carried, missing, unread=(), read=0
     L.append("python pt.py build                        # the deploy tree, from this site's own frontend")
     L.append("python pt.py serve --port 8770            # look at it")
     L.append("python tools/run-checks.py                # the engine's whole offline battery")
+    L.append("git tag deploy/<engine-tag>               # the ref an update machine checks out, not a branch")
     L.append("```\n")
     L.append("Then, and only then, the outside world: a git remote, a Cloudflare Pages project, one KV")
     L.append("namespace **for this site alone** (the KV keys are not namespaced by site). Nothing in this")
@@ -788,6 +852,7 @@ def adopt(args, dest):
                    f"alone: {len(site_own)}.")
     io.open(os.path.join(dest, "ENGINE.lock"), "w", encoding="utf-8").write(
         json.dumps(pin, ensure_ascii=False, indent=2))
+    dref = write_deploy_ref(dest, pin)
 
     print(f"adopted: {dest} now records engine {pin['tag']} ({pin['commit'][:9]}) in ENGINE.lock")
     print(f"  {len(verified)} engine file(s) verified against the tag, {len(added)} added that this "
@@ -828,6 +893,9 @@ def adopt(args, dest):
               "say if you want it regenerated")
     report_eol()
     print("run `python tools/run-checks.py` here, then commit ENGINE.lock as the record of the pin")
+    print(f"  then mark the state you are deploying, so the update machine does not follow a branch tip:")
+    print(f"    git tag {read_deploy_ref(dest) or deploy_ref_name('TAG')} && "
+          f"git push origin {read_deploy_ref(dest) or deploy_ref_name('TAG')}")
     return 0
 
 
@@ -972,8 +1040,13 @@ def main():
         start_here(args.name or slug, slug, args.base or "(unset)", pin["tag"], langs, carried, missing,
                    unread, len(keys)))
 
+    dref = write_deploy_ref(dest, pin)
+
     print(f"\nwritten: {dest}")
     print(f"  engine pinned at {pin['tag']} ({pin['commit'][:9]}) — recorded in ENGINE.lock")
+    print(f"  when this repository has a remote, mark the state you deploy so the update machine never"
+          f" follows a branch tip:")
+    print(f"    git tag {dref} && git push origin {dref}")
     print(f"  frontend: the engine's own marker template (app/index.html asks the build for identity)")
     print(f"  config carried: {', '.join(carried) if carried else 'nothing — this site writes its own'}")
     if seeded:

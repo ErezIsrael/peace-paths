@@ -125,8 +125,81 @@ def nested_site_rows():
            next((l.strip()[:175] for l in out.splitlines() if "compared against" in l), out[:175]))
 
 
+def _git(*a, cwd=ROOT):
+    try:
+        p = subprocess.run(["git"] + list(a), cwd=cwd, capture_output=True, text=True, timeout=60)
+        return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
+    except (OSError, subprocess.SubprocessError) as e:
+        return 2, "", str(e)
+
+
+def deploy_rows(vend):
+    """Which commit the machine that runs this site stands on, and whether it can get there.
+
+    A branch tip is not a deployment. The deployment repository spent a day running an engine one pin behind
+    the one its own working tree recorded, because the bump was committed locally and never pushed, and both
+    batteries were green — each on its own tree, neither of them wrong about the tree it was reading. So a
+    site names a tag (`DEPLOY_REF`), the update unit checks that tag out instead of pulling a branch, and
+    this is where the arrangement is guarded: the tag exists, it carries this pin, it is on the remote the
+    server reads, and this checkout holds nothing the remote has never seen.
+    """
+    want = ""
+    lock_p = os.path.join(ROOT, "ENGINE.lock")
+    if os.path.exists(lock_p):
+        try:
+            want = json.load(io.open(lock_p, encoding="utf-8")).get("tag") or ""
+        except (OSError, ValueError):
+            want = ""
+    ref = vend.read_deploy_ref(ROOT)
+    if ref is None:
+        skip("this site names the ref its deployment machine stands on",
+             "no DEPLOY_REF here. The engine has no deployment of its own; a site gets this file with its pin.")
+        return
+    ok("this site names the ref its update machine checks out, instead of following a branch tip",
+       bool(ref), repr(ref))
+    if not ref:
+        ok("that file states one ref", False, "DEPLOY_REF holds comments and no ref line")
+        return
+    rc, sha, err = _git("rev-parse", "-q", "--verify", f"refs/tags/{ref}")
+    ok(f"the ref {ref} exists in this repository as a tag", rc == 0 and bool(sha),
+       sha[:9] if sha else (err or f"run: git tag {ref} && git push origin {ref}"))
+    if not sha:
+        return
+    rc, locktxt, err = _git("show", f"{ref}:ENGINE.lock")
+    pin_tag = ""
+    try:
+        pin_tag = json.loads(locktxt).get("tag") or ""
+    except ValueError:
+        pass
+    ok("the commit that ref names carries the same engine pin this checkout records",
+       bool(pin_tag) and (not want or pin_tag == want),
+       f"{ref} pins {pin_tag or 'nothing readable'}" + (f", this checkout pins {want}" if want else ""))
+    rc, remotes, _ = _git("remote")
+    if not remotes:
+        skip("and the remote the update machine reads has that tag",
+             "this repository has no remote, so nothing is being deployed from it yet")
+        return
+    rc, ls, err = _git("ls-remote", "--tags", "origin", ref)
+    ok("and the remote the update machine reads has that tag", rc == 0 and bool(ls),
+       "on origin" if ls else (err or f"run: git push origin {ref}"))
+    rc, branch, _ = _git("rev-parse", "--abbrev-ref", "HEAD")
+    if branch in ("HEAD", ""):
+        skip("and nothing here is ahead of the remote", f"HEAD is detached at {ref or '?'}: by design on the "
+             f"update machine, but on a working machine it means the bump was never committed")
+        return
+    rc, up, err = _git("rev-parse", "--abbrev-ref", f"{branch}@{{upstream}}")
+    if rc != 0:
+        skip("and nothing here is ahead of the remote", f"{branch} has no upstream: git push -u origin {branch}")
+        return
+    rc, ahead, _ = _git("rev-list", "--count", f"{up}..HEAD")
+    ok(f"and nothing on {branch} is ahead of {up}: an update machine can only deploy what was pushed",
+       rc == 0 and ahead == "0", f"{ahead} unpushed commit(s)" + (
+         " — " + _git("log", "--oneline", f"{up}..HEAD")[1].split(chr(10))[0] if ahead not in ("0", "") else ""))
+
 def main():
     nested_site_rows()
+    vend = load_vendor()
+    deploy_rows(vend)
     lock_p = os.path.join(ROOT, "ENGINE.lock")
     if not os.path.exists(lock_p):
         skip("the pin matches the code beside it",

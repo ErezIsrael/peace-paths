@@ -21,6 +21,8 @@
     "en"
   ],
   "default_language": "en",
+  "fetch_user_agent": "",
+  "_fetch_user_agent_note": "leave empty for the default, which is `Mozilla/5.0 (compatible; <slug>/<engine version>; +<base_url>)` — the name a publisher sees when this site asks for their feed. Set it only to identify yourself some other way.",
   "tuning": {
     "archive_chain_floor": 0.6,
     "archive_gate_sim": 0.4,

@@ -146,6 +146,15 @@ def main():
                  if l.startswith("None")), "no answer written"))
         sj = json.load(io.open(os.path.join(site, "site.json"), encoding="utf-8")) \
             if os.path.exists(os.path.join(site, "site.json")) else {}
+
+        dref_p = os.path.join(site, "DEPLOY_REF")
+        dref = io.open(dref_p, encoding="utf-8").read() if os.path.exists(dref_p) else ""
+        ok("a new site is told which ref its deployment machine should stand on, instead of a branch tip",
+           f"deploy/{t_old}" in dref and dref.strip().splitlines()[-1:] == [f"deploy/{t_old}"],
+           (dref.strip().splitlines() or ["no DEPLOY_REF"])[-1])
+        ok("and the command that makes that ref exist is printed, because the tool does not tag a repository it did not commit to",
+           f"git tag deploy/{t_old}" in out, next((l.strip()[:120] for l in out.splitlines()
+                                               if "git tag" in l), "no tag command in the report"))
         ok("the site has an identity of its own, not the engine's",
            sj.get("slug") == "vendtest" and sj.get("languages") == ["en"],
            json.dumps({"slug": sj.get("slug"), "languages": sj.get("languages")}))
@@ -390,6 +399,19 @@ def main():
         ok("the pin still says what was asked for after all of that",
            lock.get("tag") == t_new and re.match(r"^[0-9a-f]{40}$", lock.get("commit") or ""),
            json.dumps({"tag": lock.get("tag"), "commit": (lock.get("commit") or "")[:9]}))
+        dref_now = (io.open(os.path.join(site, "DEPLOY_REF"), encoding="utf-8").read().strip().splitlines()
+                      or [""])[-1] if os.path.exists(os.path.join(site, "DEPLOY_REF")) else ""
+        ok("a bump moves the deployment ref with the pin, so the update machine cannot be left one pin behind while the battery passes",
+           dref_now == f"deploy/{t_new}", dref_now or "no DEPLOY_REF in the site")
+        said = re.search(r"pinned before it \((v[0-9.]+|an unrecorded pin)\)", bout)
+        ok("and the bump names the copy of the tool that performed it, because a bump is made by the tool "
+           "that was pinned *before* the bump and cannot know what the new one records",
+           bool(said) and (said.group(1) in (t_old, t_new) or said.group(1) == "an unrecorded pin"),
+           next((l.strip()[:150] for l in bout.splitlines() if "pinned before it" in l),
+                "the bump never said which copy ran"))
+        ok("and the bump says again how to make that ref real, because a tag the operator never created is a deployment that never happened",
+           f"git tag deploy/{t_new}" in bout, next((l.strip()[:120] for l in bout.splitlines()
+                                               if "git tag" in l), "no tag command in the bump report"))
         ok("the site's config, which the engine has no opinion about, was never touched",
            json.load(io.open(os.path.join(site, "site.json"), encoding="utf-8")).get("slug") == "vendtest",
            "site.json still this site's")

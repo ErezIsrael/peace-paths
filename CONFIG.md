@@ -137,6 +137,29 @@ when the page already calls itself this site's name — otherwise building a dep
 deployment, removing links its owner chose. `tools/check-new-site.py` tests that pair: a copied page gets
 restated, a site's own page does not.
 
+### Who a feed sees (`site.json → fetch_user_agent`)
+
+Every site built from this engine used to knock on publishers' doors as `Mozilla/5.0 (compatible;
+PeaceMeter/1.0)` — a name from the project this one grew out of, printed by every deployment, answering a
+publisher with something they cannot look up. The default is now built from the site itself:
+
+```
+Mozilla/5.0 (compatible; <slug>/<engine version>; +<base_url>)
+```
+
+`fetch_user_agent` replaces that whole string, for a deployment that would rather name a mailbox of its own.
+`pt settings` prints what will be sent and where it came from, and `tools/check-fetch-identity.py` measures
+the string off a socket, so the row is about the request the pipeline sends rather than about a function that
+returns something.
+
+Measured on the update server against all 72 configured feeds *before* changing anything: the old string, the
+site-derived string and a desktop-browser string fail **the same 5 feeds** (Guardian, Amnesty, Euronews-ME,
+Iran International, CCHR — 403/406 from that machine, for every user-agent tried). Those feeds read as healthy
+in `health.json` only because the corpus holds their validators and conditional GET answers `304`: the blocked
+body is never asked for again. A bare `Mozilla/5.0` is strictly worse (one extra refusal). So this is an
+identifiability change, not an access trick — a feed that refuses this machine will not be argued out of it by
+a different string, and the name is free to change precisely because nothing on the wire depends on it.
+
 ### The languages a site publishes
 
 `site.json → languages` is not a display preference; it is what the pipeline is allowed to produce.
@@ -281,6 +304,34 @@ answer cannot survive a new decision. Only terms with a known better word are in
 ban in `rules` with no replacement deliberately does not evict, because it would evict, be
 retranslated into the same word, and churn forever. `check-vocabulary.py` reports which forbidden
 terms have a repair pair and which rely on the model alone.
+
+### The translation cache is a decision log (`pt translations`)
+
+`.state/translation-cache.json` remembers how a line was rendered, and it outlives every edit to the ask.
+Because the payload carries a translation's **output** but never its **input**, an entry cannot be re-derived
+from what the site publishes — so each entry carries a fingerprint of the ask that produced it
+(`TRANSLATION_CONTRACT` plus that language's `system`, `rules`, `<lang>_glossary`, and the `calque_repairs`
+terms). `health.json → translation` publishes `cacheEntries`, `cacheStaleConfig`, `cacheUnlabelled` and
+`translationContract`.
+
+Nothing is evicted automatically. Rewording one sentence of the ask must not silently re-word a whole site:
+that is a larger editorial change than the one the operator asked for, and it costs an hour of model time to
+do it. The operator asks, and the unit of repair is the term:
+
+```bash
+pt translations                          # how many decisions, and how many predate the current ask
+pt translations --term "מستوطنות"         # what would change; removes nothing
+pt translations --term "מטבע"            # a term in Hebrew, if that is where the word appears
+pt translations --term "مستوطنات" --drop  # the same word in Arabic, asked in Arabic
+pt translations --stale-config --drop    # every decision made under an ask this site no longer has
+pt translations --json                   # the same answer as one object, for a script or the panel
+```
+
+Two honest edges, both asserted by `tools/check-translation-cache.py`. `--term` is matched against what a
+reader was shown, not against the English line it came from — that is all the cache holds, so a term has to be
+asked in the language it appeared in. And a decision written before entries carried a label counts as
+`cacheUnlabelled`, rules unknown, while still being served: reporting uncertainty must not cost a site its
+memory.
 
 ## The shared corpus (`corpus/articles.sqlite`)
 

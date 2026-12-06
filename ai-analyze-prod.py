@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.14.9-a-hosted-endpoint-and-a-stage-label-a-reader-can-read"
+SCRIPT_VERSION = "3.15.0-a-fetch-name-a-publisher-can-look-up-and-translation-decisions-that-remember-their-rules"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -208,7 +208,7 @@ STAGING_DIR = os.path.join(SITE_ROOT, "staging")
 # both of them used to create staging/, .locks/ and .state/ in whichever directory they were pointed
 # at. Empty runtime directories left behind by a read are indistinguishable from a run that never
 # finished, and that is the exact directory an operator of a brand-new site is looking at.
-_REPORT_ONLY = any(a in ("--settings", "--status") for a in sys.argv[1:])
+_REPORT_ONLY = any(a in ("--settings", "--status", "--translations") for a in sys.argv[1:])
 if not _REPORT_ONLY:
     os.makedirs(STAGING_DIR, exist_ok=True)
 
@@ -1476,6 +1476,14 @@ SITE_FIELDS = {
                      "note": "advanced: replaces the whole footer link list instead of adding one link. "
                              "Rows are {label_key|label, url, id?, target?}. Edited as JSON, because "
                              "half a list means the site loses the links it did not repeat."},
+    "fetch_user_agent": {"kind": "text", "read_by": ["pipeline"],
+                         "note": "who a feed sees when this site asks for it. By default the site's own "
+                                 "slug, the engine version and its address, so a publisher reading their "
+                                 "log can find the site that knocked. Measured over 72 feeds: the name "
+                                 "changes nothing about what answers (the five feeds that refuse this "
+                                 "machine refuse every user-agent, including a browser's), so this is for "
+                                 "identifiability, not for access. Set it only to name a contact of your "
+                                 "own; a blank string means the default."},
     "tuning": {"kind": "tuning", "read_by": ["pipeline"],
                "note": "the engine's own numbers \u2014 how far a run reads back, how long the site "
                        "remembers, how patient it is at the AI endpoint. Every knob and its range is in "
@@ -1498,7 +1506,7 @@ def load_site():
         print(f"  ⚠ {SITE_FILE} not found — the site publishes with no name of its own. "
               "Copy site.example.json to site.json and edit it.")
         _SITE = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
-                 "languages": [WORK_LANG], "default_language": ""}
+                 "languages": [WORK_LANG], "default_language": "", "fetch_user_agent": ""}
         return _SITE
     with open(SITE_FILE, "r", encoding="utf-8") as f:
         raw = json.load(f)
@@ -1523,10 +1531,16 @@ def load_site():
             SITE_SCHEMA_SEEN = ver
 
     site = {"slug": "", "name": {}, "tagline": {}, "base_url": "", "language_names": {},
-            "languages": [], "default_language": ""}
+            "languages": [], "default_language": "", "fetch_user_agent": ""}
     for key in ("slug", "base_url", "default_language"):
         if isinstance(raw.get(key), str):
             site[key] = raw[key].strip()
+    # Who a feed sees. Empty means the default built from the slug, which is why it is not required.
+    if isinstance(raw.get("fetch_user_agent"), str):
+        site["fetch_user_agent"] = raw["fetch_user_agent"].strip()
+    elif raw.get("fetch_user_agent") is not None:
+        print("  ⚠ site.json fetch_user_agent is not a string — the default (the site's own slug and "
+              "engine version) is used instead")
     # A name may be one string or one per language; both mean the same thing to a reader.
     for key in ("name", "tagline"):
         val = raw.get(key)
@@ -1613,6 +1627,21 @@ def _site_meta():
     }
 
 
+def _fetch_identity_report(site=None):
+    """Who a feed is answered as, and where that came from.
+
+    Defensive on purpose: a settings report that dies because the identity could not be computed is a
+    settings page that shows nothing at all, and the identity is one row among many.
+    """
+    cfg = str((site or {}).get("fetch_user_agent") or "")
+    try:
+        sent = _fetch_user_agent()
+    except BaseException as exc:                      # SystemExit included: a broken config still answers
+        sent = f"(cannot be computed: {type(exc).__name__}: {exc})"
+    return {"configured": cfg, "sent": sent,
+            "source": "site.json fetch_user_agent" if cfg else "the default built from the site's slug",
+            "note": "the string every feed sees when this site asks for it"}
+
 def settings_report():
     """One answer for whoever edits this site: who it is, which knobs exist, which are set, what the
     engine made of the file, and which keys in it nothing reads.
@@ -1683,6 +1712,9 @@ def settings_report():
         "raw": raw,
         "site": site,
         "unknownKeys": unknown,
+        # who a feed is answered as, and whether that came from the site or from the default. Showing only
+        # the configured value would print "" for nearly every site and teach the operator to distrust it.
+        "fetchIdentity": _fetch_identity_report(site),
         "tunables": knobs,
         "verdicts": said,
         "unreadEnv": list(_UNREAD_ENV),
@@ -1712,6 +1744,9 @@ def cmd_settings(out_path=None):
     moved = [k for k in knobs if not k["atDefault"]]
     print(f"  \U0001f3f7 {rep['site'].get('slug') or '(no slug)'} \u00b7 "
           f"{len(knobs)} knobs, {len(moved)} moved from their defaults")
+    ident = rep.get("fetchIdentity") or {}
+    print(f"     \U0001f4e1 a feed sees this site as: {ident.get('sent', '?')} "
+          f"\u2014 from {ident.get('source', '?')}")
     for k in moved:
         print(f"     \u2699 {k['name']} = {k['current']} (default {k['default']}, "
               f"range {k['range'][0]}..{k['range'][1]})")
@@ -2809,7 +2844,40 @@ def _feed_link(block):
 # feed discovery: a wizard that probes with one user-agent and discovers with another gets
 # results the pipeline would never see. Renaming it is a measured change (some hosts answer
 # this one with 429s), so it is one edit, not five.
-_FETCH_UA = "Mozilla/5.0 (compatible; PeaceMeter/1.0)"
+# Who a feed sees when we knock. The string used to be `Mozilla/5.0 (compatible; PeaceMeter/1.0)`:
+# `PeaceMeter` is what the predecessor of this pipeline called itself years ago, and it was still printed on
+# every request of every site built from this engine, so a publisher deciding whether to let us in is
+# answered with a name that does not exist.
+#
+# Measured on the update server against all 72 configured feeds (2026-12-06) with the pipeline's own headers:
+# the old string, an engine string and a site string each fail exactly the same 5 feeds, and a desktop-browser
+# string fails those same 5 — Guardian, Amnesty, Euronews-ME, Iran International and the CCHR answer 403/406
+# to any user-agent from that machine. A run reports them as healthy only because the corpus already holds
+# their validators: conditional GET answers 304 and the blocked body is never asked for again. A bare
+# `Mozilla/5.0` is strictly worse (one further feed refuses it). So the name is free to change, and nothing
+# about the wire changes.
+#
+# What the translation ask consists of, as a version tag. Bump it when the ask is reassembled: cached
+# decisions then read as older than the rules this site has, which is what makes the count reportable.
+TRANSLATION_CONTRACT = "t1"
+
+
+def _fetch_user_agent():
+    """`Mozilla/5.0 (compatible; <site slug>/<engine version>; +<where the site lives>)`.
+
+    A publisher reading their access log should find the site that asked. `site.json -> fetch_user_agent`
+    replaces the whole string for a deployment that would rather identify itself some other way.
+    """
+    site = load_site()
+    over = str(site.get("fetch_user_agent") or "").strip()
+    if over:
+        return over
+    who = site.get("slug") or "papertrail"
+    ver = SCRIPT_VERSION.split("-")[0]
+    base = str(site.get("base_url") or "").strip()
+    if base:
+        return "Mozilla/5.0 (compatible; %s/%s; +%s)" % (who, ver, base)
+    return "Mozilla/5.0 (compatible; %s/%s)" % (who, ver)
 
 
 def fetch_rss(url, source, max_items, publisher="", corpus=None):
@@ -2821,7 +2889,7 @@ def fetch_rss(url, source, max_items, publisher="", corpus=None):
     """
     _pulse_if_due("fetching_rss")   # 75 feeds x a network round trip is a long stage too
     headers = {
-        "User-Agent": _FETCH_UA,
+        "User-Agent": _fetch_user_agent(),
         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
         "Accept-Encoding": "gzip, deflate",
     }
@@ -3481,7 +3549,7 @@ def probe_feeds(path, max_items=25, out_json=None, wall_seconds=90):
 def _read_page(url, timeout=15):
     """GET a page as text, with the encoding handling the feed fetcher already has."""
     req = Request(url, headers={
-        "User-Agent": _FETCH_UA,
+        "User-Agent": _fetch_user_agent(),
         "Accept": "text/html,application/xhtml+xml,*/*",
         "Accept-Encoding": "gzip, deflate",
     })
@@ -5709,6 +5777,81 @@ def _tcache_key(lang, text):
     return f"{lang}:{hashlib.sha1((text or '').encode('utf-8')).hexdigest()[:16]}"
 
 
+# What the cached translation of a line depends on, reduced to a hash.
+#
+# A cache entry is a decision: "this English line becomes this Hebrew line, under the rules in force when we
+# asked". Nothing in the published payload carries a translation's *input*, so an entry cannot be re-derived
+# from what the site publishes — the only way to know later whether a stored answer still reflects what the
+# site asks is to record the asking. So an entry carries a fingerprint of the ask that produced it.
+#
+# Recording is not the same as acting on. Rewording one sentence of a translation prompt must not silently
+# re-word a whole site: that is a larger editorial change than the one the operator asked for, and it costs an
+# hour of model time. So a mismatched entry is kept, counted and reported, and the operator decides.
+def _translation_config_fingerprint(lang):
+    prom = dict((PROMPTS or {}).get("translation") or {})
+    parts = {
+        "system": prom.get("system"),
+        "user": prom.get("user"),
+        "rules": prom.get("rules") or [],
+        "glossary": prom.get(lang + "_glossary") or {},
+        "contract": TRANSLATION_CONTRACT,
+        # the word lists that outlive any single prompt: what this site forbids, and with what
+        "calque_repairs": (load_vocabulary().get("calque_repairs") or {}).get(lang) or [],
+    }
+    blob = json.dumps(parts, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]
+
+
+# Counted at cache load and published in health.json. `stale` is a count of decisions made under an ask this
+# site no longer has; `unlabelled` is decisions written before entries carried a label at all — which is every
+# entry in every cache written before this change, and reporting them as unknown beats claiming they were made
+# under today's rules.
+TRANSLATION_CFG = {"fingerprints": {}, "stale": 0, "unlabelled": 0, "entries": 0}
+
+
+def _cache_entry(text, lang):
+    fp = TRANSLATION_CFG["fingerprints"].get(lang) or _translation_config_fingerprint(lang)
+    return {"t": text, "c": fp}
+
+
+def _cache_text(entry):
+    """The answer stored under a key, whether the entry is labelled or a legacy bare string."""
+    if isinstance(entry, str):
+        return entry or None
+    if isinstance(entry, dict):
+        t = entry.get("t")
+        return t if isinstance(t, str) and t else None
+    return None
+
+
+def _ensure_prompts():
+    """The ask must be in memory before it can be fingerprinted.
+
+    `--translations` answers about the cache before a run has loaded prompts.json, and fingerprinting an
+    empty PROMPTS would label every entry as made under no rules at all.
+    """
+    global PROMPTS
+    if PROMPTS is None:
+        PROMPTS = load_prompts()
+
+
+def _translation_cfg_survey():
+    _ensure_prompts()
+    langs = set(_target_langs())
+    for k in _translation_cache:
+        langs.add(k.split(":", 1)[0])
+    for lang in langs:
+        TRANSLATION_CFG["fingerprints"][lang] = _translation_config_fingerprint(lang)
+    stale = unlabelled = 0
+    for k, v in _translation_cache.items():
+        if isinstance(v, str):
+            unlabelled += 1
+        elif v.get("c") != TRANSLATION_CFG["fingerprints"].get(k.split(":", 1)[0]):
+            stale += 1
+    TRANSLATION_CFG["stale"], TRANSLATION_CFG["unlabelled"] = stale, unlabelled
+    TRANSLATION_CFG["entries"] = len(_translation_cache)
+
+
 def _load_translation_cache():
     global _translation_cache
     try:
@@ -5716,7 +5859,8 @@ def _load_translation_cache():
             loaded = json.load(f)
         if isinstance(loaded, dict):
             _translation_cache = {k: v for k, v in loaded.items()
-                                  if isinstance(k, str) and isinstance(v, str) and v}
+                                  if isinstance(k, str) and ((isinstance(v, str) and v)
+                                                             or isinstance(v, dict))}
             # A cached translation is a decision this site made in the past. If the site later
             # decides a word is wrong, the cache must not serve the old answer forever: entries
             # carrying a forbidden term are dropped and retranslated, so vocabulary.json governs
@@ -5728,14 +5872,22 @@ def _load_translation_cache():
                          for src, _to in pairs]
             if forbidden:
                 stale = [k for k, v in _translation_cache.items()
-                         if any(w in v for w in forbidden)]
+                         if any(w in (_cache_text(v) or "") for w in forbidden)]
                 for k in stale:
                     del _translation_cache[k]
                 if stale:
                     print(f"  ⚠ Translation cache: {len(stale)} "
                           f"{'entry' if len(stale) == 1 else 'entries'} dropped for carrying a term "
                           "this site forbids — retranslating")
-            print(f"♻\ufe0f Translation cache: {len(_translation_cache)} entries loaded")
+            _translation_cfg_survey()
+            extra = ""
+            if TRANSLATION_CFG["stale"]:
+                extra += (", %d made under a translation ask this site no longer has "
+                          "(--translations --stale-config re-asks them)" % TRANSLATION_CFG["stale"])
+            if TRANSLATION_CFG["unlabelled"]:
+                extra += (", %d written before decisions were labelled, so made under unknown rules"
+                          % TRANSLATION_CFG["unlabelled"])
+            print(f"♻️ Translation cache: {len(_translation_cache)} entries loaded{extra}")
     except FileNotFoundError:
         pass
     except Exception as e:
@@ -5758,6 +5910,106 @@ def _save_translation_cache():
         print(f"  ⚠ Could not save translation cache: {e}")
 
 
+def drop_translations(term=None, lang=None, stale_config=False, apply_changes=False, out_json=None):
+    """Forget the cached decisions matching a term, or a superseded translation ask.
+
+    Emptying the cache is not how a site changes its vocabulary: re-asking every sentence changes wording
+    nobody complained about. So the unit of repair is the term, and asking without `--drop` answers how
+    many entries a term would touch before anything is removed — which is also how an operator sees, in
+    advance, which published lines a new term list is about to change.
+    """
+    _load_translation_cache()
+    fps = ", ".join("%s=%s" % (l, TRANSLATION_CFG["fingerprints"][l])
+                    for l in sorted(TRANSLATION_CFG["fingerprints"]))
+
+    def _write_report(doomed_list, dropped=0):
+        """The same answer as one object. A question that answered only in prose left a settings page
+        with nothing to read, and `pt translations --json` with an empty stdout."""
+        if not out_json:
+            return
+        report = {"engine": SCRIPT_VERSION, "translationContract": TRANSLATION_CONTRACT,
+                  "entries": TRANSLATION_CFG["entries"], "staleConfig": TRANSLATION_CFG["stale"],
+                  "unlabelled": TRANSLATION_CFG["unlabelled"],
+                  "fingerprints": TRANSLATION_CFG["fingerprints"],
+                  "selection": {"term": term or "", "lang": lang or "",
+                                "staleConfig": bool(stale_config), "drop": bool(apply_changes)},
+                  "matched": len(doomed_list),
+                  "selected": [{"key": k, "lang": k.split(":", 1)[0], "source": k.split(":", 1)[1],
+                                "answer": _cache_text(_translation_cache[k]) or "",
+                                "label": (_translation_cache[k].get("c")
+                                          if isinstance(_translation_cache[k], dict) else None)}
+                               for k in doomed_list[:500]],
+                  "truncated": len(doomed_list) > 500, "dropped": dropped}
+        try:
+            where = os.path.dirname(os.path.abspath(out_json))
+            if where:
+                os.makedirs(where, exist_ok=True)
+            with open(out_json, "w", encoding="utf-8") as f:
+                json.dump(report, f, ensure_ascii=False, indent=1)
+        except OSError as exc:
+            print(f"  \u26a0 could not write the JSON report to {out_json}: {exc}")
+
+    if not term and not stale_config:
+        _write_report([])
+        print("%d cached translation decisions%s" % (TRANSLATION_CFG["entries"],
+              (" (" + fps + ")") if fps else ""))
+        if TRANSLATION_CFG["stale"] or TRANSLATION_CFG["unlabelled"]:
+            print("  %d made under an ask this site no longer has, %d written before decisions were labelled"
+                  % (TRANSLATION_CFG["stale"], TRANSLATION_CFG["unlabelled"]))
+        print("  nothing selected: give --term <word>, or --stale-config for the decisions made under an "
+              "ask this site no longer has")
+        return 0
+    needle = (term or "").lower()
+    doomed = []
+    for k, v in _translation_cache.items():
+        lg = k.split(":", 1)[0]
+        if lang and lg != lang:
+            continue
+        src, ans = k.split(":", 1)[1], _cache_text(v) or ""
+        if stale_config and not (isinstance(v, dict)
+                                 and v.get("c") == TRANSLATION_CFG["fingerprints"].get(lg)):
+            doomed.append(k)
+        elif needle and (needle in src.lower() or needle in ans.lower()):
+            doomed.append(k)
+    _write_report(doomed)          # every entry the selection names, read before any of them is dropped
+
+    scope = ("language " + lang) if lang else "every language"
+    unl = sum(1 for k in doomed if isinstance(_translation_cache[k], str))
+    print("%d of %d cached decisions match (%s%s%s)"
+          % (len(doomed), TRANSLATION_CFG["entries"], scope,
+             (", term %r" % term) if term else "", ", stale ask" if stale_config else ""))
+    if stale_config and unl:
+        print("  %d of them were written before decisions were labelled, so their rules are unknown and "
+              "re-asking them is the only way to find out" % unl)
+    if term and not doomed:
+        print("  note: the cache stores what a reader was shown, not the English line it came from, so "
+              "--term has to be asked in the language the term appeared in")
+    for k in doomed[:15]:
+        print("  [%s] %r -> %r" % (k.split(":", 1)[0], k.split(":", 1)[1][:58],
+                                   (_cache_text(_translation_cache[k]) or "")[:42]))
+    if len(doomed) > 15:
+        print("  ... %d more" % (len(doomed) - 15))
+    if not apply_changes:
+        print("  nothing removed: add --drop to remove these %d entries" % len(doomed))
+        return 0
+    for k in doomed:
+        del _translation_cache[k]
+    if doomed and out_json:
+        # re-stamp the report that was already written: these entries are leaving the cache, so
+        # rebuilding it here would look up keys that no longer exist.
+        try:
+            r = json.load(open(out_json, encoding="utf-8"))
+            r["dropped"] = len(doomed)
+            with open(out_json, "w", encoding="utf-8") as f:
+                json.dump(r, f, ensure_ascii=False, indent=1)
+        except (OSError, ValueError) as exc:
+            print(f"  ⚠ could not record the drop count in {out_json}: {exc}")
+    if doomed:
+        _save_translation_cache()
+        print("  dropped %d; the next run re-asks those lines with the rules it has now" % len(doomed))
+    return 0
+
+
 def _translate(text, lang):
     """One text into one target language, through the cache. The batch path is the normal one; this
     is what a line the batch got wrong falls back to, and what an ad-hoc text uses."""
@@ -5771,7 +6023,7 @@ def _translate(text, lang):
         {"role": "user", "content": prompt}
     ], max_tokens=500, timeout=60, raw_text=True)
     translated = result if isinstance(result, str) and result else text
-    _translation_cache[cache_key] = translated
+    _translation_cache[cache_key] = _cache_entry(translated, lang)
     return translated
 
 
@@ -5946,7 +6198,7 @@ def _batch_translate_langs(texts):
     out = {}
     todo = []
     for t in unique:
-        cached = {l: _translation_cache.get(_tcache_key(l, t)) for l in langs}
+        cached = {l: _cache_text(_translation_cache.get(_tcache_key(l, t))) for l in langs}
         if all(cached.values()):
             out[t] = _text_map(t, cached)
         else:
@@ -6030,7 +6282,7 @@ def _batch_translate_langs(texts):
                     _TRANSLATION_STATS["singleFallbacks"] += 1
                     clean = _translate(orig, l)
                 got[l] = clean
-                _translation_cache[_tcache_key(l, orig)] = clean
+                _translation_cache[_tcache_key(l, orig)] = _cache_entry(clean, l)
             out[orig] = _text_map(orig, got)
 
     return out
@@ -7370,6 +7622,9 @@ def main():
     parser.add_argument("--narrative", action="store_true", help="Force narrative rewrite")
     parser.add_argument("--categories", type=str, nargs="*", help="Inject custom categories")
     parser.add_argument("--skip-upload", action="store_true", help="Skip Cloudflare deploy")
+    parser.add_argument("--translations-out", metavar="FILE",
+                        help="with --translations: write the same answer as JSON, including every entry the "
+                             "selection names")
     parser.add_argument("--dry-run", action="store_true", help="Print output JSON")
     parser.add_argument("--fetch-only", action="store_true", help="Only fetch RSS, skip AI")
     parser.add_argument("--review-taxonomy", action="store_true", help="Propose taxonomy")
@@ -7383,6 +7638,17 @@ def main():
     parser.add_argument("--settings", action="store_true",
                       help="print who this site is, which knobs exist, which are set and what the "
                            "engine made of site.json; nothing is locked, asked or written")
+    parser.add_argument("--translations", action="store_true",
+                        help="ask the translation cache what it holds, or drop the entries matching a term; "
+                             "takes no lock, asks no model, runs no pipeline")
+    parser.add_argument("--term", metavar="WORD", help="with --translations: cached decisions whose source "
+                                                       "or answer contains this word")
+    parser.add_argument("--lang", metavar="CODE", help="with --translations: one published language only")
+    parser.add_argument("--stale-config", action="store_true",
+                        help="with --translations: the decisions made under an ask this site no longer has")
+    parser.add_argument("--drop", action="store_true",
+                        help="with --translations: actually remove what matched. Without it nothing is "
+                             "removed, so a term can be asked about before it is acted on")
     parser.add_argument("--settings-out", metavar="FILE",
                       help="where to write the settings report as JSON, so a settings page can read it "
                            "without untangling the run's own preamble from stdout")
@@ -7416,6 +7682,12 @@ def main():
 
     if args.corpus_status:
         sys.exit(cmd_corpus_status())
+
+    if args.translations:
+        # A question about one cache file: like --settings and --status it takes no site lock, opens no
+        # corpus and never joins the endpoint queue.
+        sys.exit(drop_translations(term=args.term, lang=args.lang, stale_config=args.stale_config,
+                                   apply_changes=args.drop, out_json=args.translations_out))
 
     if args.settings:
         sys.exit(cmd_settings(args.settings_out))
@@ -7823,7 +8095,11 @@ def main():
         "feeds": {"total": _FETCH_STATS.get("feeds", 0), "failing": _FEED_ERRORS[:20]},
         "narratives": dict(_NARRATIVE_STATS),
         "phases": dict(_PHASE_STATS),
-        "translation": dict(_TRANSLATION_STATS),
+        "translation": dict(list(_TRANSLATION_STATS.items()) + [
+            ("cacheEntries", TRANSLATION_CFG["entries"]),
+            ("cacheStaleConfig", TRANSLATION_CFG["stale"]),
+            ("cacheUnlabelled", TRANSLATION_CFG["unlabelled"]),
+            ("translationContract", TRANSLATION_CONTRACT)]),
         "archive": {**{k: v for k, v in _ARCHIVE_MERGE.items()}, **_ARCHIVE_PUBLISH},
         "frames": _frame_stats(data),
         "corpus": _corpus_health(),

@@ -44,6 +44,8 @@ CHECKS = [
     ("check-ai-transport", [PY, "tools/check-ai-transport.py"], "offline"),
     ("check-wizard", [PY, "tools/check-wizard.py"], "offline"),
     ("check-tuning", [PY, "tools/check-tuning.py"], "offline"),
+    ("check-fetch-identity", [PY, "tools/check-fetch-identity.py"], "offline"),
+    ("check-translation-cache", [PY, "tools/check-translation-cache.py"], "offline"),
     ("check-admin", [PY, "tools/check-admin.py"], "offline"),
     ("test-functions", ["node", "tools/test-functions.mjs"], "offline"),
     ("py-compile", [PY, "-m", "py_compile", "ai-analyze-prod.py"], "offline"),

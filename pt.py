@@ -1992,6 +1992,51 @@ def cmd_settings(args):
     return subprocess.call(argv, env=env)
 
 
+def cmd_translations(args):
+    """`pt translations` — what the translation cache remembers, and which decisions to forget.
+
+    The engine owns the cache and the answers about it, so this command adds no arithmetic of its own: it
+    points the pipeline at the right site directory and passes the selection through. Asking is the default;
+    removal needs `--drop`, because a cache entry is a published sentence's past and dropping thousands of
+    them re-writes a site's voice.
+    """
+    site = resolve_site(args)
+    env = dict(os.environ)
+    if site["layout"].startswith("sites/"):
+        env["PT_SITE_DIR"] = site["dir"]
+        print(f"site directory: {os.path.relpath(site['dir'], ROOT)} \u2014 the cache read is the one in "
+              "that directory")
+        sys.stdout.flush()
+    argv = [sys.executable, os.path.join(ROOT, "ai-analyze-prod.py"), "--translations"]
+    if args.term:
+        argv += ["--term", args.term]
+    if args.lang:
+        argv += ["--lang", args.lang]
+    if args.stale_config:
+        argv.append("--stale-config")
+    if args.drop:
+        argv.append("--drop")
+    if getattr(args, "json", False):
+        # --json keeps stdout pure JSON, so the engine's prose sentences go to the terminal and the object
+        # is streamed here — the same arrangement `pt settings` uses.
+        fd, out = tempfile.mkstemp(prefix="pt-translations-", suffix=".json")
+        os.close(fd)
+        argv += ["--translations-out", out]
+        try:
+            rc = subprocess.call(argv, env=env)
+            if os.path.exists(out):
+                sys.stdout.write(io.open(out, encoding="utf-8").read())
+            else:
+                print("the engine wrote no report; its own sentences above say why")
+        finally:
+            try:
+                os.remove(out)
+            except OSError:
+                pass
+        return rc
+    return subprocess.call(argv, env=env)
+
+
 def cmd_publish(args):
     """Report what a publish would write. The write itself belongs to the pipeline: it holds the
     lock, snapshots the previous payload and writes health last."""
@@ -2094,6 +2139,18 @@ def main():
     p.add_argument("--site")
     p.add_argument("--verbose", action="store_true",
                    help="with --json, keep the engine's own sentences as well as the report")
+    p = sub.add_parser("translations",
+                       help="what the translation cache remembers, and which of those decisions to forget",
+                       parents=[common])
+    p.add_argument("--site")
+    p.add_argument("--term", metavar="WORD",
+                   help="the cached decisions whose source or answer contains this word, in the language "
+                        "the reader was shown it in")
+    p.add_argument("--lang", metavar="CODE", help="one published language only")
+    p.add_argument("--stale-config", action="store_true",
+                   help="the decisions made under a translation ask this site no longer has")
+    p.add_argument("--drop", action="store_true",
+                   help="remove what matched; without it nothing is removed")
     p = sub.add_parser("publish", help="what a publish would write")
     p.add_argument("--site")
     p.add_argument("--dry-run", action="store_true", default=True)
@@ -2101,6 +2158,7 @@ def main():
     return {"sites": cmd_sites, "doctor": cmd_doctor, "check": cmd_check, "new": cmd_new,
             "wizard": cmd_wizard,
             "build": cmd_build, "serve": cmd_serve, "run": cmd_run, "settings": cmd_settings,
+            "translations": cmd_translations,
             "publish": cmd_publish}[args.cmd](args)
 if __name__ == "__main__":
     sys.exit(main())

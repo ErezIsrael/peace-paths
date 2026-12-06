@@ -155,6 +155,29 @@ def main():
            "--settings" in src and "SITE_FIELDS" not in src and "TUNABLES" not in src,
            "pt.py mentions the engine's tables" if "TUNABLES" in src else "")
 
+        print("\nthe translation cache has a door, and asking it is not running the pipeline")
+        tr = run("translations", "--site", SLUG)
+        ok("pt translations answers what the cache remembers for the site that was named",
+           "cached translation decisions" in tr.stdout,
+           " ".join([l for l in tr.stdout.splitlines() if "cached translation" in l][:1]) or tr.stdout[-120:])
+        tj = run("translations", "--site", SLUG, "--json")
+        obj = {}
+        try:
+            obj = json.loads(tj.stdout[tj.stdout.index("{"):])
+        except ValueError:
+            pass
+        ok("and --json stays parseable, carrying the counts rather than prose to re-read",
+           {"entries", "staleConfig", "unlabelled", "fingerprints"} <= set(obj),
+           ",".join(sorted(obj)) if obj else tj.stdout[-160:])
+        ok("asking about the cache left no runtime directory beside the fixture site",
+           not os.path.exists(os.path.join(ROOT, "sites", SLUG, ".state")),
+           "no .state" if not os.path.exists(os.path.join(ROOT, "sites", SLUG, ".state"))
+           else "the question created " + os.path.join("sites", SLUG, ".state"))
+        ok("pt keeps no cache arithmetic of its own: it points the engine at a directory and passes the "
+           "selection through",
+           "--translations" in src and "translation-cache" not in src and "sha1" not in src,
+           "pt.py reads the cache file itself" if "translation-cache" in src else "no cache logic in the door")
+
         print("\nthe version key a scaffolded site arrives with is a key the engine reads")
 
         def settings_of(site_obj):

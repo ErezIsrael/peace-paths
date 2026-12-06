@@ -289,3 +289,89 @@ implied.
   already carries the engine; it refuses if an engine file genuinely differs, because the pin would then
   misdescribe the code beside it. `--take-engine` is the deliberate way through, keeping the site's copy as
   `<file>.site-old`. Enforced: `tools/check-vendor.py`.
+
+
+## Identity on the wire, and a translation cache that remembers its rules (2026-12-06)
+
+- **A site introduces itself to feeds by its own name.** The default user-agent is built from `site.json`
+  (`slug`, `base_url`) and the engine version; `fetch_user_agent` replaces it whole. The engine source holds
+  no site name and no ancestor product in any string that could reach the wire — `PeaceMeter` survives only
+  in the comment that explains what it used to be. Measured first, over all 72 feeds from the update server:
+  the name changes nothing about what answers, and five feeds refuse this machine for every user-agent
+  including a browser's, while `health.json` calls them healthy because the corpus's conditional GET answers
+  `304`. Measured after: `tools/check-fetch-identity.py` catches the string off a socket, so the row is about
+  the request the pipeline sends.
+- **A cached translation is a decision, and it says what it was decided under.** Each entry carries a
+  fingerprint of that language's translation ask; `health.json → translation` publishes
+  `cacheEntries/cacheStaleConfig/cacheUnlabelled/translationContract`. A superseded entry is kept and counted,
+  never silently evicted — changing a site's voice is an editorial act, and the operator does it
+  (`pt translations --term … --drop`, `--stale-config`). An entry written before labels existed is served and
+  reported as unknown rather than rewritten as if it were current. Asking must not create runtime directories.
+
+- **A deployment names the ref its update machine stands on.** `DEPLOY_REF` in a site repository names a tag
+  (`deploy/<engine-tag>`), the vendor tool writes it with every pin and prints the command that makes it real,
+  and `tools/check-pin.py` refuses while it names a tag that does not exist, is not on the remote, or points at
+  a commit carrying a different pin. A branch tip is not a deployment: this repository's deployment once ran a
+  day behind the pin its own working tree recorded, because the bump was committed locally and never pushed,
+  and *both* batteries were green — each on its own tree, neither wrong about what it was reading.
+- **A check that asks the engine for an answer reads a file, not its stdout.** Importing `ai-analyze-prod.py`
+  replaces `sys.stdout` with a fresh `TextIOWrapper` when the inherited encoding is not UTF-8 (line 91), so a
+  child that was asked to `print` its answer can return rc=0 with no output at all: a failing row that measured
+  nothing but plumbing (measured with `check-fetch-identity.py` under `run-checks.py`, where the same check
+  passed standalone). And any check reading a pipeline child's pipes must say `encoding="utf-8"`: the engine
+  prints Hebrew and Arabic, and the Windows default codepage raises `UnicodeDecodeError` in the parent while it
+  reads the answer.
+
+## Rules that were written in a deployment's instruction file (lifted out on 2026-12-06)
+
+Six rules about how the pipeline judges content were recorded only in the Peace Paths repository's
+`AGENTS.md` — a place a site should not have to keep, and a place the engine's own checks would not
+notice them. They move here, with their measurements intact, and a site receives them as pinned prose.
+Each one is enforced by a check that runs in every site:
+
+- **Event resolution:** similarity is IDF-weighted over title+snippet inside a solution bucket,
+  threshold 0.52, entity-gated, with a headline-subset rule. Judge any change with
+  `python tools/check-clustering.py --fixture tests/fixtures/articles-2026-11-27.json` — it prints
+  the old rule's merge groups next to the new rule's. 0.45 already merges different events that
+  merely share a topic.
+
+- **The classifier must not see a tracker's own recent headlines.** `_make_classifier_prompt(cat_map)`
+  is called without `solution_contexts` in `main()`. Injecting them made a mislabelled bucket recruit
+  more of the same (measured: the Costa Rica/Albanese saga reproduced 8/8). Phase and narrative
+  prompts may still use context.
+
+- **Snippets are prose, never markup.** `_extract_text` unescapes (twice — some feeds double-escape),
+  strips tags and drops URL debris. Google News escapes its anchor markup inside CDATA and BeautifulSoup
+  unescapes it, so `get_text()` handed back a `<a href="https://news.google.com/rss/articles/CBMi…">`
+  blob: 34 of 130 archived rows had that as their snippet, it was the classifier's `[SNIPPET]` for all
+  eight Google News feeds, and it invented fake entities for the resolution entity gate. New rows are
+  clean at ingest; `_fix_event_snippet` repairs memory rows at publish. Do not let a snippet field
+  contain tags or links — the link lives in `link`.
+
+- **A milestone must reference an eligible event.** `milestoneUpdates` items carry
+  `"index"`, the 1-based number in `EVENTS_TEXT`; `_add_milestones` discards anything whose
+  index is missing/zero/negative/non-numeric/out-of-range or points at a `[context]` event.
+  Deduping the timeline needs the same two gates as archive resolution: a title rule for verbatim
+  repeats, plus the paraphrase rule **with an entity gate and a 36 h window** — without entities,
+  "Israel and Kazakhstan signed a double taxation agreement" and "Saudi Arabia and Syria signed a
+  defense cooperation agreement" score 0.63 on words alone; without the window, two separate
+  escalations four days apart merge.
+  Wording-only rules were measured to fail (2.7.1: 0 milestones proposed, 54 legacy day
+  reports untouched). Keep the prompt structure line in `prompts.json` and `_DEFAULT_PROMPTS`
+  in step with the gate, and never index `featured[...]` with a raw user-supplied integer —
+  `featured[-1]` is a silent false accept.
+
+- **Milestone dedupe gates on the number of shared actors.** `MILESTONE_SHARED_ENTITIES = 3` with
+  `MILESTONE_SIM_THRESHOLD = 0.20` and the 36 h window: it folds two proposals of the Gaza
+  stabilisation-force decision (0.269, 4 shared actors) and keeps "Saudi Arabia and Syria signed a
+  defense cooperation agreement" apart from "The Turkish Parliament approved the joint defense pact
+  with Saudi Arabia and Pakistan" (0.204, only saudi/arabia shared). Entities normalise the
+  possessive, or "Israel's" and "Israel" share nothing. Cases live in
+  `tools/check-archive-dedupe.py` → *milestone memory pairs*. Changing either number means running
+  that section.
+
+- **One development, one pick.** `_distinct_key_events` plus the selection prompt's rule that
+  several rows may be the same decision phrased by different outlets: the Gaza tracker's five picks
+  were five outlets' versions of one cabinet decision; the card now shows two, plus two developments
+  it had not shown. `keyEventDupes` counts the folds. Lexical similarity alone cannot do this — the
+  six live phrasings score 0.22-0.51 against each other.
