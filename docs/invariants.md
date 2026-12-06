@@ -308,7 +308,17 @@ implied.
   (`pt translations --term … --drop`, `--stale-config`). An entry written before labels existed is served and
   reported as unknown rather than rewritten as if it were current. Asking must not create runtime directories.
 
-- **A deployment names the ref its update machine stands on.** `DEPLOY_REF` in a site repository names a tag
+- **A deployment names the ref its update machine stands on.** `DEPLOY_REF` in a site repository names a tag  like `deploy/v0.9.36`; `check-pin` fails while it names a tag that does not exist, is not on the remote,
+  or points at a commit carrying a different pin. The point is that production moves when the *ref* moves, not
+  when somebody remembers to push: measured, a bump committed locally and never pushed simply never arrived,
+  and both machines' batteries stayed green because each was reading its own tree.
+- **An update machine selects a tag, not a branch, and reads nothing from its own working tree to do it.**
+  The newest `deploy/*` tag by version order is what it checks out; `DEPLOY_REF` is what the checked-out tree
+  declares, and `check-pin` proves tree, pin and tag agree. Reading `DEPLOY_REF` from the tree to decide what
+  to check out cannot work the first time it is introduced: measured, that version printed `grep: DEPLOY_REF:
+  No such file or directory` and `fatal: empty string is not a valid pathspec`, and would have run on whatever
+  the machine already had. A detached HEAD on an update machine is by design; the unpushed-commits row skips
+  there and says why, because on a working machine the same state means a bump that was never committed.
   (`deploy/<engine-tag>`), the vendor tool writes it with every pin and prints the command that makes it real,
   and `tools/check-pin.py` refuses while it names a tag that does not exist, is not on the remote, or points at
   a commit carrying a different pin. A branch tip is not a deployment: this repository's deployment once ran a
