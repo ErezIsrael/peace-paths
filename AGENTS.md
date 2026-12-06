@@ -445,7 +445,14 @@ decides.
    errors) and the `X-Peace-Paths-Data` header on `/data.json` (`kv` | `snapshot` | `none`). Upload
    `data.json` to KV if the payload itself is missing — the pipeline snapshots the old one automatically.
 2. **AI failing?** Verify `LLAMA_CPP_URL` in `.env` → reachable llama.cpp server.
-3. **Wrong translations?** The translation ask is local config: `prompts.json → translation.system`,
+3. **Wrong word in a published sentence?** The word may be right and the *memory* of it wrong:
+   `.state/translation-cache.json` keeps every past rendering, and each entry now says which translation ask
+   produced it. Ask before changing anything: `pt translations` (counts), `pt translations --term <word>`
+   (what would change — ask in the language the reader saw the word in), `--drop` to forget exactly those,
+   `--stale-config` for decisions made under an ask this site no longer has. `health.json → translation`
+   publishes `cacheStaleConfig` / `cacheUnlabelled`. Nothing is evicted by itself: a reworded prompt must not
+   silently re-word the site.
+4. **Wrong translations?** The translation ask is local config: `prompts.json → translation.system`,
    `.rules` (how a sentence must read, including the calques this site forbids), `.he_glossary`,
    `.ar_glossary`; an optional `.user` replaces the whole ask. The engine's fallback keeps generic
    style rules and **no** term list — measured over 25 published lines, the fallback returned 4
