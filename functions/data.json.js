@@ -46,16 +46,24 @@ function unusable(value) {
   return false;
 }
 
-// One answer, two header names. `X-Papertrail-Data` is the name CONTRACT.md declares and the
-// engine's own; `X-Peace-Paths-Data` is the name this engine grew up with, which the frontend of
-// every site already reads and any external monitor may act on. Every answer sends both, so a
-// site can move to the new name whenever it wants: a rename that changes one side at a time is a
-// rename that breaks the page in between. The old name is dropped only once no site's frontend
-// asks for it — and a site's frontend is its own file, so that day arrives per site, not per engine.
-const DATA_SIGNAL = (source) => ({
-  "X-Papertrail-Data": source,
-  "X-Peace-Paths-Data": source,
-});
+// Which names one answer is published under. `X-Papertrail-Data` is the name CONTRACT.md declares and the
+// engine's own; `X-Peace-Paths-Data` is the name this engine grew up with, which older frontends and any
+// external monitor may still act on. It is now sent only when the payload being served asks for it
+// (`site.json -> legacy_data_header`, carried as `meta.legacyDataHeader`), because "someone here still reads
+// the old name" is a fact about one site and its monitors, not about the engine — and a header nobody reads is
+// a promise the engine keeps making forever.
+//
+// A rename that changes one side at a time breaks the page in between, so the switch travels *with the
+// payload*: turning it off takes effect at the next publish, and turning it back on needs no redeploy of
+// anything. Reading one flag out of a payload this size by parsing it at the edge is not free, and the
+// pipeline writes the payload itself, so this is a shape probe. A payload with no such key at all came from an
+// engine that sent both names, so it keeps getting both.
+const asksForLegacyName = (text) =>
+  !text || !/"legacyDataHeader"\s*:/.test(text) || /"legacyDataHeader"\s*:\s*true/.test(text);
+
+const DATA_SIGNAL = (source, legacy = true) => (legacy
+  ? { "X-Papertrail-Data": source, "X-Peace-Paths-Data": source }
+  : { "X-Papertrail-Data": source });
 
 export async function onRequest(context) {
   // The KV binding is named per deployment (`peace_data` on this site, `site_data` in the engine
@@ -64,7 +72,9 @@ export async function onRequest(context) {
   if (!kv) {
     return new Response("Data not available", {
       status: 503,
-      headers: { "Cache-Control": "no-store", ...DATA_SIGNAL("none") },
+      // No payload, so no way to know the site's choice: answer under both names. A monitor watching the
+      // old one should still see the failure rather than a 503 that looks like a different deployment.
+      headers: { "Cache-Control": "no-store", ...DATA_SIGNAL("none", true) },
     });
   }
   let body = await kv.get("data.json", { cacheTtl: 60 });
@@ -75,14 +85,16 @@ export async function onRequest(context) {
     if (unusable(snapshot)) {
       return new Response("Data not available", {
         status: 503,
-        headers: { "Cache-Control": "no-store", ...DATA_SIGNAL("none") },
+        headers: { "Cache-Control": "no-store", ...DATA_SIGNAL("none", true) },
       });
     }
     body = snapshot;
     source = "snapshot";
   }
 
-  const headers = { ...JSON_HEADERS, ...DATA_SIGNAL(source) };
+  // The choice belongs to the payload actually being served: a snapshot answer carries the choice that was
+  // in force when that snapshot was published.
+  const headers = { ...JSON_HEADERS, ...DATA_SIGNAL(source, asksForLegacyName(body)) };
   if (source === "snapshot") {
     // A rescue answer must not sit in any cache while the primary is being fixed, and
     // Warning: 110 tells a honest cache (and the frontend) the content is stale.

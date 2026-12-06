@@ -96,13 +96,21 @@ change here is a rename protocol, not a refactor (see `docs/invariants.md`).
 | key / route | contents |
 |---|---|
 | `data.json` (KV) | the publish view: `meta` (site identity, from `site.json`), trackers with counts/`signalCounts`/`sourceMix`/`sharedWith`, inline recent events, `eventsFiles`, `recentEventsTotal` |
-| `data.json.prev` (KV) | the last good publish — the fallback `functions/data.json.js` answers with, and says it did (`X-Papertrail-Data: snapshot`, sent beside the older
-  `X-Peace-Paths-Data` name every existing reader already acts on — both names on every answer, so a
-  site moves to the new one when it likes and never in the middle of a rename) |
+| `data.json.prev` (KV) | the last good publish — the fallback `functions/data.json.js` answers with, and says it did (`X-Papertrail-Data: snapshot`) |
 | `events/<id>.json` (KV) | one tracker's history: `events` (capped by `archive_publish_rows`, carrying `shown` and the true `total`), `milestones`, `weeklyHistory` |
 | `health.json` (KV) | the run's own report: counts, feed failures, narrative/phase/translation/archive stats, `staleAfterHours`, `warnings`. **Written last, always.** |
 | `/s/<id>` | server-rendered history page: title, OG, canonical, `hreflang`, JSON-LD — all from payload `meta` |
 | `/sitemap.xml` | built from `meta.baseUrl` and `meta.languages` |
+
+**The header saying where the data came from.** `X-Papertrail-Data: kv | snapshot | none` is the declared
+name, on every answer a payload makes. `X-Peace-Paths-Data` is the name this engine's first deployments used,
+and it is sent beside the declared one only while the payload being served asks for it — `site.json →
+legacy_data_header`, published as `meta.legacyDataHeader` — because "someone here still acts on the old name"
+is a fact about one site and its monitors, not about the engine. A payload that predates the switch carries no
+such key and keeps both names, so a Functions deploy never has to land in the same second as a pipeline
+deploy. Where there is no payload to read the choice from (a 503 with nothing published), both names are sent:
+a monitor on either one should see the outage. A frontend reads the declared name first and falls back to the
+older one.
 
 Publish order is fixed: **snapshot → event archives → `data.json` → `health.json`.** A page that
 admits it is stale beats a blank one.

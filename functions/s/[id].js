@@ -469,6 +469,9 @@ export async function onRequest(context) {
     return new Response("<!doctype html><title>503</title><p>no data published yet</p>", {
       status: 503,
       headers: { ...HTML_HEADERS, "Cache-Control": "no-store",
+        // Both names, because there is no payload here to read the site's choice from — the same rule
+        // functions/data.json.js applies to its 503. A page that cannot be rendered should fail under every
+        // name a reader may be watching.
         "X-Papertrail-Data": "none", "X-Peace-Paths-Data": "none" },
     });
   }

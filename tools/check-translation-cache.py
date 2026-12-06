@@ -254,6 +254,45 @@ def main():
     ok("a JSON report of a question says nothing was dropped",
        rep.get("dropped") == 0, f"dropped={rep.get('dropped')}")
 
+    # 5c. a decision written before entries carried a label is neither current nor superseded, so it needs a
+    #     selection of its own. Measured on the live deployment the day labels were introduced: 4486 decisions,
+    #     4448 of them unlabelled, and `--stale-config` named none of them — a decision with no recorded rules
+    #     can never fail a comparison against today's rules, so unknown provenance was simply unaddressable.
+    before_raw = io.open(cache_file(d), "rb").read()
+    tot_u, stale_u, unl_u = counts(ask(d))
+    got_unl = matched(ask(d, "--unlabelled"))[0]
+    ok("--unlabelled selects the decisions whose rules were never recorded, which --stale-config cannot name",
+       unl_u >= 1 and got_unl == unl_u,
+       f"{unl_u} reported unlabelled, {got_unl} selected"
+       if unl_u else "no unlabelled entry in the fixture, so this row would prove nothing")
+    ok("and asking for them removes nothing: the cache file is untouched until --drop",
+       io.open(cache_file(d), "rb").read() == before_raw,
+       f"{len(before_raw)} bytes, identical before and after the question")
+    jout2 = os.path.join(d, "unlabelled-report.json")
+    envu = dict(os.environ, PT_SITE_DIR=d, PT_DOTENV="off", PT_CORPUS=os.path.join(d, "corpus.sqlite"),
+                PT_ENDPOINT_LOCK_DIR=os.path.join(d, "endpoint"))
+    pu2 = subprocess.run([sys.executable, "-X", "utf8", PIPE, "--translations", "--unlabelled", "--drop",
+                          "--translations-out", jout2], cwd=ROOT, capture_output=True,
+                         text=True, encoding="utf-8", errors="replace", timeout=300, env=envu)
+    rep2 = {}
+    try:
+        rep2 = json.load(io.open(jout2, encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        rep2 = {"error": str(e), "stdout": (pu2.stdout or "")[-200:]}
+    after_tot, after_stale, after_unl = counts(ask(d))
+    ok("--unlabelled --drop removes exactly those decisions and leaves the ones whose rules are known",
+       rep2.get("dropped") == unl_u and after_unl == 0 and after_tot == tot_u - unl_u
+       and after_stale == stale_u,
+       f"dropped={rep2.get('dropped')} of {unl_u} unlabelled; cache {tot_u} -> {after_tot}, "
+       f"unlabelled {unl_u} -> {after_unl}, superseded {stale_u} -> {after_stale}"
+       if rep2.get("dropped") is not None else str(rep2))
+    ok("and the report names the selection it made, with no label on an entry that never had one",
+       (rep2.get("selection") or {}).get("unlabelled") is True
+       and bool(rep2.get("selected"))
+       and all(e.get("label") is None for e in (rep2.get("selected") or [])),
+       f"selection={rep2.get('selection')} labels="
+       f"{sorted({str(e.get('label')) for e in (rep2.get('selected') or [])})}")
+
     # 6. an unlabelled entry is still served: reporting unknown rules must not cost the site its memory.
     d2 = new_site("legacy")
     legacy = "\u05ea\u05e9\u05e2\u05d5\u05dd \u05e9\u05d2\u05d9\u05d8"

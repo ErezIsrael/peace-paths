@@ -305,6 +305,50 @@ def main():
     ok("a knob can be put back to the engine's default from the page",
        "function resetKnob" in html and "k.default" in html)
 
+    # ── B2. the identity page renders each field as the engine says it is ──────────────
+    print("\nB2. a field the engine calls a decision is offered as a decision, not as a sentence")
+    fields = {}
+    try:
+        rep0 = ds._settings_report()
+        fields = rep0.get("fields") or {}
+    except Exception as e:                                          # noqa: BLE001
+        ok("the settings report the page renders from can be read at all", False, f"{type(e).__name__}: {e}")
+    bool_fields = sorted(k for k, v in fields.items()
+                         if isinstance(v, dict) and v.get("kind") == "bool")
+    ok("the engine declares fields whose value is a yes or a no, so this section has something to measure",
+       bool_fields, f"{len(fields)} fields read from the engine, kinds: "
+       f"{sorted({v.get('kind') for v in fields.values() if isinstance(v, dict)})}")
+    ri = html.index("function renderIdentity()")
+    renderer = html[ri:html.index("function gfield(", ri)]
+    far = 10 ** 9
+    has_bool = "spec.kind === 'bool'" in renderer
+    bool_at = renderer.index("spec.kind === 'bool'") if has_bool else far
+    else_at = renderer.index("} else {") if "} else {" in renderer else far
+    ok("the renderer answers a bool field with a control of its own, before anything falls through to a "
+       "text box",
+       has_bool and bool_at < else_at,
+       f"the bool branch sits {bool_at} chars into the renderer, ahead of the text-box fallback at "
+       f"{else_at}" if has_bool else
+       "no branch for a decision field, so a yes/no becomes a string the engine will refuse")
+    body = (html.split("function setFieldBool", 1)[1].split("}", 1)[0]
+            if "function setFieldBool" in html else "")
+    ok("and that control writes a boolean and keeps the key: the only thing the engine accepts, and the "
+       "only way an operator can see a switch they turned off",
+       "setFieldBool(" in renderer and "EDIT[key] = !!on" in body and "delete EDIT[key]" not in body,
+       " ".join(body.split())[:140] if body else "no setFieldBool control to read")
+    ok("the page holds no list of which fields are decisions of its own — it renders the engine's kind",
+       not any(k in renderer for k in bool_fields),
+       f"the renderer names {sorted({k for k in bool_fields if k in renderer})} directly; the engine "
+       "already says which kind each field is" if any(k in renderer for k in bool_fields)
+       else f"{len(bool_fields)} decision fields rendered by kind: {', '.join(bool_fields)}")
+    ok("what the engine refuses is reported through the same door the page writes through, so a wrong "
+       "control cannot pass quietly",
+       '"refused": True' in io.open(os.path.join(ROOT, "test", "dev-serve.py"),
+                                    encoding="utf-8", errors="replace").read()
+       and "_validate_proposal" in io.open(os.path.join(ROOT, "test", "dev-serve.py"),
+                                           encoding="utf-8", errors="replace").read(),
+       "the panel's write asks the engine before it writes")
+
     # ── C. what a schedule write may touch ─────────────────────────────────────────────
     print("\nC. the schedule write is surgery on the unit file, not a rewrite of it")
     new = ds._retime_unit(FAST_TIMER, ["*-*-* 8,14,20:00:00"], "5min", False)
@@ -432,6 +476,27 @@ def main():
         ok("a refused proposal left the file exactly as it was",
            json.loads(io.open(os.path.join(tmp, "site.json"), encoding="utf-8").read())
            .get("tuning") is None)
+        r = ds._write_settings({"site": {"slug": "admin-check", "name": {"en": "Admin check"},
+                                         "base_url": "https://admin-check.pages.dev", "languages": ["en"],
+                                         "default_language": "en", "legacy_data_header": True}})
+        ok("a decision written through the panel's own door lands as a decision: the engine then reports "
+           "the older header name as asked for",
+           r.get("written") is True and (ds._settings_report().get("dataSignal") or {}).get("legacyRequested")
+           is True, json.dumps(r)[:180])
+        r = ds._write_settings({"site": {"slug": "admin-check", "name": {"en": "Admin check"},
+                                         "base_url": "https://admin-check.pages.dev", "languages": ["en"],
+                                         "default_language": "en", "legacy_data_header": False}})
+        sig_off = ds._settings_report().get("dataSignal") or {}
+        ok("and switched back off it is reported off, with nothing answering under the older name",
+           r.get("written") is True and sig_off.get("legacyRequested") is False
+           and sig_off.get("legacy") is None, json.dumps(sig_off)[:180])
+        r = ds._write_settings({"site": {"slug": "admin-check", "name": {"en": "Admin check"},
+                                         "base_url": "https://admin-check.pages.dev", "languages": ["en"],
+                                         "default_language": "en", "legacy_data_header": "false"}})
+        ok("a string standing in for that decision is refused before the file is touched, which is how a "
+           "wrong control would surface",
+           r.get("refused") is True and any("legacy_data_header" in v for v in r.get("verdicts") or []),
+           json.dumps(r.get("verdicts") or r)[:220])
         r = ds._write_settings({"site": {"slug": "admin-check", "name": {"en": "Admin check"},
                                          "base_url": "https://admin-check.pages.dev", "languages": ["en"],
                                          "default_language": "en", "tuning": {"not_a_knob": 4}}})

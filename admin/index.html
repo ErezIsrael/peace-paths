@@ -1822,6 +1822,14 @@ function renderIdentity() {
       rows += gfield(key, spec, `<select style="${GINPUT}" onchange="setFieldValue('${key}',this.value)">
                    ${(site.languages || []).map(l => `<option ${val === l ? 'selected' : ''}>${gesc(l)}</option>`).join('')}
                  </select>`);
+    } else if (spec.kind === 'bool') {
+      // A checkbox writing a real boolean. The engine reports a string standing in for `false` and treats
+      // it as off, so a text box here would be a control that writes something the engine refuses.
+      rows += gfield(key, spec, `<label style="display:flex;gap:8px;align-items:center;font-size:11px">
+                   <input type="checkbox" ${val === true ? 'checked' : ''}
+                          onchange="setFieldBool('${key}',this.checked)">
+                   <span>${val === true ? 'on' : 'off'}</span>
+                 </label>`);
     } else {
       rows += gfield(key, spec, `<input style="${GINPUT};width:70%" value="${gesc(val == null ? '' : val)}"
                    oninput="setFieldValue('${key}',this.value)">`);
@@ -1846,6 +1854,12 @@ function gfield(key, spec, control) {
 
 function setFieldValue(key, value) {
   if (value === '' ) delete EDIT[key]; else EDIT[key] = value;
+  markDirty(true);
+}
+function setFieldBool(key, on) {
+  // Written as a boolean and kept in the file even when off: an operator who turned a switch off should be
+  // able to see that they did, rather than a missing key that reads the same as never having looked.
+  EDIT[key] = !!on;
   markDirty(true);
 }
 function setFieldLang(key, lang, value) {

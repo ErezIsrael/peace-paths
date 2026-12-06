@@ -1476,6 +1476,12 @@ SITE_FIELDS = {
                      "note": "advanced: replaces the whole footer link list instead of adding one link. "
                              "Rows are {label_key|label, url, id?, target?}. Edited as JSON, because "
                              "half a list means the site loses the links it did not repeat."},
+    "legacy_data_header": {"kind": "bool", "read_by": ["pipeline", "functions"],
+                           "note": "send the response header this engine's first deployments named "
+                                   "(X-Peace-Paths-Data) beside the one CONTRACT.md declares "
+                                   "(X-Papertrail-Data). Off unless a site asks: the old name is kept only "
+                                   "while some reader of that site still acts on it, and a payload decides "
+                                   "this per publish so an operator can turn it back on without a redeploy."},
     "fetch_user_agent": {"kind": "text", "read_by": ["pipeline"],
                          "note": "who a feed sees when this site asks for it. By default the site's own "
                                  "slug, the engine version and its address, so a publisher reading their "
@@ -1506,7 +1512,8 @@ def load_site():
         print(f"  ⚠ {SITE_FILE} not found — the site publishes with no name of its own. "
               "Copy site.example.json to site.json and edit it.")
         _SITE = {"slug": "", "name": {}, "tagline": {}, "base_url": "",
-                 "languages": [WORK_LANG], "default_language": "", "fetch_user_agent": ""}
+                 "languages": [WORK_LANG], "default_language": "", "fetch_user_agent": "",
+                 "legacy_data_header": False}
         return _SITE
     with open(SITE_FILE, "r", encoding="utf-8") as f:
         raw = json.load(f)
@@ -1531,10 +1538,20 @@ def load_site():
             SITE_SCHEMA_SEEN = ver
 
     site = {"slug": "", "name": {}, "tagline": {}, "base_url": "", "language_names": {},
-            "languages": [], "default_language": "", "fetch_user_agent": ""}
+            "languages": [], "default_language": "", "fetch_user_agent": "",
+            "legacy_data_header": False}
     for key in ("slug", "base_url", "default_language"):
         if isinstance(raw.get(key), str):
             site[key] = raw[key].strip()
+    # A wire-compat switch, so it is read as a decision rather than a string that happens to say "false".
+    # `false` as a JSON string would otherwise turn the old header back on for a site that meant to drop it.
+    if raw.get("legacy_data_header") is None:
+        site["legacy_data_header"] = False
+    elif isinstance(raw.get("legacy_data_header"), bool):
+        site["legacy_data_header"] = raw["legacy_data_header"]
+    else:
+        print("  \u26a0 site.json legacy_data_header is not true or false \u2014 treated as false, so only "
+              "the header CONTRACT.md declares is sent. Write true or false, not a string or a number.")
     # Who a feed sees. Empty means the default built from the slug, which is why it is not required.
     if isinstance(raw.get("fetch_user_agent"), str):
         site["fetch_user_agent"] = raw["fetch_user_agent"].strip()
@@ -1624,6 +1641,10 @@ def _site_meta():
         "baseUrl": site["base_url"].rstrip("/"),
         "languages": langs,
         "defaultLanguage": site["default_language"] or langs[0],
+        # Which response headers a reader of this site can rely on. The Functions are a separate
+        # deployment that cannot read site.json, so the payload is the only way a site's choice about
+        # the legacy header reaches them.
+        "legacyDataHeader": bool(site.get("legacy_data_header")),
     }
 
 
@@ -1641,6 +1662,23 @@ def _fetch_identity_report(site=None):
     return {"configured": cfg, "sent": sent,
             "source": "site.json fetch_user_agent" if cfg else "the default built from the site's slug",
             "note": "the string every feed sees when this site asks for it"}
+
+def _data_signal_report(site=None):
+    """Which header names one answer is published under, and where that choice came from.
+
+    A reader's frontend, an operator's monitor and a Function all act on this, and none of them can read
+    site.json — which is why the choice is published in the payload. The settings report is where an operator
+    finds out what readers are actually being given.
+    """
+    legacy = bool((site or {}).get("legacy_data_header"))
+    return {"declared": "X-Papertrail-Data",
+            "legacy": "X-Peace-Paths-Data" if legacy else None,
+            "legacyRequested": legacy,
+            "publishedAs": "meta.legacyDataHeader",
+            "note": "the declared name is sent with every answer a payload makes; the older name only while "
+                    "this site's payload asks for it. A payload predating the switch keeps both, and a 503 "
+                    "with nothing published answers under both because there is no choice to read."}
+
 
 def settings_report():
     """One answer for whoever edits this site: who it is, which knobs exist, which are set, what the
@@ -1715,6 +1753,7 @@ def settings_report():
         # who a feed is answered as, and whether that came from the site or from the default. Showing only
         # the configured value would print "" for nearly every site and teach the operator to distrust it.
         "fetchIdentity": _fetch_identity_report(site),
+        "dataSignal": _data_signal_report(site),
         "tunables": knobs,
         "verdicts": said,
         "unreadEnv": list(_UNREAD_ENV),
@@ -1747,6 +1786,10 @@ def cmd_settings(out_path=None):
     ident = rep.get("fetchIdentity") or {}
     print(f"     \U0001f4e1 a feed sees this site as: {ident.get('sent', '?')} "
           f"\u2014 from {ident.get('source', '?')}")
+    sig = rep.get("dataSignal") or {}
+    print(f"     \U0001f6c2 a reader is told where the data came from by: {sig.get('declared', '?')}"
+          + (f" and {sig.get('legacy')}" if sig.get("legacyRequested")
+             else " \u2014 the older name is off, so nothing answers under it"))
     for k in moved:
         print(f"     \u2699 {k['name']} = {k['current']} (default {k['default']}, "
               f"range {k['range'][0]}..{k['range'][1]})")
@@ -5910,13 +5953,20 @@ def _save_translation_cache():
         print(f"  ⚠ Could not save translation cache: {e}")
 
 
-def drop_translations(term=None, lang=None, stale_config=False, apply_changes=False, out_json=None):
+def drop_translations(term=None, lang=None, stale_config=False, unlabelled=False,
+                    apply_changes=False, out_json=None):
     """Forget the cached decisions matching a term, or a superseded translation ask.
 
     Emptying the cache is not how a site changes its vocabulary: re-asking every sentence changes wording
     nobody complained about. So the unit of repair is the term, and asking without `--drop` answers how
     many entries a term would touch before anything is removed — which is also how an operator sees, in
     advance, which published lines a new term list is about to change.
+
+    `--unlabelled` selects the decisions that predate labelling altogether. Measured on the live deployment the
+    day the label was introduced: 4486 cached decisions, 4448 of them written before any of them knew what rules
+    made them — and there was no way to name those entries, let alone remove them, because `--stale-config` asks
+    for decisions whose recorded rules no longer match, which a decision with no recorded rules can never
+    satisfy. Unknown provenance is neither current nor superseded, so it gets its own selection.
     """
     _load_translation_cache()
     fps = ", ".join("%s=%s" % (l, TRANSLATION_CFG["fingerprints"][l])
@@ -5932,7 +5982,8 @@ def drop_translations(term=None, lang=None, stale_config=False, apply_changes=Fa
                   "unlabelled": TRANSLATION_CFG["unlabelled"],
                   "fingerprints": TRANSLATION_CFG["fingerprints"],
                   "selection": {"term": term or "", "lang": lang or "",
-                                "staleConfig": bool(stale_config), "drop": bool(apply_changes)},
+                                "staleConfig": bool(stale_config), "unlabelled": bool(unlabelled),
+                                "drop": bool(apply_changes)},
                   "matched": len(doomed_list),
                   "selected": [{"key": k, "lang": k.split(":", 1)[0], "source": k.split(":", 1)[1],
                                 "answer": _cache_text(_translation_cache[k]) or "",
@@ -5949,15 +6000,15 @@ def drop_translations(term=None, lang=None, stale_config=False, apply_changes=Fa
         except OSError as exc:
             print(f"  \u26a0 could not write the JSON report to {out_json}: {exc}")
 
-    if not term and not stale_config:
+    if not term and not stale_config and not unlabelled:
         _write_report([])
         print("%d cached translation decisions%s" % (TRANSLATION_CFG["entries"],
               (" (" + fps + ")") if fps else ""))
         if TRANSLATION_CFG["stale"] or TRANSLATION_CFG["unlabelled"]:
             print("  %d made under an ask this site no longer has, %d written before decisions were labelled"
                   % (TRANSLATION_CFG["stale"], TRANSLATION_CFG["unlabelled"]))
-        print("  nothing selected: give --term <word>, or --stale-config for the decisions made under an "
-              "ask this site no longer has")
+        print("  nothing selected: give --term <word>, --stale-config for the decisions made under an ask "
+              "this site no longer has, or --unlabelled for the ones written before decisions were labelled")
         return 0
     needle = (term or "").lower()
     doomed = []
@@ -5966,8 +6017,10 @@ def drop_translations(term=None, lang=None, stale_config=False, apply_changes=Fa
         if lang and lg != lang:
             continue
         src, ans = k.split(":", 1)[1], _cache_text(v) or ""
-        if stale_config and not (isinstance(v, dict)
-                                 and v.get("c") == TRANSLATION_CFG["fingerprints"].get(lg)):
+        if unlabelled and isinstance(v, str):
+            doomed.append(k)
+        elif stale_config and not (isinstance(v, dict)
+                                   and v.get("c") == TRANSLATION_CFG["fingerprints"].get(lg)):
             doomed.append(k)
         elif needle and (needle in src.lower() or needle in ans.lower()):
             doomed.append(k)
@@ -5975,9 +6028,13 @@ def drop_translations(term=None, lang=None, stale_config=False, apply_changes=Fa
 
     scope = ("language " + lang) if lang else "every language"
     unl = sum(1 for k in doomed if isinstance(_translation_cache[k], str))
-    print("%d of %d cached decisions match (%s%s%s)"
-          % (len(doomed), TRANSLATION_CFG["entries"], scope,
-             (", term %r" % term) if term else "", ", stale ask" if stale_config else ""))
+    asked = [", term %r" % term] if term else []
+    if stale_config:
+        asked.append(", stale ask")
+    if unlabelled:
+        asked.append(", unlabelled")
+    print("%d of %d cached decisions match (%s%s)"
+          % (len(doomed), TRANSLATION_CFG["entries"], scope, "".join(asked)))
     if stale_config and unl:
         print("  %d of them were written before decisions were labelled, so their rules are unknown and "
               "re-asking them is the only way to find out" % unl)
@@ -7646,6 +7703,10 @@ def main():
     parser.add_argument("--lang", metavar="CODE", help="with --translations: one published language only")
     parser.add_argument("--stale-config", action="store_true",
                         help="with --translations: the decisions made under an ask this site no longer has")
+    parser.add_argument("--unlabelled", action="store_true",
+                        help="with --translations: the decisions written before entries carried a label, so "
+                             "their rules are unknown — neither current nor superseded, and selectable only "
+                             "here")
     parser.add_argument("--drop", action="store_true",
                         help="with --translations: actually remove what matched. Without it nothing is "
                              "removed, so a term can be asked about before it is acted on")
@@ -7687,6 +7748,7 @@ def main():
         # A question about one cache file: like --settings and --status it takes no site lock, opens no
         # corpus and never joins the endpoint queue.
         sys.exit(drop_translations(term=args.term, lang=args.lang, stale_config=args.stale_config,
+                                   unlabelled=args.unlabelled,
                                    apply_changes=args.drop, out_json=args.translations_out))
 
     if args.settings:

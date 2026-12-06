@@ -33,10 +33,12 @@ const kv = (store, binding = "peace_data") => ({ env: { [binding]: { get: async 
 // Dense payloads: padding *outside* the JSON would make "truncation" fake (the object
 // would still parse and simply be followed by spaces) — the first version of this test
 // did exactly that and proved nothing.
-function body(n, filler = 6000) {
+function body(n, filler = 6000, legacyDataHeader = null) {
   const each = n ? Math.floor(filler / n) : 0;
+  const meta = legacyDataHeader === null ? {} : { legacyDataHeader };
   return JSON.stringify({
     lastUpdated: "2026-11-29T10:00:00+00:00",
+    ...(Object.keys(meta).length ? { meta } : {}),
     solutions: Array.from({ length: n }, (_, i) => ({ id: `s${i}`, events: [], blob: "x".repeat(each) })),
   });
 }
@@ -73,12 +75,57 @@ for (const [name, store, wantStatus, wantSource, wantWarning] of cases) {
   const src = res.headers.get("X-Papertrail-Data");
   const srcOld = res.headers.get("X-Peace-Paths-Data");
   const warn = res.headers.get("Warning");
-  // Both names must agree: the new one the contract declares, the old one a site pinned to an
-  // earlier engine still reads. A pair that drifts is worse than either name alone.
-  const ok = res.status === wantStatus && src === wantSource && srcOld === wantSource &&
+  // These payloads carry no `meta.legacyDataHeader`, because they stand for a publish made by an engine
+  // that had no such switch. Those keep being answered under both names: Functions deploy ahead of the
+  // next pipeline publish, and a payload that never chose must not lose the header an old frontend reads.
+  // Where both names are present they must agree — a pair that drifts is worse than either alone.
+  const both = srcOld !== null;
+  const ok = res.status === wantStatus && src === wantSource && (!both || srcOld === wantSource) &&
              (wantWarning ? (warn || "").startsWith(wantWarning) : warn === null);
-  check(name, ok, `status=${res.status} source=${src} warning=${warn ? "yes" : "no"} ` +
-                  `cache=${res.headers.get("Cache-Control")}`);
+  check(name, ok, `status=${res.status} source=${src} legacy=${both ? srcOld : "off"} ` +
+                  `warning=${warn ? "yes" : "no"} cache=${res.headers.get("Cache-Control")}`);
+}
+
+// The switch itself: the payload decides which names one answer is published under.
+{
+  const off = await dataJson(kv({ "data.json": body(7, 6000, false) }));
+  check("payload says legacy_data_header false",
+        off.status === 200 && off.headers.get("X-Papertrail-Data") === "kv"
+        && off.headers.get("X-Peace-Paths-Data") === null,
+        `new=${off.headers.get("X-Papertrail-Data")} old=${off.headers.get("X-Peace-Paths-Data")}`);
+
+  const on = await dataJson(kv({ "data.json": body(7, 6000, true) }));
+  check("payload says legacy_data_header true",
+        on.status === 200 && on.headers.get("X-Papertrail-Data") === "kv"
+        && on.headers.get("X-Peace-Paths-Data") === "kv",
+        `new=${on.headers.get("X-Papertrail-Data")} old=${on.headers.get("X-Peace-Paths-Data")}`);
+
+  // The choice travels with whatever is actually served, not with whatever is in the primary key.
+  const rescued = await dataJson(kv({
+    "data.json": body(7, 6000, true).slice(0, 5000), "data.json.prev": body(6, 6000, false),
+  }));
+  check("a snapshot answer carries the snapshot's own choice",
+        rescued.status === 200 && rescued.headers.get("X-Papertrail-Data") === "snapshot"
+        && rescued.headers.get("X-Peace-Paths-Data") === null,
+        `new=${rescued.headers.get("X-Papertrail-Data")} old=${rescued.headers.get("X-Peace-Paths-Data")} ` +
+        `warning=${rescued.headers.get("Warning") ? "yes" : "no"}`);
+
+  // And with no payload there is no choice to read: a failure is answered under both names, so a monitor
+  // watching the old one sees the outage instead of a differently-shaped deployment.
+  const dead = await dataJson(kv({}));
+  check("nothing published at all answers under both names",
+        dead.status === 503 && dead.headers.get("X-Papertrail-Data") === "none"
+        && dead.headers.get("X-Peace-Paths-Data") === "none",
+        `status=${dead.status}`);
+
+  // The frontend reads the declared name and falls back to the old one, so the two sides of the rename
+  // never have to move in the same second.
+  const appSrc = readFileSync(join(ROOT, "app/app.js"), "utf8");
+  const readsBoth = /headers\.get\(['"]X-Papertrail-Data['"]\)\s*\|\|\s*\w+\.headers\.get\(['"]X-Peace-Paths-Data['"]\)/.test(appSrc);
+  check("the frontend prefers the declared name and keeps the old name as a fallback",
+        readsBoth && (appSrc.match(/servedFromHeader\(/g) || []).length >= 3,
+        readsBoth ? "one helper reads both names, declared first, and both fetch sites call it"
+                  : "the frontend still reads one name only");
 }
 
 // health.json: a missing report is a 404, never a synthetic "all is well" — the

@@ -62,7 +62,12 @@ def plant_site():
                        ("app/translations.json", '{"en": {}}'), ("app/_headers", "/* */"),
                        ("app/_routes.json", '{"version":1,"include":["/data.json"],"exclude":[]}'),
                        ("app/robots.txt", "User-agent: *\n"),
-                       ("app/favicon.svg", "<svg/>")):
+                       ("app/favicon.svg", "<svg/>"),
+                       # A payload of the site's own, so the preview has something to answer with and the
+                       # header switch has something to read. `data.json` is runtime state and never a
+                       # built file: the preview proxies it from the site directory the way the Function
+                       # reads it out of KV.
+                       ("app/data.json", '{"meta": {"legacyDataHeader": false}, "solutions": []}')):
         open(os.path.join(d, name.replace("/", os.sep)), "w", encoding="utf-8").write(body)
     # The real routes file, copied the way the Functions above are copied: a planted tree whose routes
     # are a stub cannot prove the preview honours the routes this engine actually ships.
@@ -173,6 +178,42 @@ def main():
            not os.path.exists(os.path.join(ROOT, "sites", SLUG, ".state")),
            "no .state" if not os.path.exists(os.path.join(ROOT, "sites", SLUG, ".state"))
            else "the question created " + os.path.join("sites", SLUG, ".state"))
+        print("\nthe door can select the decisions whose rules were never written down")
+        import hashlib
+        tcdir = os.path.join(ROOT, "sites", SLUG, ".state")
+        os.makedirs(tcdir, exist_ok=True)
+        io.open(os.path.join(tcdir, "translation-cache.json"), "w", encoding="utf-8").write(
+            json.dumps({"he:" + hashlib.sha1("cooperation".encode("utf-8")).hexdigest()[:16]:
+                        "תשעום"}, ensure_ascii=False))
+        tu = run("translations", "--site", SLUG, "--unlabelled", "--json")
+        obju = {}
+        try:
+            obju = json.loads(tu.stdout[tu.stdout.index("{"):])
+        except ValueError:
+            pass
+        ok("pt translations --unlabelled reaches the engine's selection, so a decision of unknown rules is "
+           "addressable rather than merely counted",
+           all(obju.get(k) == v for k, v in (("entries", 1), ("unlabelled", 1), ("matched", 1),
+                                             ("dropped", 0)))
+           and (obju.get("selection") or {}).get("unlabelled") is True,
+           f"entries={obju.get('entries')} unlabelled={obju.get('unlabelled')} matched={obju.get('matched')} "
+           f"dropped={obju.get('dropped')} selection={obju.get('selection')}"
+           if obju else tu.stdout[-160:])
+        ok("and that question added nothing to the site: the only file there is the one that was planted",
+           os.path.isdir(tcdir) and sorted(os.listdir(tcdir)) == ["translation-cache.json"],
+           ",".join(sorted(os.listdir(tcdir))) if os.path.isdir(tcdir) else "no .state at all")
+        shutil.rmtree(tcdir, ignore_errors=True)
+
+        here_app = os.path.join(ROOT, "app", "app.js")
+        app_src = io.open(here_app, encoding="utf-8", errors="replace").read() if os.path.exists(here_app) else ""
+        ok("this checkout's frontend asks for the declared data-signal name, so the older one is allowed to "
+           "stay off",
+           "X-Papertrail-Data" in app_src,
+           os.path.relpath(here_app, ROOT) + ": "
+           + ("reads X-Papertrail-Data" if "X-Papertrail-Data" in app_src
+              else "reads only the name this engine grew up with, which would force "
+                   "legacy_data_header on for this site forever"))
+
         ok("pt keeps no cache arithmetic of its own: it points the engine at a directory and passes the "
            "selection through",
            "--translations" in src and "translation-cache" not in src and "sha1" not in src,
@@ -226,6 +267,60 @@ def main():
            and rep.get("schemaVersionSeen") is None, json.dumps(rep.get("verdicts"))[:200])
         ok("the version the scaffolding writes is the version the engine reads",
            '"schema_version": 1' in src, "pt.py writes 1")
+
+        print("\nwhich header names a reader is answered under, and who decides")
+
+        def meta_of(site_obj):
+            """What the engine would publish as `meta`, read from a file: importing the pipeline may
+            replace stdout, so an answer asked of it has to be written somewhere."""
+            d = tempfile.mkdtemp(prefix="pt-meta-")
+            io.open(os.path.join(d, "site.json"), "w", encoding="utf-8").write(json.dumps(site_obj))
+            out = os.path.join(d, "meta.json")
+            code = ("import importlib.util, os, sys, json;"
+                    "spec = importlib.util.spec_from_file_location('pt', os.environ['PT_PIPELINE']);"
+                    "assert spec and spec.loader, 'cannot load the pipeline';"
+                    "m = importlib.util.module_from_spec(spec); sys.modules['pt'] = m; spec.loader.exec_module(m);"
+                    "fh = open(os.environ['PT_META_OUT'], 'w', encoding='utf-8');"
+                    "json.dump(m._site_meta(), fh, ensure_ascii=False); fh.close()")
+            subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=300,
+                           env=dict(os.environ, PT_SITE_DIR=d, PT_DOTENV="off", PT_META_OUT=out,
+                                    PT_PIPELINE=os.path.join(ROOT, "ai-analyze-prod.py")))
+            rep = {}
+            try:
+                rep = json.load(io.open(out, encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+            shutil.rmtree(d, ignore_errors=True)
+            return rep
+
+        _p, rep = settings_of(dict(base, legacy_data_header=True))
+        sig = rep.get("dataSignal") or {}
+        ok("a site that asks for the older header is reported as asking, in the report the settings page reads",
+           sig.get("legacyRequested") is True and sig.get("legacy") == "X-Peace-Paths-Data"
+           and sig.get("declared") == "X-Papertrail-Data",
+           json.dumps(sig)[:180])
+        _p, rep = settings_of(base)
+        ok("a site that says nothing gets the declared name only — off is the default, not an accident of "
+           "this checkout",
+           (rep.get("dataSignal") or {}).get("legacyRequested") is False
+           and (rep.get("dataSignal") or {}).get("legacy") is None,
+           json.dumps(rep.get("dataSignal") or {})[:180])
+        _p, rep = settings_of(dict(base, legacy_data_header="false"))
+        ok("a string standing in for false is reported, and treated as off rather than as a request",
+           (rep.get("dataSignal") or {}).get("legacyRequested") is False
+           and any("legacy_data_header" in v for v in rep.get("verdicts") or []),
+           json.dumps([v for v in rep.get("verdicts") or [] if "legacy_data_header" in v])[:220])
+        ok("the field is in the engine's own field table, so a settings page can render it without keeping "
+           "a copy of the rule",
+           "legacy_data_header" in (rep.get("fields") or {}),
+           ",".join(sorted(k for k in (rep.get("fields") or {}) if "legacy" in k)) or "not listed")
+        _meta_on = meta_of(dict(base, legacy_data_header=True))
+        _meta_off = meta_of(dict(base, legacy_data_header=False))
+        ok("the decision travels in the payload, because a Pages Function cannot read site.json",
+           _meta_on.get("legacyDataHeader") is True and _meta_off.get("legacyDataHeader") is False,
+           f"on -> {_meta_on.get('legacyDataHeader')}, off -> {_meta_off.get('legacyDataHeader')}"
+           if _meta_on and _meta_off else "the engine published no meta at all")
 
         print("\n`pt build` assembles one site's tree, and no one else's")
         b = run("build", "--site", SLUG)
@@ -589,6 +684,27 @@ def main():
                     return e.code, e.read().decode("utf-8", "replace")
                 except Exception as e:                                       # noqa: BLE001
                     return None, f"{type(e).__name__}: {e}"
+            def ask_signal(path):
+                """The data-served-from header names, from one answer."""
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as r:
+                        r.read()
+                        return {"status": r.status, "new": r.headers.get("X-Papertrail-Data"),
+                                "old": r.headers.get("X-Peace-Paths-Data")}
+                except Exception as e:                                           # noqa: BLE001
+                    return {"error": f"{type(e).__name__}: {e}"}
+
+            # The payload is written here rather than trusted from the plant list: an earlier row in this
+            # same block writes its own payload into the fixture site, and a switch probed against a file
+            # nobody knows the contents of answers nothing.
+            _payload = os.path.join(ROOT, "sites", SLUG, "app", "data.json")
+            io.open(_payload, "w", encoding="utf-8").write(
+                '{"meta": {"legacyDataHeader": false}, "solutions": []}')
+            sig_off = ask_signal("/data.json")
+            io.open(_payload, "w", encoding="utf-8").write(
+                '{"meta": {"legacyDataHeader": true}, "solutions": []}')
+            sig_on = ask_signal("/data.json")           # the same server, a payload that says true
+
             c_missing, b_missing = ask("/nothing-at-all-here")
             c_fn, b_fn = ask("/sitemap.xml")
             c_q, b_q = ask("/?cb=check")
@@ -630,6 +746,13 @@ def main():
         ok("every response says which tree it serves and which process is answering",
            bool(who) and os.path.normcase(SITE_PUB) in os.path.normcase(who) and "#" in who,
            f"X-Papertrail-Preview: {who[:120] or 'absent'}")
+        ok("the preview answers the data signal under the declared name, and under the older one only "
+           "because the payload asks for it",
+           sig_off.get("status") == 200 and sig_off.get("new") == "kv" and sig_off.get("old") is None
+           and sig_on.get("new") == "kv" and sig_on.get("old") == "kv",
+           f"payload false: new={sig_off.get('new')} old={sig_off.get('old')} | payload true: "
+           f"new={sig_on.get('new')} old={sig_on.get('old')}"
+           if "error" not in sig_off and "error" not in sig_on else f"{sig_off} {sig_on}")
         ok("a preview asked for a port somebody else holds refuses, instead of binding and serving nothing",
            busy.returncode != 0 and ("already held" in (busy.stdout + busy.stderr)
                                      or "another process" in (busy.stdout + busy.stderr)),

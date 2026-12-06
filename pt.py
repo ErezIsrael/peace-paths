@@ -2014,6 +2014,8 @@ def cmd_translations(args):
         argv += ["--lang", args.lang]
     if args.stale_config:
         argv.append("--stale-config")
+    if getattr(args, "unlabelled", False):
+        argv.append("--unlabelled")
     if args.drop:
         argv.append("--drop")
     if getattr(args, "json", False):
@@ -2149,6 +2151,9 @@ def main():
     p.add_argument("--lang", metavar="CODE", help="one published language only")
     p.add_argument("--stale-config", action="store_true",
                    help="the decisions made under a translation ask this site no longer has")
+    p.add_argument("--unlabelled", action="store_true",
+                   help="the decisions written before cached decisions carried a label, so the rules that "
+                        "made them are unknown")
     p.add_argument("--drop", action="store_true",
                    help="remove what matched; without it nothing is removed")
     p = sub.add_parser("publish", help="what a publish would write")

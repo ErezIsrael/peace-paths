@@ -137,6 +137,65 @@ when the page already calls itself this site's name — otherwise building a dep
 deployment, removing links its owner chose. `tools/check-new-site.py` tests that pair: a copied page gets
 restated, a site's own page does not.
 
+### Which header names one answer is published under (`site.json → legacy_data_header`)
+
+`X-Papertrail-Data: kv | snapshot | none` is the response header CONTRACT.md declares: only the Pages
+Function knows whether it answered from the current publish or rescued the site with `data.json.prev`, and a
+payload cannot say that about itself. `X-Peace-Paths-Data` is the same answer under the name this engine's
+first deployments used.
+
+It is now a switch rather than a permanent pair, because "someone here still acts on the old name" is a fact
+about one site — its own frontend, its monitors — and a header nobody reads is a promise the engine keeps
+making forever:
+
+| `legacy_data_header` | what a reader gets |
+|---|---|
+| absent / `false` (default) | `X-Papertrail-Data` only |
+| `true` | both names, with the same value |
+
+The choice is published in the payload (`meta.legacyDataHeader`), not read from `site.json` by the Functions —
+they are a separate deployment that cannot see the file. Two consequences worth knowing before you turn it:
+
+- **A payload that predates the switch has no such key, and keeps both names.** So deploying the Functions
+  never has to happen in the same second as the next pipeline publish; the change takes effect at the publish
+  after that, and turning it back on needs no redeploy at all.
+- **A 503 with nothing published answers under both names.** There is no payload to read the choice from, and
+  a monitor on either name should see the outage rather than a differently-shaped deployment.
+
+`tools/test-functions.mjs` asserts all four shapes (off, on, a snapshot carrying the snapshot's own choice,
+and the 503), and `tools/check-pt.py` asks a local preview the same question, so the mechanism is measured on
+both the Function and the preview server rather than in one place only.
+
+### Which header names one answer is published under (`site.json → legacy_data_header`)
+
+`X-Papertrail-Data: kv | snapshot | none` is the response header `CONTRACT.md` declares: only the Pages
+Function knows whether it answered from the current publish or rescued the site with `data.json.prev`, and a
+payload cannot say that about itself. `X-Peace-Paths-Data` is the same answer under the name this engine's
+first deployments used.
+
+It is a switch now, not a permanent pair, because "someone here still acts on the old name" is a fact about
+one site — its own frontend, its monitors — while a header nobody reads is a promise the engine keeps making
+forever:
+
+| `legacy_data_header` | what a reader gets |
+|---|---|
+| absent or `false` (default) | `X-Papertrail-Data` only |
+| `true` | both names, same value in each |
+
+The choice travels in the payload (`meta.legacyDataHeader`) rather than being read from `site.json` by the
+Functions, which are a separate deployment and cannot see that file. Two consequences worth knowing before
+turning it:
+
+- **A payload that predates the switch carries no such key and keeps both names.** Deploying the Functions
+  therefore never has to land in the same second as the next pipeline publish; the change takes effect at the
+  publish after that, and turning it back on needs no redeploy of anything.
+- **A 503 with nothing published answers under both names.** There is no payload there to read a choice from,
+  and a monitor watching either name should see the outage rather than a differently-shaped deployment.
+
+`tools/test-functions.mjs` asserts all four shapes — off, on, a snapshot carrying the snapshot's own choice,
+and the 503 — and `tools/check-pt.py` asks a local preview the same question, so the rule is measured against
+the Function *and* the preview server rather than in one place only.
+
 ### Who a feed sees (`site.json → fetch_user_agent`)
 
 Every site built from this engine used to knock on publishers' doors as `Mozilla/5.0 (compatible;
@@ -324,6 +383,7 @@ pt translations --term "מستوطنות"         # what would change; removes n
 pt translations --term "מטבע"            # a term in Hebrew, if that is where the word appears
 pt translations --term "مستوطنات" --drop  # the same word in Arabic, asked in Arabic
 pt translations --stale-config --drop    # every decision made under an ask this site no longer has
+pt translations --unlabelled             # the decisions written before entries carried a label at all
 pt translations --json                   # the same answer as one object, for a script or the panel
 ```
 
@@ -331,7 +391,9 @@ Two honest edges, both asserted by `tools/check-translation-cache.py`. `--term` 
 reader was shown, not against the English line it came from — that is all the cache holds, so a term has to be
 asked in the language it appeared in. And a decision written before entries carried a label counts as
 `cacheUnlabelled`, rules unknown, while still being served: reporting uncertainty must not cost a site its
-memory.
+memory. Those entries are neither current nor superseded, so they get their own selection (`--unlabelled`)
+rather than being swept up by `--stale-config` — on the day the label shipped, 4448 of 4486 live decisions
+fell in that class, and there was no way to name them.
 
 ## The shared corpus (`corpus/articles.sqlite`)
 

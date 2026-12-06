@@ -339,6 +339,19 @@ Six rules about how the pipeline judges content were recorded only in the Peace 
 notice them. They move here, with their measurements intact, and a site receives them as pinned prose.
 Each one is enforced by a check that runs in every site:
 
+- **A rename on the wire ships as a switch the payload carries.** The engine's first deployments answered
+  under `X-Peace-Paths-Data`; the contract declares `X-Papertrail-Data`. Emitting both names forever would
+  make the engine keep a promise nobody reads, while dropping the old one in one commit breaks the page in
+  between — the Functions and a site's frontend do not deploy at the same moment, and a browser may hold an
+  older frontend than the Functions answering it. So: the declared name always, the older name only while the
+  payload being served asks for it (`site.json → legacy_data_header` → `meta.legacyDataHeader`), a payload
+  with no such key keeps both, and a 503 with no payload at all answers under both because there is no choice
+  to read and a monitor on either name should see the outage.
+- **A check that probes a file writes the file it probes.** The first version of the header-switch row asked a
+  preview server about `app/data.json` and expected the fixture's planted contents — but an earlier row in the
+  same block writes its own payload into that fixture, so the row was reading whatever the last row left
+  behind. It reported `payload false: old=kv` for a switch that was working. A probe that does not state the
+  bytes it is probing is measuring the check, not the code.
 - **Event resolution:** similarity is IDF-weighted over title+snippet inside a solution bucket,
   threshold 0.52, entity-gated, with a headline-subset rule. Judge any change with
   `python tools/check-clustering.py --fixture tests/fixtures/articles-2026-11-27.json` — it prints

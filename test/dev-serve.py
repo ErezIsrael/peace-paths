@@ -956,11 +956,19 @@ class TestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(raw)))
                 self.send_header("Cache-Control", "no-cache")
                 # functions/data.json.js answers kv | snapshot. Run the test server with
-                # PP_SERVED_FROM=snapshot to exercise the frontend's rescue path. Both header
-                # names are sent, exactly as the Function sends them.
+                # PP_SERVED_FROM=snapshot to exercise the frontend's rescue path. The declared name is
+                # always sent; the older name only when the payload being served asks for it — the same
+                # rule functions/data.json.js applies, because a preview that answers differently from
+                # production is a preview of nothing. A payload with no such key came from an engine that
+                # had no switch, and keeps both names.
                 _src = os.environ.get("PP_SERVED_FROM", "kv")
+                _txt = raw.decode("utf-8", "replace")
+                _legacy = ('"legacyDataHeader"' not in _txt
+                           or '"legacyDataHeader": true' in _txt
+                           or '"legacyDataHeader":true' in _txt)
                 self.send_header("X-Papertrail-Data", _src)
-                self.send_header("X-Peace-Paths-Data", _src)
+                if _legacy:
+                    self.send_header("X-Peace-Paths-Data", _src)
                 self.end_headers()
                 self.wfile.write(raw)
             else:
