@@ -370,6 +370,9 @@ def main():
             planted2 = os.path.join(site, "examples", "inspection-watch", "site.json")
             io.open(planted2, "wb").write(git_show(t_new, "examples/inspection-watch/site.json", src)
                                           or b"{}" + bytes([10]))
+            # the engine's roadmap, as a copy of the tool that predates the rule would have placed it
+            io.open(os.path.join(site, "PLAN.md"), "wb").write(
+                git_show(t_new, "PLAN.md", src) or b"# roadmap" + bytes([10]))
             mine = os.path.join(site, "examples", "mine", "notes.md")
             os.makedirs(os.path.dirname(mine), exist_ok=True)
             io.open(mine, "wb").write(b"what I wrote about my own fixtures, in my own words" + bytes([10]))
@@ -403,6 +406,13 @@ def main():
                       or [""])[-1] if os.path.exists(os.path.join(site, "DEPLOY_REF")) else ""
         ok("a bump moves the deployment ref with the pin, so the update machine cannot be left one pin behind while the battery passes",
            dref_now == f"deploy/{t_new}", dref_now or "no DEPLOY_REF in the site")
+        # The engine's own roadmap, left in a site by a copy of the tool that predated the rule, has to be
+        # taken back by name: no prefix matches a single file at the root.
+        plan_p = os.path.join(site, "PLAN.md")
+        ok("a file the engine keeps for itself, placed by an older pin, is taken back by name and not only "
+           "by directory",
+           not os.path.exists(plan_p) and os.path.exists(os.path.join(site, "ENGINE.lock")),
+           "PLAN.md is not in the site" if not os.path.exists(plan_p) else "PLAN.md is still lying in the site")
         said = re.search(r"pinned before it \((v[0-9.]+|an unrecorded pin)\)", bout)
         ok("and the bump names the copy of the tool that performed it, because a bump is made by the tool "
            "that was pinned *before* the bump and cannot know what the new one records",

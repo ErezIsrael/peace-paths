@@ -443,7 +443,16 @@ def read_deploy_ref(dest):
 # TAKE_BACK below — the copy in the site must be byte-identical to what the previous pin shipped — and a
 # file that is not is left alone and named, because "identical to what the tool would have written" is not
 # proof the tool wrote it.
+# A path the engine used to place in sites and has stopped placing. A *prefix* covers a directory the engine
+# keeps for itself; a lone *name* (PLAN.md) needs naming too, or it sits in a site forever because no prefix
+# matches it — measured the day it was introduced: the v0.9.34 copy of this tool performed the v0.9.35 bump
+# and copied the engine's roadmap into the deployment, and the aware copy that came after left it there.
+TAKE_BACK_NAMES = ENGINE_ONLY_NAMES
 TAKE_BACK_PREFIXES = ENGINE_ONLY_PREFIXES
+
+
+def _is_take_back(rel):
+    return rel in TAKE_BACK_NAMES or any(rel.startswith(pfx) for pfx in TAKE_BACK_PREFIXES)
 
 # The engine stores LF and ships .gitattributes to keep it that way. Dropping that file into a checkout
 # that already stores CRLF makes git report every existing text file as modified, which buries an
@@ -539,7 +548,7 @@ def revendor(args, dest, prev):
     # therefore hid every copy an older pin had left in place — measured, the first version of this loop
     # removed nothing and the check caught it.
     for rel in sorted(_walk_site(dest)):
-        if not any(rel.startswith(pfx) for pfx in TAKE_BACK_PREFIXES):
+        if not _is_take_back(rel):
             continue
         dst = os.path.join(dest, *rel.split("/"))
         old_p = os.path.join(old, *rel.split("/")) if old else None
