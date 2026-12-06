@@ -281,7 +281,7 @@ The updates run as **user-level systemd timers** on the AI server (`erez@<AI_SER
 | `peace-paths-daily.timer` | Daily at 2 AM | `peace-paths-daily.service` | 4 hours |
 
 **Unit files on server:** `/home/erez/.config/systemd/user/peace-paths-{fast,daily}.{timer,service}`
-**Project on server:** `/home/erez/peace-paths/` (same codebase, synced via `scp`)
+**Project on server:** `/home/erez/peace-paths/` — the same repository, standing on a deployment tag
 
 ### Managing the services
 
@@ -316,11 +316,25 @@ ssh erez@<AI_SERVER_IP> "~/peace-paths/stop-updates.sh"
 ssh erez@<AI_SERVER_IP> "~/peace-paths/start-updates.sh"
 ```
 
-### Deploying pipeline changes to the server — git, not scp
+### Deploying pipeline changes to the server — a tag, not a branch
 
-Both update services run `git pull --ff-only origin main` as `ExecStartPre` before the
-pipeline starts, so **committing and pushing deploys the code**: `ai-analyze-prod.py`, `app/`,
-`functions/`, `tools/`.
+Both update services fetch and check out the **newest `deploy/*` tag** by version order, then run
+`tools/check-pin.py` in the same `ExecStartPre` step. If the tree, the pin and the tag disagree, the service
+fails before the pipeline starts. There is deliberately no leading `-` on that step: a failed sync stops the
+run rather than updating on code nobody can name.
+
+So a bump reaches production only when **both** are pushed:
+
+```bash
+git push origin main && git tag deploy/v0.9.39 && git push origin deploy/v0.9.39
+```
+
+`DEPLOY_REF` — a pinned engine file written by `tools/papertrail-vendor.py` — names the ref, and `check-pin`
+fails on any machine where it names a tag that is missing, unpushed, or carries a different pin. Measured
+before this was the rule: the unit ran `ExecStartPre=-git pull --ff-only origin main`, so a bump committed on a
+laptop and never pushed simply never arrived — the server stayed a day behind while both machines' batteries
+read green, because each machine was reading its own tree. The previous units are on the server as
+`peace-paths-{fast,daily}.service.bak-20261206`.
 
 The **local config does not travel through git** (see `CONFIG.md`): `prompts.json`,
 `categories.json`, `rss-feeds.json`, `source-profiles.json`, `stakeholders.json`, `taxonomy.json`.
