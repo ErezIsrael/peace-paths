@@ -197,14 +197,43 @@ STUB_ANSWER = {
     ],
 }
 
+# Every fixture feed carries its pubDates as a calendar date, and the pipeline drops items older than the
+# run's window. Written for 2026-12-02, these bodies stopped being "recent" a week later and the wizard started
+# reporting one row where it should report the corridor rows it kept by keyword. So the dates are shifted
+# whole: the newest item stays as fresh, and the stale feed stays as stale, no matter when this is run.
+from datetime import datetime, timedelta, timezone as _tz
+from email.utils import format_datetime, parsedate_to_datetime
+
+_EPOCH = datetime(2026, 12, 2, 6, 0, tzinfo=_tz.utc)
+_SHIFT = datetime.now(_tz.utc).replace(microsecond=0) - _EPOCH
+
+
+def redate(body):
+    try:
+        import re as _re
+    except ImportError:                                              # pragma: no cover
+        return body
+
+    def move(m):
+        try:
+            d = parsedate_to_datetime(m.group(1))
+        except (TypeError, ValueError):
+            return m.group(0)
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=_tz.utc)
+        return "<pubDate>" + format_datetime(d + _SHIFT, usegmt=True) + "</pubDate>"
+
+    return _re.sub(r"<pubDate>([^<]*)</pubDate>", move, body, flags=_re.I)
+
+
 PATHS = {"/": PAGE_ADVERTISING_A_FEED,
          "/press": PAGE_WITH_A_LINK_TO_A_FEED,
          "/quiet": PAGE_WITH_NOTHING,
-         "/rss.xml": CORRIDOR_RSS,
-         "/hebrew/rss": HEBREW_RSS,
-         "/transport/rss": BLOG_RSS,
-         "/stale/rss": STALE_RSS,
-         "/weather/rss": WEATHER_RSS}
+         "/rss.xml": redate(CORRIDOR_RSS),
+         "/hebrew/rss": redate(HEBREW_RSS),
+         "/transport/rss": redate(BLOG_RSS),
+         "/stale/rss": redate(STALE_RSS),
+         "/weather/rss": redate(WEATHER_RSS)}
 
 ASKED = {"chat": 0}
 REQUESTS = {}                                   # every path the fixture server was actually asked for

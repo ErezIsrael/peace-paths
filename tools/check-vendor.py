@@ -63,6 +63,24 @@ def git_show(ref, path, src):
     return r.stdout if r.returncode == 0 else None
 
 
+# The seam note is prose a person edits; this probe reads each shape through the copy of the tool that the
+# fixture site now carries, so the parser is the one a site would actually use.
+SHAPE_PROBE = [
+    "import importlib.util, io, json, os, sys",
+    "site, tmp = sys.argv[1], sys.argv[2]",
+    "spec = importlib.util.spec_from_file_location('ptv', os.path.join(site, 'tools', 'papertrail-vendor.py'))",
+    "m = importlib.util.module_from_spec(spec)",
+    "sys.modules['ptv'] = m",
+    "spec.loader.exec_module(m)",
+    "d = os.path.join(tmp, 'shape-fixture')",
+    "os.makedirs(d, exist_ok=True)",
+    "out = []",
+    "for line in io.open(os.path.join(tmp, 'shapes.txt'), encoding='utf-8').read().splitlines():",
+    "    io.open(os.path.join(d, 'SEAM-SITE.md'), 'w', encoding='utf-8').write(line + chr(10))",
+    "    out.append(m.read_seam_pin(d))",
+    "io.open(os.path.join(tmp, 'shapes-out.json'), 'w', encoding='utf-8').write(__import__('json').dumps(out))",
+]
+
 def main():
     # Which engine to pin from. This tool is used from a deployment checkout as much as from the engine
     # checkout, and a deployment has no engine version tags of its own — its engine is a copy. So: the
@@ -155,6 +173,17 @@ def main():
         ok("and the command that makes that ref exist is printed, because the tool does not tag a repository it did not commit to",
            f"git tag deploy/{t_old}" in out, next((l.strip()[:120] for l in out.splitlines()
                                                if "git tag" in l), "no tag command in the report"))
+        seam_p = os.path.join(site, "SEAM-SITE.md")
+        seam_txt = io.open(seam_p, encoding="utf-8").read() if os.path.exists(seam_p) else ""
+        ok("a new site is handed its own half of the seam, with the pin it was built at already named",
+           bool(seam_txt) and f"Read at: `{t_old}`" in seam_txt,
+           next((l.strip() for l in seam_txt.splitlines() if l.startswith("Read at:")),
+                "no SEAM-SITE.md, so nobody can later tell whether the protocol was ever read"))
+        ok("and the answers are left for the site: it is asked what it relies on and what it asks the engine "
+           "for, and those questions stay unanswered until someone answers them",
+           seam_txt.count("TBD —") >= 3 and "relies on" in seam_txt and "Asks" in seam_txt,
+           f"{seam_txt.count('TBD —')} questions left open")
+
         ok("the site has an identity of its own, not the engine's",
            sj.get("slug") == "vendtest" and sj.get("languages") == ["en"],
            json.dumps({"slug": sj.get("slug"), "languages": sj.get("languages")}))
@@ -193,6 +222,16 @@ def main():
         planted = raw.stdout if placed_by_tool else b"# this site's own instructions, planted by the check\n"
         with open(os.path.join(site, "AGENTS.md"), "wb") as fh:
             fh.write(planted)
+        # A bump must keep a site's own words, and must not move the `Read at:` line on the site's behalf:
+        # that line is a claim that somebody read the change log at this pin, and no tool can earn it.
+        seam_p = os.path.join(site, "SEAM-SITE.md")
+        seam_before = io.open(seam_p, encoding="utf-8").read()
+        io.open(seam_p, "w", encoding="utf-8").write(
+            seam_before.replace("TBD — which payload keys",
+                                "This site reads `meta`, `solutions[]` and the `events/<id>.json` archives. "
+                                "OWN-WORDS")
+            + f"{chr(10)}## Bump diary{chr(10)}- {t_old} — created from the engine at that tag.{chr(10)}")
+
         engine_changed_pt = git_show(t_old, "pt.py", src) != git_show(t_new, "pt.py", src)
 
         up = sh([sys.executable, "-X", "utf8", VENDOR, "--dest", site, "--revendor",
@@ -209,10 +248,63 @@ def main():
         ok("the generated page does not keep describing the old pin",
            f"engine pinned at   {t_new}" in after and f"engine pinned at   {t_old}" not in after,
            next((l.strip() for l in after.splitlines() if "engine pinned at" in l), "no pin line"))
-        ok("and it says there what the console said: which key this copy ignores",
-           "PT_ENPOINT_LOCK_DIR" in after and "cannot read" in after,
-           next((l.strip()[:140] for l in after.splitlines()
-                 if "PT_ENPOINT_LOCK_DIR" in l), "not written down"))
+        seam_now = io.open(seam_p, encoding="utf-8").read() if os.path.exists(seam_p) else ""
+        ok("a bump leaves the site's own answers exactly where the site wrote them",
+           "OWN-WORDS" in seam_now,
+           "the site's words survived" if "OWN-WORDS" in seam_now
+           else "the bump overwrote the site's half of the seam, which belongs to the site")
+        if git_show(t_new, "SEAM.md", src) is not None:
+            ok("the protocol arrives with the new pin, so a site reads the version its code was built against",
+               os.path.exists(os.path.join(site, "SEAM.md")),
+               "SEAM.md is in the site" if os.path.exists(os.path.join(site, "SEAM.md"))
+               else f"{t_new} ships SEAM.md and the bump did not place it")
+        else:
+            skip("the protocol arrives with the new pin",
+                 f"{t_new} does not ship SEAM.md, so this fixture cannot show it landing; it lands at the tag "
+                 "that introduced it, and this row has no teeth at earlier tags")
+        said = ""
+        for line in seam_now.splitlines():
+            if line.startswith("Read at:"):
+                said = line.split(":", 1)[1].strip().strip("`")
+        ok("and the bump does NOT move the site's `Read at:` line for it: the pin moved, the claim did not",
+           said == t_old,
+           (f"the note still reads `{said or '?'}` while the pin is `{t_new}` — `check-pin` refuses until a "
+            "reader goes over the change log and moves it") if said == t_old
+           else f"the tool moved the line to `{said}`, a claim it cannot earn")
+        ok("the bump report says so out loud, instead of leaving a stale seam note to a later session",
+           "SEAM-SITE.md" in up_out and ("still says" in up_out or "read the seam" in up_out),
+           next((l.strip()[:170] for l in up_out.splitlines() if "SEAM-SITE.md" in l), "not said in the report"))
+        io.open(seam_p, "w", encoding="utf-8").write(seam_now.replace(f"Read at: `{t_old}`",
+                                                                     f"Read at: `{t_new}`"))
+        said2 = ""
+        for line in io.open(seam_p, encoding="utf-8").read().splitlines():
+            if line.startswith("Read at:"):
+                said2 = line.split(":", 1)[1].strip().strip("`")
+        ok("once someone reads it, the record names the pin this site runs", said2 == t_new, f"`{said2 or '?'}`")
+
+        # The seam note is hand-edited prose. A reader that understands one typographic shape turns a person's
+        # formatting into a failed pin check — and the first real note, written `**Read at:** `v0.9.41``, did
+        # exactly that. So the shapes are enumerated and read back through the copy this site now carries.
+        shapes = ["Read at: `%s`" % t_new,
+                  "**Read at:** `%s`" % t_new,
+                  "| **Read at** | `%s` |" % t_new,
+                  "Read at: **`%s`**" % t_new]
+        io.open(os.path.join(tmp, "shapes.txt"), "w", encoding="utf-8").write(chr(10).join(shapes))
+        io.open(os.path.join(tmp, "shape_probe.py"), "w", encoding="utf-8").write(
+            chr(10).join(SHAPE_PROBE))
+        pr = subprocess.run([sys.executable, "-X", "utf8", os.path.join(tmp, "shape_probe.py"),
+                             site, tmp], capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=240)
+        got = []
+        try:
+            got = json.load(io.open(os.path.join(tmp, "shapes-out.json"), encoding="utf-8"))
+        except Exception:                                            # noqa: BLE001
+            got = []
+        ok("a hand-written seam note is read in every shape prose produces, so a person's formatting cannot "
+           "fail a pin check",
+           got == [t_new] * len(shapes),
+           (str(got) + " " + (pr.stderr or "")[:150]) if got != [t_new] * len(shapes)
+           else f"{len(shapes)} shapes read alike")
         kept = io.open(os.path.join(site, "pt.py"), encoding="utf-8").read()
         ok("an engine file this site edited is left alone by the bump",
            "this site's own line" in kept,

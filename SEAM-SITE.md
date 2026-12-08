@@ -1,8 +1,8 @@
 # SEAM-SITE.md — this site's half of the seam
 
-**Read at:** `v0.9.41`
-**Deploy ref:** `deploy/v0.9.41` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
-**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.41`
+**Read at:** `v0.9.45`
+**Deploy ref:** `deploy/v0.9.45` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
+**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.45`
 
 `SEAM.md` (the engine's protocol, arriving with the pin) and this file are read together, on load, in this
 project. `check-pin.py` fails while **Read at** names a pin other than `ENGINE.lock`, so this line is not
@@ -61,10 +61,23 @@ Written when something hurts, with the command and its output. Answered asks kee
 | A5 | **open** | `test-functions` hard-skips on the update server (no `node`). Either the engine offers a way to exercise the Functions without a Node runtime, or the battery should say louder that a site running updates cannot test its own edge code. | currently: one named skip per battery run on that machine |
 | A6 | **open** | the legacy header name. It is off for this site; `X-Peace-Paths-Data` still exists as a switch and in the frontend fallback. When **every** site an operator runs is off, the engine should be able to drop the fallback and the switch in one move. | needs an engine-side way to ask "is any site still on it?" — the answer lives in each site's `SEAM-SITE.md`, which the engine cannot enumerate |
 | A7 | **open** | thresholds are still chosen from one deployment's measurements (`pt calibrate` is deferred). Recorded here so a future reader of this diary does not mistake today's tuning for tuning that was measured across sites. | tracked in the engine's `PLAN.md`, not in this repository |
+| A8 | **open** | a **blocked** feed is invisible. Measured from the update server on 2026-12-07 against all 72 configured feeds: five (The Guardian, Amnesty, Euronews Middle East, Iran International, Center for Human Rights/Iran) fail for every identity — the old `PeaceMeter` UA, the engine's site-derived UA, a browser UA; plain `Mozilla/5.0` loses one more. The shared fetch corpus then answers each of those with `304 Not Modified`, so `health.json` prints `failing: []` while the body behind the row was last read weeks ago. Ask: a corpus row should carry **the age of its last body**, and health should name a feed whose body has not been re-read in N days. | no engine answer yet; today's honest answer is that a green feed column here is evidence about the HTTP exchange, not about the content |
 
 ## Bump diary — newest first, with what was actually re-checked
 
-- **`v0.9.41`** — pipeline version string only (`3.15.1`). Re-checked: `/health.json` names the version that ran.
+- **`v0.9.45`** — engine copy bumped **`v0.9.41` → `v0.9.45`** in one bump, so this line covers four releases.
+  - `v0.9.42` — **this seam exists**: `SEAM.md` ships with the pin, `SEAM-SITE.md` is site-owned and survives a
+    bump, and `check-pin.py` fails while `Read at:` disagrees with `ENGINE.lock` or the questions above are
+    unanswered. Re-checked against this file: payload keys, the header fallback, the KV key names, the
+    `/s/<id>` + sitemap routes — all still match what `app/app.js` and `functions/` do.
+  - `v0.9.43` — offline checks only: two fixtures pinned a calendar date the code does not share and failed as the
+    week moved (`check-archive-dedupe`, `check-wizard`). Neither touched the wire; both pass here.
+  - `v0.9.44`/`v0.9.45` — the `Read at:` line is read out of prose instead of one typographic shape. Measured
+    against this file's own `**Read at:**` form, which the earlier parser returned as empty — the release that
+    introduced the rule would have called this answered note unanswered.
+  - Nothing in those four releases moved the payload, the headers this site publishes, the KV key names or the
+    frontend contract, so the live check for the bump is the ordinary one: `/health.json` names the new engine
+    string, `/data.json` answers under one header name, and the batteries below.
 - **`v0.9.40`** — the header switch, and the door for unlabelled decisions. Re-checked live: `/data.json` answers
   under `X-Papertrail-Data` alone, the page still renders with no page errors, `meta.legacyDataHeader` false.
   This site's `app/app.js` was already reading the declared name, so the switch went off with no frontend change.

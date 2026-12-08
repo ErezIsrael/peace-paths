@@ -191,6 +191,11 @@ turning it:
   publish after that, and turning it back on needs no redeploy of anything.
 - **A 503 with nothing published answers under both names.** There is no payload there to read a choice from,
   and a monitor watching either name should see the outage rather than a differently-shaped deployment.
+- **The other direction cannot be fixed from here.** A browser holding a frontend older than the switch reads
+  only the older name, so a rescued answer would look to it like an ordinary one. That window closes when the
+  site's own frontend — which is the site's file, not the engine's — moves to the declared name; the engine's
+  template already reads the declared name first and falls back, and `tools/check-pt.py` refuses a checkout
+  whose frontend reads only the older name.
 
 `tools/test-functions.mjs` asserts all four shapes — off, on, a snapshot carrying the snapshot's own choice,
 and the 503 — and `tools/check-pt.py` asks a local preview the same question, so the rule is measured against

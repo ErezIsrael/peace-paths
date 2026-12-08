@@ -371,7 +371,14 @@ SITE_OWNED = {".gitignore", "AGENTS.md"}
 # repository is. So adoption treats those as the site's own and never overwrites them, while still
 # requiring every genuine engine file to match the tag it claims to be.
 SITE_OWNED_PREFIXES = ("app/",)
-SITE_OWNED_EXTRA = {"README.md"}
+# The site's half of the seam between it and the engine. `SEAM.md` is the engine's protocol and is
+# vendored like any other engine file, so a site reads the version its own pin shipped. `SEAM-SITE.md` is this
+# site's answer — what it relies on, what it has asked the engine for, and the pin it last went over the
+# protocol at. The tool may create that file when a site has none; it must never rewrite one it finds, which is
+# the same reason `AGENTS.md` never travels: the answer belongs to whoever works in the directory.
+SEAM_SITE = "SEAM-SITE.md"
+SEAM_READ_AT = "Read at:"
+SITE_OWNED_EXTRA = {"README.md", SEAM_SITE}
 
 # The only file a bump may remove from a site, because it is the only one the engine writes that a site
 # must never hold. `.gitignore` is deliberately absent: the tool writes a *site-specific* one at creation,
@@ -406,6 +413,7 @@ DEPLOY_REF = "DEPLOY_REF"
 NL = chr(10)   # the vendor tool keeps its own newlines; files must not arrive CRLF-mangled
 
 
+
 def deploy_ref_name(tag):
     return f"deploy/{tag}"
 
@@ -427,6 +435,83 @@ def write_deploy_ref(dest, pin):
             f"{ref}{NL}")
     io.open(p, "w", encoding="utf-8").write(body)
     return ref
+
+
+def seam_site_text(pin):
+    """The questions a site has to answer for itself, with the pin it was handed at filled in.
+
+    The tool cannot answer them: it does not know this site's frontend, its KV keys, its sources or its
+    editorial judgements. What it can do is hand over the questions and the pin, so a later reader can tell
+    whether anyone answered them, and `check-pin` can refuse a site whose answer names a pin it no longer runs.
+    """
+    ref = deploy_ref_name(pin["tag"])
+    return (f"# SEAM-SITE.md — this site\u2019s half of the seam{NL}{NL}"
+            f"{SEAM_READ_AT} `{pin['tag']}`{NL}"
+            f"**Deploy ref:** `{ref}`{NL}{NL}"
+            f"Read `SEAM.md` (the engine\u2019s protocol, the copy your pin shipped) together with this file, on "
+            f"load, before touching anything. `tools/check-pin.py` fails while **Read at** names a pin other "
+            f"than `ENGINE.lock`: that line is the record that the change log was gone over at this pin, not a "
+            f"formality.{NL}{NL}"
+            f"## What this site relies on from the engine{NL}{NL}"
+            f"TBD — which payload keys the frontend reads, which response headers it acts on, which KV keys and "
+            f"routes it deploys, which commands the panel calls. Measure it off the live site; do not copy it "
+            f"from the engine\u2019s documentation, because the documentation describes what could be read, not "
+            f"what this site reads.{NL}{NL}"
+            f"## Asks — site \u2192 engine{NL}{NL}"
+            f"TBD — what hurts, what was tried, the command and its output. The engine answers with a tag number "
+            f"in `SEAM.md`\u2019s change log; this site adopts the answer by bumping.{NL}{NL}"
+            f"## Bump diary{NL}{NL}"
+            f"TBD — one dated line per pin: what was re-checked, and what changed for a reader. A bump that "
+            f"changed nothing for a reader is worth writing down too, because that is how a later agent learns "
+            f"which bumps were routine.{NL}")
+
+
+def read_seam_pin(dest):
+    """The pin this site last went over the seam at, or None if the site carries no answer yet."""
+    p = os.path.join(dest, SEAM_SITE)
+    if not os.path.exists(p):
+        return None
+    for line in io.open(p, encoding="utf-8", newline=""):
+        line = line.strip()
+        # A person edits this file, and prose puts the emphasis wherever it likes. The first real seam note was
+        # written `**Read at:** `v0.9.41`` — marker inside the bold, pin in backticks — and a parser that
+        # demanded a line starting with `Read at:` read that as no answer at all, which would have made
+        # `check-pin` call an answered seam unanswered. Take the label wherever it appears, then the text after
+        # the colon, then strip the decoration: the pin is the fact, the asterisks are not.
+        low = line.lower().replace("*", "").replace("`", "")
+        if "read at" not in low:
+            continue
+        if ":" in line:
+            tail = line.split(":", 1)[1]
+        else:
+            # a markdown table row: | **Read at** | `v0.9.41` |
+            cells = [c for c in line.split("|") if c.strip()]
+            tail = cells[-1] if len(cells) >= 2 else ""
+        val = tail.strip().strip("*").strip().strip("`").strip().strip("*").strip()
+        return val
+    return ""
+
+
+def ensure_seam_site(dest, pin):
+    """Create the site's half of the seam when it has none; say what to do when its answer is stale.
+
+    Writing into a site's existing copy is not on the menu, and neither is quietly moving `Read at:` forward to
+    match a new pin: that line is a claim that a human or an agent read the change log at this pin, and a tool
+    cannot make it true.
+    """
+    p = os.path.join(dest, SEAM_SITE)
+    if not os.path.exists(p):
+        io.open(p, "w", encoding="utf-8").write(seam_site_text(pin))
+        return (f"{SEAM_SITE} written with the questions a site answers for itself (it had none). Its answers "
+                f"are TBD; `check-pin` will keep failing until **Read at** names {pin['tag']} and the sections "
+                f"are filled in from the live site")
+    said = read_seam_pin(dest)
+    if said == pin["tag"]:
+        return f"{SEAM_SITE} already says this site read the seam at {pin['tag']}"
+    return (f"\u26a0 {SEAM_SITE} still says \"{SEAM_READ_AT} {said or '?'}\" while the pin now says "
+            f"{pin['tag']} — read the change log in SEAM.md for anything it says *a site must*, move that line, "
+            f"and add a bump-diary line. `check-pin` refuses until then; this tool will not move the line for "
+            f"you, because it cannot read the change log on your behalf")
 
 
 def read_deploy_ref(dest):
@@ -900,6 +985,7 @@ def adopt(args, dest):
     else:
         print("  START-HERE.md left as this repository wrote it; the pin answer above is what it should "
               "say if you want it regenerated")
+    print("  " + ensure_seam_site(dest, pin))
     report_eol()
     print("run `python tools/run-checks.py` here, then commit ENGINE.lock as the record of the pin")
     print(f"  then mark the state you are deploying, so the update machine does not follow a branch tip:")
@@ -952,6 +1038,7 @@ def main():
         now = json.load(io.open(os.path.join(dest, "ENGINE.lock"), encoding="utf-8"))
         report_unread(dest, now["tag"])
         src = engine_checkout(ROOT, args.engine)[0]
+        print("  " + ensure_seam_site(dest, now))
         print("  " + refresh_start_here(dest, now["tag"], prev.get("tag") or prev.get("commit") or "",
                                        os.path.abspath(src) if src else None,
                                        prev.get("commit") or prev.get("tag")))
@@ -1050,8 +1137,10 @@ def main():
                    unread, len(keys)))
 
     dref = write_deploy_ref(dest, pin)
+    seam_note = ensure_seam_site(dest, pin)
 
     print(f"\nwritten: {dest}")
+    print(f"  {seam_note}")
     print(f"  engine pinned at {pin['tag']} ({pin['commit'][:9]}) — recorded in ENGINE.lock")
     print(f"  when this repository has a remote, mark the state you deploy so the update machine never"
           f" follows a branch tip:")

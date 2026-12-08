@@ -328,10 +328,14 @@ def check_daily_memory():
     a fetch; the archive is the memory. `engine/docs/invariants.md`: `events[]` is the archive and
     the payload is a view of it.
 
-    A pinned clock, so the dates cannot drift out of the test.
+    The clock here is the engine's clock, not a date written into the test. Pinning the fixture to
+    2026-12-02 looked safe and was not: `_merge_daily_archive` compares row dates against
+    `ARCHIVE_RETENTION_DAYS` measured from *now*, so a week later the fixture's "40 days ago" row was 47 days
+    old and the check started failing on the calendar instead of on the behaviour. Age-dependent fixtures take
+    their dates from the same clock the code reads; only fixtures that never ask "how old is this" may pin one.
     """
     from datetime import datetime, timedelta, timezone
-    now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
     fails = 0
 
     def day(n, title, tier="context", snippet="", source="Example Wire"):

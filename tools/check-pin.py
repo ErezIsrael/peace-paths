@@ -87,6 +87,82 @@ def finish():
     return 0 if not fails else 1
 
 
+def seam_rows(vend, tag=""):
+    """The seam between an engine and a site has to be gone over, not assumed.
+
+    `SEAM.md` is the engine's protocol and travels with the pin, so a site reads the version its own code was
+    built against. `SEAM-SITE.md` is the site's answer — what it relies on, what it has asked for — and its
+    `Read at:` line is the record that anyone read the protocol at *this* pin. A pin bump changes the protocol
+    underneath a site; nothing else makes that visible, so this row is what stops a bump from being a silent
+    update. Measured reason: a header rename, a payload field and a switch shipped across four tags in one week,
+    and each one asked the site to look at something.
+    """
+    if not os.path.exists(os.path.join(ROOT, "ENGINE.lock")):
+        # The engine's own half. Losing the protocol file is easy — it is prose, and prose is not imported.
+        p = os.path.join(ROOT, "SEAM.md")
+        ok("the engine carries its side of the seam, and the copy that ships with a pin is real",
+           os.path.exists(p), os.path.relpath(p, ROOT) if os.path.exists(p)
+           else "SEAM.md is missing: sites would receive a pin with no protocol to read")
+        if os.path.exists(p):
+            text = io.open(p, encoding="utf-8", errors="replace").read()
+            need = ["Surfaces that must not move silently", "Change log", "Asks", "On load"]
+            ok("and it says the things a site needs from it: how to read on load, what may not move silently, "
+               "the change log, and how a request crosses",
+               all(n.lower() in text.lower() for n in need),
+               ", ".join(n for n in need if n.lower() not in text.lower()) or "all four sections present")
+            newest = ""
+            try:
+                g = subprocess.run(["git", "-C", ROOT, "tag", "--sort=-v:refname"], capture_output=True,
+                                   text=True, encoding="utf-8", errors="replace", timeout=60)
+                newest = next((l.strip() for l in (g.stdout or "").splitlines()
+                               if l.strip().startswith("v")), "")
+            except Exception:                                          # noqa: BLE001
+                newest = ""
+            if newest:
+                ok(f"the newest engine release ({newest}) has a row in that change log, so a site bumping to it "
+                   "is told what to re-check",
+                   newest in text,
+                   "the release has no row: the bump arrives with nothing saying what changed for a site. "
+                   "Write the row in the same commit as the change, not afterwards"
+                   if newest not in text else "named in the table")
+        return
+
+    if not os.path.exists(os.path.join(ROOT, "SEAM.md")):
+        skip("this site read the engine's protocol at the pin it runs",
+             "this pin ships no SEAM.md, so there was no protocol to read: the file arrives with the copy, "
+             "so bump to a pin that carries it and this row gets teeth")
+        return
+    p = os.path.join(ROOT, vend.SEAM_SITE)
+    if not os.path.exists(p):
+        ok("this site carries its own half of the seam", False,
+           f"{vend.SEAM_SITE} is missing. `python tools/papertrail-vendor.py --dest . --revendor --tag {tag}` "
+           "writes the questions; answering them is this site's job, not the engine's")
+        return
+    said = vend.read_seam_pin(ROOT)
+    ok(f"this site says it read the engine's protocol at the pin it runs — the protocol arrives with the copy, "
+       f"so a bump changes it underneath",
+       bool(tag) and said == tag,
+       f"{vend.SEAM_SITE} reads `{said or '?'}`, ENGINE.lock runs `{tag or '?'}`"
+       + ("" if said == tag else " — read SEAM.md's change log for anything it says *a site must*, then move "
+                                 "that line and add a bump-diary line"))
+    seam_txt = io.open(p, encoding="utf-8", errors="replace").read()
+    open_q = seam_txt.count("TBD —")
+    ok("and the site's half is answered, not left as the questions the tool wrote",
+       open_q == 0,
+       f"{open_q} question(s) still open in {vend.SEAM_SITE}: what this site relies on, and what it asks the "
+       "engine for, are the two things the engine cannot know about itself" if open_q else "answered")
+    ref_line = ""
+    for line in io.open(p, encoding="utf-8", errors="replace"):
+        if "Deploy ref" in line:
+            ref_line = line
+            break
+    want = vend.read_deploy_ref(ROOT) or ""
+    ok("and the seam note agrees with the ref this site's update machine stands on",
+       bool(want) and want in ref_line,
+       f"DEPLOY_REF says `{want or '?'}`, the seam note says "
+       f"`{(ref_line.split('`')[1] if '`' in ref_line else '?')}`")
+
+
 def nested_site_rows():
     """Measure a pinned site that lives *inside* this checkout — `sites/<slug>`, which is where `pt new`
     puts a site and where the example site lives.
@@ -200,6 +276,8 @@ def main():
     nested_site_rows()
     vend = load_vendor()
     deploy_rows(vend)
+    if not os.path.exists(os.path.join(ROOT, "ENGINE.lock")):
+        seam_rows(vend)          # the engine's half: its own protocol file and its change log
     lock_p = os.path.join(ROOT, "ENGINE.lock")
     if not os.path.exists(lock_p):
         skip("the pin matches the code beside it",
@@ -215,6 +293,7 @@ def main():
         return finish()
 
     tag, commit = lock.get("tag") or "", lock.get("commit") or ""
+    seam_rows(vend, tag)
     ok("the pin names both a tag and the exact commit it was taken at",
        bool(tag) and len(commit) == 40, json.dumps({"tag": tag, "commit": commit[:9]}))
     src, whence = engine_source()
