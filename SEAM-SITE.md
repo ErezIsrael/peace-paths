@@ -31,6 +31,22 @@ Measured against the live deployment, 2026-12-06, not assumed from reading the c
 local config (`site.json`, `categories.json`, `rss-feeds.json`, `prompts.json`, `vocabulary.json`,
 `source-profiles.json`, `stakeholders.json`, `taxonomy.json`, `.env`, `.state/`, `app/data.json`).
 
+## How to read the published payload without misreading it
+
+Measured live on 2026-12-08, written down because an agent that does not know this reads a healthy site as a broken one:
+
+- `solutions[].events` holds **2 rows per tracker** (`EVENTS_INLINE_PER_SOLUTION = 2`, a compat floor for a cached
+  old `app.js`). Seven trackers ⇒ 14 inline rows. That is not lost data.
+- the history a reader sees lives in `events/<id>.json`: today 461 / 297 / 186 / 176 / 109 / 67 / 10 rows,
+  **1306 rows total**, each file declaring `total` and `shown` (shown capped at 200) and carrying `milestones`.
+- `recentEvents` carries 40 of those 1306 (`RECENT_EVENTS_INLINE`), and `recentEventsTotal` says 1306.
+- `health.json` counts the archive, not the inline rows: `counts.events = 1306`. Its duration key is
+  `durationSec`, and there is no top-level `events`/`duration` — probing those reads `None` and suggests a failure
+  that never happened. A probe of the payload for `counts` also reads `None`: counts live in health, not the payload.
+- `curl` on `/events/<id>.json` with no user-agent gets **403 from Cloudflare bot mitigation** while `/data.json`
+  answers 200. Live checks of the archive routes must send a browser UA (`check-pt` does), or they measure the
+  mitigation and not the site.
+
 ## Facts the engine should not have to guess about this site
 
 Kept here because an engine session asking "what does a site look like?" benefits from one real answer, and
