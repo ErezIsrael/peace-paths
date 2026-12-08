@@ -134,6 +134,13 @@ what the engine should become — lives in `C:/Users/Erez/.pi/agent/projects/pap
 pi project with its own `AGENTS.md`. **A session opened here changes this site's page and this site's data
 pipeline, and nothing else.** The only legitimate way for engine behaviour to reach this site is a pin bump.
 
+Read the seam before anything else in a session here: **`SEAM-SITE.md`** is this site's half — the payload keys,
+headers, routes and KV names it depends on, what it has asked the engine for, and the bump diary — and
+**`SEAM.md`** is the engine's protocol, which arrives with the pin, so what you read is the version this site's
+code was built against. A bump moves that protocol underneath the site; `tools/check-pin.py` fails while
+`SEAM-SITE.md`'s `Read at:` line names anything other than `ENGINE.lock`, and refuses one whose questions were
+never answered.
+
 The rules below bind *here* even though the engine is somewhere else:
 
 | rule | why it is still this repository's business |

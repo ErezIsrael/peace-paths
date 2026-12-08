@@ -1,0 +1,92 @@
+# SEAM-SITE.md — this site's half of the seam
+
+**Read at:** `v0.9.41`
+**Deploy ref:** `deploy/v0.9.41` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
+**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.41`
+
+`SEAM.md` (the engine's protocol, arriving with the pin) and this file are read together, on load, in this
+project. `check-pin.py` fails while **Read at** names a pin other than `ENGINE.lock`, so this line is not
+decoration: bump the pin, go over the change log, then move this line.
+
+Nothing here travels to the engine. A site's config, sources, language list, model names, KV ids, addresses and
+editorial policy stay in this repository (or in the gitignored local config it reads) — see the last section of
+`SEAM.md`.
+
+## What this site relies on from the engine
+
+Measured against the live deployment, 2026-12-06, not assumed from reading the code.
+
+| surface | what this site actually uses |
+|---|---|
+| payload keys | `meta` (`slug`, `name`, `tagline`, `baseUrl`, `languages`, `defaultLanguage`, `legacyDataHeader`), `solutions[]` with `counts` / `signalCounts` / `sourceMix` / `sharedWith` / `phases` / `eventsFiles`, `recentEventsTotal`, `lastUpdated` |
+| response headers | `app/app.js` reads `X-Papertrail-Data` first and `X-Peace-Paths-Data` as fallback (`servedFromHeader`). `legacy_data_header` is **off** here: readers get the declared name only |
+| KV keys | `data.json`, `data.json.prev`, `events/<id>.json`, `health.json` — one namespace per site, `peace_data` binding on the Pages project |
+| routes | `/`, `/data.json`, `/health.json`, `/events/<id>.json`, `/s/<id>` (+ `?lang=`), `/sitemap.xml`, `/robots.txt`, `/404.html` — all five Functions are deployed by this repository's `functions/` |
+| CLI the panel and the diary use | `pt settings --json`, `pt translations [--term|--stale-config|--unlabelled]`, `pt doctor`, `pt build`, `pt serve`, `ai-analyze-prod.py --status / --fast / --daily / --corpus-status` |
+| update machine | systemd `ExecStartPre` = fetch, newest `deploy/*` tag, `git checkout`, `tools/check-pin.py`; no leading `-`, so a failed sync stops the run |
+| checks that are this site's own | `tools/check-admin.py`, `tools/check-export.py` — the engine battery lists them as absent rather than pretending to run them |
+
+**Site-owned files** (a bump leaves them alone; do not edit engine files here): `app/`, `README.md`,
+`AGENTS.md`, `.gitignore`, `SEAM-SITE.md`, `admin/`, `test/`, `ops/`, `AUDIT-2026-11.md`, and the gitignored
+local config (`site.json`, `categories.json`, `rss-feeds.json`, `prompts.json`, `vocabulary.json`,
+`source-profiles.json`, `stakeholders.json`, `taxonomy.json`, `.env`, `.state/`, `app/data.json`).
+
+## Facts the engine should not have to guess about this site
+
+Kept here because an engine session asking "what does a site look like?" benefits from one real answer, and
+because these numbers changed decisions in the engine:
+
+- **72 feeds.** Five refuse this machine under every user-agent tried — Guardian, Amnesty, Euronews-ME, Iran
+  International, Center for Human Rights (Iran) — with 403/406, including a desktop browser string. A bare
+  `Mozilla/5.0` is worse (one more refusal). Those five read as healthy in `/health.json` because the fetch
+  corpus holds their validators and conditional GET answers `304`.
+- **Three published languages**: `he` (default, RTL), `en`, `ar`. Translation is where the model time goes.
+- **Translation cache on the update machine:** ~4530 decisions, **4448 written before entries carried the ask
+  that produced them** (`cacheUnlabelled`). They are served and counted, not silently trusted.
+- **Cadence**: fast every 2 h between 07:00 and 21:00 plus 01:00 and 05:00, daily at 02:00. `fast_window_hours`
+  (6) has to stay comfortably above the 4 h largest gap, and `endpoint_wait_minutes` below the unit timeout.
+- **A second machine exists.** This laptop is off most of the time; runs happen on the update server. A check
+  that measures "this checkout" without saying which machine means nothing here.
+
+## Asks — site → engine
+
+Written when something hurts, with the command and its output. Answered asks keep their tag.
+
+| # | state | the ask | where it stands |
+|---|---|---|---|
+| A1 | **answered, `v0.9.40`** | 4448 translation decisions had no recorded rules and no door: `--stale-config` cannot name a decision that has no rules. | `pt translations --unlabelled` selects them; `--drop` still has to be said. Nothing was dropped here yet — that stays an operator decision |
+| A2 | **answered, `v0.9.35`** | a feed answered as `PeaceMeter/1.0`, a name from a predecessor project, printed by every deployment. | fetch identity built from `site.json` slug + engine version + `base_url`; `pt settings` prints the string that goes out |
+| A3 | **answered, `v0.9.35`–`36`** | the update machine followed `main`, so a bump committed and never pushed simply never arrived — and both machines' batteries stayed green. | `DEPLOY_REF` + `deploy/*` tags + `check-pin` rows + the unit checks out the tag |
+| A4 | **open** | five feeds refuse this machine for every identity. Should the engine support a **per-feed** identity (`rss-feeds.json` entry-level `user_agent`/headers), or should a site be told to retire them and keep one global identity? A site cannot answer this alone: it is a mechanism question, not a config value. | no engine answer yet; today's answer was "keep the global identity, keep the feeds, accept `304`" |
+| A5 | **open** | `test-functions` hard-skips on the update server (no `node`). Either the engine offers a way to exercise the Functions without a Node runtime, or the battery should say louder that a site running updates cannot test its own edge code. | currently: one named skip per battery run on that machine |
+| A6 | **open** | the legacy header name. It is off for this site; `X-Peace-Paths-Data` still exists as a switch and in the frontend fallback. When **every** site an operator runs is off, the engine should be able to drop the fallback and the switch in one move. | needs an engine-side way to ask "is any site still on it?" — the answer lives in each site's `SEAM-SITE.md`, which the engine cannot enumerate |
+| A7 | **open** | thresholds are still chosen from one deployment's measurements (`pt calibrate` is deferred). Recorded here so a future reader of this diary does not mistake today's tuning for tuning that was measured across sites. | tracked in the engine's `PLAN.md`, not in this repository |
+
+## Bump diary — newest first, with what was actually re-checked
+
+- **`v0.9.41`** — pipeline version string only (`3.15.1`). Re-checked: `/health.json` names the version that ran.
+- **`v0.9.40`** — the header switch, and the door for unlabelled decisions. Re-checked live: `/data.json` answers
+  under `X-Papertrail-Data` alone, the page still renders with no page errors, `meta.legacyDataHeader` false.
+  This site's `app/app.js` was already reading the declared name, so the switch went off with no frontend change.
+- **`v0.9.39`** — docs (`docs/invariants.md`) about what an update machine checks out. Re-checked: the unit's
+  `ExecStartPre` and the invariant agree.
+- **`v0.9.37`–`38`** — `DEPLOY_REF`, take-back of engine-only files by name. This site's `PLAN.md` (the engine's
+  roadmap, copied in by an unaware tool and committed by an `add -A`) left this repository at that bump.
+- **`v0.9.34`–`36`** — fetch identity, translation decision labels, deploy ref. Re-checked: identity in
+  `pt settings`, counters in `/health.json`, tag pushed, update machine moved.
+
+## What to do when the engine moves
+
+```bash
+cd "<this checkout>"
+python -X utf8 tools/papertrail-vendor.py --dest . --revendor --tag v<new>   # previous pin runs the tool
+python -X utf8 tools/papertrail-vendor.py --dest . --revendor --tag v<new>   # again: the new copy may record
+                                                                            # something the old one could not
+python -X utf8 tools/run-checks.py
+# go over SEAM.md's change log rows newer than your old pin; anything saying "a site must" is work here
+# edit this file: Read at: <new pin>, and a line in the bump diary
+git add -A && git commit && git tag deploy/v<new> && git push origin main deploy/v<new>
+```
+
+A second `--revendor` at the same tag is not a mistake: a bump is performed by the copy of the tool that was
+pinned **before** the bump, so anything the new copy records is missing from the bump that installs it.
