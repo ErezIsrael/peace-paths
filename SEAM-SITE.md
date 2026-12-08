@@ -64,6 +64,25 @@ because these numbers changed decisions in the engine:
 - **A second machine exists.** This laptop is off most of the time; runs happen on the update server. A check
   that measures "this checkout" without saying which machine means nothing here.
 
+## Handover note for an engine session (short: what changed here, and whether it matters to you)
+
+Written 2026-12-08 by the `peace-paths` project. If you are building or maintaining the engine — or another site
+with similar pages — this is the whole list of what moved from this side, and whether you need to care.
+
+| engine tag | what moved | relevant to another site building similar pages? |
+|---|---|---|
+| `v0.9.42` | `SEAM.md` starts shipping **inside the pin**; `papertrail-vendor.py` writes a starter `SEAM-SITE.md` and never rewrites one; `check-pin` fails on a missing, stale (`Read at:` ≠ `ENGINE.lock`) or unanswered seam note, or one disagreeing with `DEPLOY_REF`; the engine fails a release with no change-log row | **yes** — any site pinned at ≥ this tag gets those checks. A site that never fills its half in will fail its own pin check. The engine must never answer that file for a site |
+| `v0.9.43` | offline checks only: `check-archive-dedupe` and `check-wizard` had fixtures pinned to a calendar date the pipeline does not share, and failed as time passed | **only if you wrote a check that asks *how old*** — a fixture must take its dates from the clock the code reads. No wire, no payload, no frontend effect |
+| `v0.9.44`–`v0.9.45` | `read_seam_pin` reads the `Read at:` pin out of prose (bold around the label, backticks around the pin, a markdown table row) instead of one typographic shape | **yes, cosmetically** — a hand-edited seam note in any shape now parses. No wire |
+| — (ask **A8**, unanswered) | five feeds here return 403/404 for every fetch identity measured, while the shared fetch corpus answers with `304`, so `health.json` says `failing: []` about a body last read weeks ago | **yes, open** — the ask is that a corpus row carry the age of its last body. Nothing was changed for this; until it is, a green feed column means the exchange answered, not that content arrived |
+
+Nothing here changed: payload keys, published response headers (`legacy_data_header` stays off for this site), KV
+key names, routes, the frontend contract, or the pipeline version (`3.15.1`). A site that does not bump is unaffected.
+
+Scope note, so the next session does not repeat this one's mistake: the `peace-paths` project authored the seam
+*content* and reported the bugs; it should **not** have cut engine tags or re-pinned another site. Engine releases
+and other sites belong to the `papertrail` project.
+
 ## Asks — site → engine
 
 Written when something hurts, with the command and its output. Answered asks keep their tag.
