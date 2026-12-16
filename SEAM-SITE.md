@@ -1,8 +1,8 @@
 # SEAM-SITE.md — this site's half of the seam
 
-**Read at:** `v0.9.45`
-**Deploy ref:** `deploy/v0.9.45` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
-**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.45`
+**Read at:** `v0.9.46`
+**Deploy ref:** `deploy/v0.9.46` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
+**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.46`
 
 `SEAM.md` (the engine's protocol, arriving with the pin) and this file are read together, on load, in this
 project. `check-pin.py` fails while **Read at** names a pin other than `ENGINE.lock`, so this line is not
@@ -55,7 +55,11 @@ because these numbers changed decisions in the engine:
 - **72 feeds.** Five refuse this machine under every user-agent tried — Guardian, Amnesty, Euronews-ME, Iran
   International, Center for Human Rights (Iran) — with 403/406, including a desktop browser string. A bare
   `Mozilla/5.0` is worse (one more refusal). Those five read as healthy in `/health.json` because the fetch
-  corpus holds their validators and conditional GET answers `304`.
+  corpus holds their validators and conditional GET answers `304`. Since engine `v0.9.46` the exchange stamp and
+  the body stamp are kept apart (`feeds.last_body`), so `health.json → corpus.bodyStale` and the run line name
+  each of the five with the age of its last body; the retire-or-carry decision per feed is made here, with that
+  number in hand (ask A4 came back **no** — no per-feed identity; the decision is recorded in the engine's
+  `CONFIG.md`).
 - **Three published languages**: `he` (default, RTL), `en`, `ar`. Translation is where the model time goes.
 - **Translation cache on the update machine:** ~4530 decisions, **4448 written before entries carried the ask
   that produced them** (`cacheUnlabelled`). They are served and counted, not silently trusted.
@@ -74,10 +78,12 @@ with similar pages — this is the whole list of what moved from this side, and 
 | `v0.9.42` | `SEAM.md` starts shipping **inside the pin**; `papertrail-vendor.py` writes a starter `SEAM-SITE.md` and never rewrites one; `check-pin` fails on a missing, stale (`Read at:` ≠ `ENGINE.lock`) or unanswered seam note, or one disagreeing with `DEPLOY_REF`; the engine fails a release with no change-log row | **yes** — any site pinned at ≥ this tag gets those checks. A site that never fills its half in will fail its own pin check. The engine must never answer that file for a site |
 | `v0.9.43` | offline checks only: `check-archive-dedupe` and `check-wizard` had fixtures pinned to a calendar date the pipeline does not share, and failed as time passed | **only if you wrote a check that asks *how old*** — a fixture must take its dates from the clock the code reads. No wire, no payload, no frontend effect |
 | `v0.9.44`–`v0.9.45` | `read_seam_pin` reads the `Read at:` pin out of prose (bold around the label, backticks around the pin, a markdown table row) instead of one typographic shape | **yes, cosmetically** — a hand-edited seam note in any shape now parses. No wire |
-| — (ask **A8**, unanswered) | five feeds here return 403/404 for every fetch identity measured, while the shared fetch corpus answers with `304`, so `health.json` says `failing: []` about a body last read weeks ago | **yes, open** — the ask is that a corpus row carry the age of its last body. Nothing was changed for this; until it is, a green feed column means the exchange answered, not that content arrived |
+| `v0.9.46` (asks **A8** and **A4**) | five feeds here return 403/404 for every fetch identity measured, while the shared fetch corpus answers with `304`, so `health.json` said `failing: []` about a body last read weeks ago | **answered** — A8: the corpus keeps the exchange stamp and the body stamp apart; `corpus.bodyStale` and a run line name each feed whose body went quiet and how old it is. A4: **no** per-feed identity — a credential-shaped setting keyed to a URL is the one part of a feed that moves; the decision is recorded in the engine's `CONFIG.md`. The retire-or-carry call per quiet feed stays this site's, made with the new age numbers |
 
-Nothing here changed: payload keys, published response headers (`legacy_data_header` stays off for this site), KV
-key names, routes, the frontend contract, or the pipeline version (`3.15.1`). A site that does not bump is unaffected.
+Nothing here changed across `v0.9.42`–`v0.9.46`: payload keys, published response headers (`legacy_data_header`
+stays off for this site), KV key names, routes, the frontend contract. `v0.9.46` moved the corpus schema (an
+internal file, `last_body` added empty to an existing one) and the pipeline version string (`3.15.2`); neither
+is on the wire. A site that does not bump is unaffected.
 
 Scope note, so the next session does not repeat this one's mistake: the `peace-paths` project authored the seam
 *content* and reported the bugs; it should **not** have cut engine tags or re-pinned another site. Engine releases
@@ -92,14 +98,20 @@ Written when something hurts, with the command and its output. Answered asks kee
 | A1 | **answered, `v0.9.40`** | 4448 translation decisions had no recorded rules and no door: `--stale-config` cannot name a decision that has no rules. | `pt translations --unlabelled` selects them; `--drop` still has to be said. Nothing was dropped here yet — that stays an operator decision |
 | A2 | **answered, `v0.9.35`** | a feed answered as `PeaceMeter/1.0`, a name from a predecessor project, printed by every deployment. | fetch identity built from `site.json` slug + engine version + `base_url`; `pt settings` prints the string that goes out |
 | A3 | **answered, `v0.9.35`–`36`** | the update machine followed `main`, so a bump committed and never pushed simply never arrived — and both machines' batteries stayed green. | `DEPLOY_REF` + `deploy/*` tags + `check-pin` rows + the unit checks out the tag |
-| A4 | **open** | five feeds refuse this machine for every identity. Should the engine support a **per-feed** identity (`rss-feeds.json` entry-level `user_agent`/headers), or should a site be told to retire them and keep one global identity? A site cannot answer this alone: it is a mechanism question, not a config value. | no engine answer yet; today's answer was "keep the global identity, keep the feeds, accept `304`" |
-| A5 | **open** | `test-functions` hard-skips on the update server (no `node`). Either the engine offers a way to exercise the Functions without a Node runtime, or the battery should say louder that a site running updates cannot test its own edge code. | currently: one named skip per battery run on that machine |
+| A4 | **answered, `v0.9.46` — the engine said no** | five feeds refuse this machine for every identity. Should the engine support a **per-feed** identity (`rss-feeds.json` entry-level `user_agent`/headers), or should a site be told to retire them and keep one global identity? A site cannot answer this alone: it is a mechanism question, not a config value. | no per-feed identity: a third element on an `rss-feeds.json` row keys a credential-shaped setting to a URL, the one part of a feed that moves; the decision is recorded in the engine's `CONFIG.md` beside the knob. What changed is visibility (A8): the retire-or-carry call is now made per feed, with the age of its last body in hand |
+| A5 | **answered, `v0.9.44`** | `test-functions` hard-skips on the update server (no `node`). Either the engine offers a way to exercise the Functions without a Node runtime, or the battery should say louder that a site running updates cannot test its own edge code. | the skip names the binary and the summary counts it apart from a pass (`SKIP test-functions — this machine has no 'node' — the check did not run`); re-measured at v0.9.46 with node off `PATH`, so a Functions test that never ran cannot be read as one that passed |
 | A6 | **open** | the legacy header name. It is off for this site; `X-Peace-Paths-Data` still exists as a switch and in the frontend fallback. When **every** site an operator runs is off, the engine should be able to drop the fallback and the switch in one move. | needs an engine-side way to ask "is any site still on it?" — the answer lives in each site's `SEAM-SITE.md`, which the engine cannot enumerate |
 | A7 | **open** | thresholds are still chosen from one deployment's measurements (`pt calibrate` is deferred). Recorded here so a future reader of this diary does not mistake today's tuning for tuning that was measured across sites. | tracked in the engine's `PLAN.md`, not in this repository |
-| A8 | **open** | a **blocked** feed is invisible. Measured from the update server on 2026-12-07 against all 72 configured feeds: five (The Guardian, Amnesty, Euronews Middle East, Iran International, Center for Human Rights/Iran) fail for every identity — the old `PeaceMeter` UA, the engine's site-derived UA, a browser UA; plain `Mozilla/5.0` loses one more. The shared fetch corpus then answers each of those with `304 Not Modified`, so `health.json` prints `failing: []` while the body behind the row was last read weeks ago. Ask: a corpus row should carry **the age of its last body**, and health should name a feed whose body has not been re-read in N days. | no engine answer yet; today's honest answer is that a green feed column here is evidence about the HTTP exchange, not about the content |
+| A8 | **answered, `v0.9.46`** | a **blocked** feed is invisible. Measured from the update server on 2026-12-07 against all 72 configured feeds: five (The Guardian, Amnesty, Euronews Middle East, Iran International, Center for Human Rights/Iran) fail for every identity — the old `PeaceMeter` UA, the engine's site-derived UA, a browser UA; plain `Mozilla/5.0` loses one more. The shared fetch corpus then answers each of those with `304 Not Modified`, so `health.json` prints `failing: []` while the body behind the row was last read weeks ago. Ask: a corpus row should carry **the age of its last body**, and health should name a feed whose body has not been re-read in N days. | `feeds.last_body` (corpus schema 2, added empty to an existing file), `health.json → corpus.bodyStale`, a run line naming each overdue feed with its age, and `--corpus-status` printing both stamps; `feed_body_stale_days` (default 14, range 1–365) is the knob. `last_fetch` still moves on a 304, because that is what a 304 is |
 
 ## Bump diary — newest first, with what was actually re-checked
 
+- **`v0.9.46`** — a `304` is an exchange, not a body. Re-checked here: `ENGINE.lock` pins v0.9.46 (`8466ff9`);
+  the corpus schema gained `last_body` empty without losing a row; `health.json → corpus.bodyStale` and the run
+  line name the overdue feeds with their ages; `--corpus-status` prints both stamps; the battery is green with
+  the new `check-corpus` rows. Asks A4/A5/A8 recorded answered above; A6/A7 stay open. Nothing in this release
+  moved the payload, the headers, the KV keys or the frontend. The retire-or-carry decision for the five quiet
+  feeds stays this site's sourcing call, made with the new age numbers.
 - **`v0.9.45`** — engine copy bumped **`v0.9.41` → `v0.9.45`** in one bump, so this line covers four releases.
   - `v0.9.42` — **this seam exists**: `SEAM.md` ships with the pin, `SEAM-SITE.md` is site-owned and survives a
     bump, and `check-pin.py` fails while `Read at:` disagrees with `ENGINE.lock` or the questions above are

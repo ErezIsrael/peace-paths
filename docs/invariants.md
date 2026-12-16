@@ -108,7 +108,19 @@ implied.
 
 ## A fetch is worth keeping, and a shared fetch is worth keeping once
 - **The corpus stores raw items and never a judgement.** Verdicts (category, relevance, tier, signal, translation) are per site and live in that site's own state. Enforced by review and visible in the schema: the corpus has no category column. `tools/check-corpus.py` proves two sites reading one wire store it **once** while publishing separate payloads.
-- **A `304 Not Modified` is not a feed failure.** It does not enter `feeds.failing`, does not raise a warning, and does not grow the corpus. Enforced: `tools/check-corpus.py`.
+- **A `304 Not Modified` is not a feed failure** — and it is not a feed *speaking* either. It does not enter
+  `feeds.failing`, does not raise a warning, and does not grow the corpus. What carries the other half of the
+  fact is `feeds.last_body`, the last answer that arrived with a body: `feed_body_stale_days` (default 14)
+  decides when the age of a body is named — in the run, in `health.json → corpus.bodyStale`, and in
+  `--corpus-status` — with the age and with where the date came from. Measured by the operator of a live site
+  (`SEAM-SITE.md` ask A8): 5 of its 72 feeds answer `403/406` to every identity the pipeline can send, the
+  corpus keeps their validators, so every later conditional GET is answered `304`, and the panel read
+  `failing: []` over bodies weeks old. The engine did not add a per-feed identity (ask A4, and the same
+  argument as A64); it added the column that says when a source has to be retired or carried knowingly.
+  Enforced: `tools/check-corpus.py` — an answer with a body stamps both columns, a `304` moves one and leaves
+  the other; a body pushed back 26 days is named at 26 days `from: "body"` and the knob at 40 stops naming it;
+  a corpus on the old schema gains the column empty and is measured by the last item it stored, `from: "item"`,
+  so a migration cannot call a healthy feed overdue; a feed with no row there is `unknown`, never fresh.
 - **A feed that gave nothing gets back what it gave before** (within `corpus_retention_days`), through the same age, title-hygiene and dedupe filters as a live fetch, never twice in one run, and the run prints where the items came from. Enforced: `tools/check-corpus.py`, including the case that matters: the page still carries the day a feed can no longer serve.
 - **A corpus that cannot be opened is reported and survived**, never fatal, and it appears in `health.json → warnings` so a missing safety net cannot be mistaken for health.
 - **One connection, used by one thread at a time.** The fetch pool is twelve threads wide and the corpus is one sqlite3 file, so the connection is never handed out raw: it goes through a wrapper that holds a lock, and reads return materialised rows. `check_same_thread=False` removes sqlite3's objection to the thread; it does not make concurrent use safe. Measured on the first deployment run: 501 store calls, 433 rows in the table, and "bad parameter or other API misuse" in `health.json`, with the engine's own counters claiming more rows than the file held. Enforced: `tools/check-corpus.py` section E, which fails eight ways when the lock is taken back out.

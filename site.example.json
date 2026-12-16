@@ -47,6 +47,7 @@
     "stale_after_hours": 26,
     "translation_cache_max": 8000,
     "corpus_retention_days": 30,
+    "feed_body_stale_days": 14,
     "archive_retention_days": 45,
     "archive_publish_rows": 200
   }

@@ -12,7 +12,10 @@ The letters name the sections, not the order they run in:
      deployment run produced, which the engine's own counters did not show;
   B. two sites reading the same wire store it once — while each keeps its own payload and seen-store;
   C. a feed that dies mid-week does not empty the page it filled yesterday;
-  D. `PT_CORPUS=off` still runs, and an unusable corpus path is reported, never fatal.
+  D. `PT_CORPUS=off` still runs, and an unusable corpus path is reported, never fatal;
+  F. a body stamp and an exchange stamp are different facts: a feed answered `304` for ever keeps a
+     green `failing: []` while its content ages, so the ages of bodies are reported by name, and a
+     corpus written by the older schema (no body column) is migrated and not misread as stale.
 
     python tools/check-corpus.py
 """
@@ -29,6 +32,7 @@ import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -379,6 +383,117 @@ def main():
         ok("and the reason is printed where an operator will read it",
            bool(warn) and os.path.join(TMP, "corpus") in out_bad,
            warn[0][:120] if warn else "no warning printed")
+
+        # ── F. the exchange and the content are two different facts ──
+        # Measured by the operator of a real site on 2026-12-07 (ask A8): five of its 72 feeds answer
+        # 403/406 to every fetch identity the pipeline can send, and the corpus holds their validators,
+        # so every later run is answered `304` and health printed `failing: []` over a body last read
+        # weeks ago. Everything below is a fixture on 127.0.0.1: a feed that answers once and is then
+        # answered 304 for ever, and a clock that is moved by writing dates, never by waiting.
+        print("\na feed that only answers `304` is named for the age of its body, not the health of the exchange")
+        mod6 = load_pipeline(os.path.join(TMP, "corpus-f", "articles.sqlite"))
+        urllib.request.urlopen(base + "/revive", timeout=5)
+        fc = mod6._corpus_open()
+        f_url = base + "/feed/age"
+        json.dump([["Guardian-ish", f_url, "", "Guardian-ish"]],
+                  io.open(os.path.join(TMP, "feeds-f.json"), "w", encoding="utf-8"), indent=1)
+        mod6.RSS_FEEDS_FILE = os.path.join(TMP, "feeds-f.json")
+        got6 = mod6.fetch_rss(f_url, "Guardian-ish", 8, "Guardian-ish", fc)
+
+        def stamps(conn):
+            return conn.execute("SELECT last_fetch, last_body, last_status FROM feeds WHERE url = ?",
+                                (f_url,)).fetchone()
+
+        s1 = stamps(fc)
+        ok("an answer with a body stamps the exchange *and* the body",
+           bool(got6) and s1 and s1[0] and s1[1] and s1[2] == 200,
+           f"fetch={s1[0]!r} body={s1[1]!r} status={s1[2] if s1 else None}")
+        mod6.fetch_rss(f_url, "Guardian-ish", 8, "Guardian-ish", fc)
+        # Both stamps are second-granular, and the two asks land in the same second: so the exchange
+        # stamp is pushed back by hand, and the question asked of the engine is whether a `304` pulls
+        # it forward while leaving the body stamp alone.
+        fc.execute("UPDATE feeds SET last_fetch = ? WHERE url = ?",
+                   ((datetime.now(timezone.utc) - timedelta(seconds=900)).isoformat()[:19], f_url))
+        fc.commit()
+        s2 = stamps(fc)
+        mod6.fetch_rss(f_url, "Guardian-ish", 8, "Guardian-ish", fc)
+        s3 = stamps(fc)
+        ok("a `304` moves the exchange stamp and leaves the body stamp where it was",
+           s3 and s3[0] > s2[0] and s3[1] == s1[1],
+           f"fetch {s2[0]} → {s3[0]}; body {s1[1]} → {s3[1]}")
+        ok("and while the body is fresh, nothing is called overdue",
+           mod6._corpus_body_ages().get("stale") == [],
+           json.dumps(mod6._corpus_body_ages().get("stale"))[:120])
+
+        def backdate(conn, days, column="last_body"):
+            iso = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()[:19]
+            conn.execute(f"UPDATE feeds SET {column} = ? WHERE url = ?", (iso, f_url))
+            conn.commit()
+            return iso
+
+        backdate(fc, 26)
+        ages = mod6._corpus_body_ages()
+        named = [r for r in ages.get("stale") or [] if r["url"] == f_url]
+        ok("a body 26 days old is named, with its age and where the date came from",
+           len(named) == 1 and 25 <= named[0]["days"] <= 26 and named[0]["from"] == "body",
+           json.dumps(named[:1]))
+        ok("and the exchange being current does not rescue it",
+           ages.get("fresh", 0) == 0 and ages.get("staleDays") == mod6.FEED_BODY_STALE_DAYS,
+           json.dumps({k: ages.get(k) for k in ("fresh", "staleDays")}))
+        ok("the health block carries it, so it is reportable and not only printed",
+           any(r.get("url") == f_url for r in (mod6._corpus_health().get("bodyStale") or [])),
+           json.dumps(mod6._corpus_health().get("bodyStale"))[:160])
+
+        # A corpus written by the previous schema has no body column at all. It must not be read as a
+        # warehouse of overdue feeds: the age falls back to the last item that feed stored.
+        old_db = os.path.join(TMP, "corpus-old", "articles.sqlite")
+        os.makedirs(os.path.dirname(old_db), exist_ok=True)
+        oc = sqlite3.connect(old_db)
+        oc.executescript("""
+            CREATE TABLE feeds (url TEXT PRIMARY KEY, name TEXT, publisher TEXT, etag TEXT,
+                                last_modified TEXT, last_fetch TEXT, last_status INTEGER,
+                                entries INTEGER, fails INTEGER DEFAULT 0);
+            CREATE TABLE articles (key TEXT PRIMARY KEY, feed_url TEXT, feed TEXT, publisher TEXT,
+                                   url TEXT, title TEXT, snippet TEXT, published TEXT,
+                                   pub_ts INTEGER, fetched_at TEXT);
+            """)
+        long_ago = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat()[:19]
+        oc.execute("INSERT INTO feeds (url, name, last_fetch, last_status, entries) "
+                   "VALUES (?, 'Old Row', ?, 200, 3)", (f_url, long_ago))
+        oc.execute("INSERT INTO articles (key, feed_url, feed, url, title, pub_ts, fetched_at) "
+                   "VALUES ('k1', ?, 'Old Row', 'http://wire.example/1', 'Old item', ?, ?)",
+                   (f_url, int(time.time()) - 4 * 86400, long_ago))
+        oc.commit()
+        oc.close()
+        mod7 = load_pipeline(old_db)
+        mod7.RSS_FEEDS_FILE = os.path.join(TMP, "feeds-f.json")
+        oc2 = mod7._corpus_open()
+        has_col = [r[1] for r in oc2.execute("PRAGMA table_info(feeds)").fetchall()]
+        ok("an old corpus gains the body column without being rewritten",
+           "last_body" in has_col and oc2.execute("SELECT last_body FROM feeds").fetchone()[0] is None,
+           f"columns: {has_col}")
+        ages7 = mod7._corpus_body_ages()
+        ok("a row with no body stamp is measured by the items it stored, not called overdue at once",
+           ages7.get("stale") == [], json.dumps(ages7.get("stale"))[:120])
+        oc2.execute("UPDATE articles SET fetched_at = ?", ((datetime.now(timezone.utc)
+                                                            - timedelta(days=31)).isoformat()[:19],))
+        oc2.commit()
+        ages8 = mod7._corpus_body_ages()
+        named8 = (ages8.get("stale") or [])[0] if ages8.get("stale") else {}
+        ok("and when those items are themselves months old it is named, and says the date is inferred",
+           named8.get("from") == "item" and named8.get("days", 0) >= 30,
+           json.dumps(named8))
+        json.dump([["Guardian-ish", f_url, "", "Guardian-ish"],
+                   ["Never Asked", base + "/feed/never-asked", "", "Never Asked"]],
+                  io.open(os.path.join(TMP, "feeds-f2.json"), "w", encoding="utf-8"), indent=1)
+        mod7.RSS_FEEDS_FILE = os.path.join(TMP, "feeds-f2.json")
+        ages9 = mod7._corpus_body_ages()
+        ok("a feed with no corpus row at all is unknown, never counted fresh",
+           any(r.get("url") == base + "/feed/never-asked" for r in (ages9.get("unknown") or []))
+           and not any(r.get("url") == base + "/feed/never-asked" for r in (ages9.get("stale") or [])),
+           json.dumps(ages9.get("unknown"))[:160])
+        fc.close()
+        oc2.close()
     finally:
         srv.shutdown()
         wipe()

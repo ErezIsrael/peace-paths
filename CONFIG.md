@@ -224,6 +224,14 @@ body is never asked for again. A bare `Mozilla/5.0` is strictly worse (one extra
 identifiability change, not an access trick — a feed that refuses this machine will not be argued out of it by
 a different string, and the name is free to change precisely because nothing on the wire depends on it.
 
+**There is no per-feed identity, and that is a decision, not an omission** (ask A4, raised from those five
+feeds). A third element on an `rss-feeds.json` row would key a credential-like setting to a URL, and a feed's
+URL is the one part of it that changes — the same argument that refused per-feed tuning at A64, and it would put
+two kinds of fact in one file. What the engine offers instead is the fact that decides the question: a feed that
+has not returned a **body** in `feed_body_stale_days` is named in the run, in `health.json → corpus.bodyStale`
+and in `--corpus-status`. That is the evidence for retiring a source, or for carrying it knowingly — a green
+`failing: []` has never meant more than "the exchange answered".
+
 ### The languages a site publishes
 
 `site.json → languages` is not a display preference; it is what the pipeline is allowed to produce.
@@ -316,6 +324,7 @@ them.
 | `daily_window_days` | `7` | 1…30 | a daily run reads further back |
 | `endpoint_wait_minutes` | `8` | 0…180 | how long a site waits its turn at the AI endpoint before it stops the run rather than starting a second model pass beside another site. Keep it **below the timeout of your shortest service unit**: if the unit kills the run at 15 min and the queue waits 20, the queue's patience is replaced by a kill and nobody is told which happened. `0` means "do not queue": a busy endpoint stops the run immediately |
 | `fast_window_hours` | `6` | 1…72 | a fast run reads further back |
+| `feed_body_stale_days` | `14` | 1…365 | how old a feed's last **body** may get before the run names it. This is the content question the feed column cannot ask: a `304` refreshes the exchange and proves nothing arrived. Lower it to hear about a blocked feed sooner; raise it for a site that reads slow-moving sources on purpose |
 | `milestone_shared_entities` | `3` | 1…12 | fewer shared actors are needed to call two turning points the same event |
 | `milestone_sim_threshold` | `0.2` | 0.01…1.0 | milestones merge on less shared wording |
 | `milestone_window_hours` | `36` | 1…336 | a turning point re-proposed later is still recognised as the same one |
@@ -416,6 +425,7 @@ Three behaviours follow, and each is asserted by `tools/check-corpus.py`:
 - **A second ask is a question, not a download.** The stored `ETag` goes out as `If-None-Match`; a host that has nothing new answers `304`, which is **not** recorded as a feed failure and does not grow the corpus. This is what makes several sites reading the same wire without a 429 epidemic possible — the second site pays a few hundred bytes.
 - **A feed that goes quiet is not amnesia.** A feed that answers with nothing — an error, an empty document, a `304` — gets back the items it gave earlier, within `corpus_retention_days`. They re-enter as ordinary articles, so they pass the same age, title-hygiene and dedupe filters as a live fetch, and the site's own seen-store decides whether they were already judged. The run says where they came from: `corpus: 3 item(s) recovered for 1 feed(s) that gave nothing this run`. Recovery is bounded by the run's own window — a fast run gets back the hours it reads, a daily run the days it reads — because the alternative is old news arriving as if it were new.
 - **A brand-new site in an existing checkout does not start from zero.** If a feed it wants is already in the corpus, its first run gets those items back. Otherwise its history still starts today — nothing here reaches further back than the oldest item any feed ever gave.
+- **A `304` is not a feed failure, and it is not content either.** Each corpus row keeps two stamps: `last_fetch` (the last exchange, which a `304` refreshes) and `last_body` (the last answer that carried a body). Measured on a real deployment on 2026-12-07 against all 72 of its feeds: five return 403/406 to every fetch identity the pipeline can send — the predecessor's name, the site-derived string, a desktop browser string — and because the corpus holds their validators, every later run is answered `304`, so `feeds.failing` printed `[]` over a body last read weeks ago. A run now prints an overdue feed (`⚠ The Guardian: no body from this feed for 26 days …`), `health.json → corpus.bodyStale` names every one with its age, and `corpus-status` shows both stamps per feed. A row written before the body column exists falls back to the last item that feed stored, and says so (`from: item`) rather than reporting a healthy feed as overdue.
 
 **What is shared is raw text. Judgements are not.** Categories, keyword priors, vocabulary, signal levels, milestones and the translation cache stay per site: the same item can be on-topic for one tracker and off-topic for another, and no site's opinion is inherited by a neighbour. The KV keys are unchanged and still not namespaced by site, so each site keeps its own namespace.
 

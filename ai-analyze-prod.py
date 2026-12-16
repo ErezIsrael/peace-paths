@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.15.1-a-payload-that-picks-its-own-header-names-and-a-door-for-the-decisions-it-forgot-the-rules-of"
+SCRIPT_VERSION = "3.15.2-a-304-proves-an-exchange-and-a-body-is-content"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -247,10 +247,18 @@ SEEN_STORE_FILE = os.path.join(_STATE_DIR, "seen.json")
 CORPUS_OVERRIDE = (os.environ.get("PT_CORPUS") or "").strip()
 CORPUS_FILE = "" if CORPUS_OVERRIDE.lower() in ("off", "none", "0") else (
     CORPUS_OVERRIDE or os.path.join(_SCRIPT_DIR, "corpus", "articles.sqlite"))
-CORPUS_SCHEMA = 1
+CORPUS_SCHEMA = 2
 # How long a stored item may be used to backfill a feed that has stopped answering. Past that the
 # item is not memory, it is stale news. Tunable: corpus_retention_days.
 CORPUS_RETENTION_DAYS = 30
+# How old a feed's last *body* may get before the run says so out loud. A `304 Not Modified` answers
+# the exchange, not the question: measured on a real deployment on 2026-12-07 against all 72 of its
+# configured feeds, five (a national paper, two wire services, two rights organisations) return
+# 403/406 to every identity this pipeline can send — the predecessor's name, the site-derived string,
+# a desktop browser string — and the corpus already holds their validators, so every later run is
+# answered `304` and `feeds.failing` stays empty over a body last read weeks ago.
+# Tunable: feed_body_stale_days.
+FEED_BODY_STALE_DAYS = 14
 _CORPUS_CONN = None
 _CORPUS_STATS = {"opened": False, "error": "", "stored": 0, "duplicates": 0, "notModified": 0,
                  "recovered": 0, "recoveredFeeds": 0, "dropped": 0}
@@ -319,7 +327,7 @@ def _corpus_open():
             CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
             CREATE TABLE IF NOT EXISTS feeds (
                 url TEXT PRIMARY KEY, name TEXT, publisher TEXT,
-                etag TEXT, last_modified TEXT, last_fetch TEXT,
+                etag TEXT, last_modified TEXT, last_fetch TEXT, last_body TEXT,
                 last_status INTEGER, entries INTEGER, fails INTEGER DEFAULT 0);
             CREATE TABLE IF NOT EXISTS articles (
                 key TEXT PRIMARY KEY, feed_url TEXT, feed TEXT, publisher TEXT,
@@ -329,6 +337,16 @@ def _corpus_open():
                 ON articles(feed_url, pub_ts DESC);
             """)
         conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('schema', ?)", (str(CORPUS_SCHEMA),))
+        # Schema 2 added `last_body`: the last answer that carried a body, as opposed to `last_fetch`,
+        # which also moves on a 304. An existing corpus gains the column empty, and the ages below
+        # fall back to the last item that feed stored there — so a migration cannot report a feed that
+        # has been healthy all along as overdue.
+        try:
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(feeds)").fetchall()]
+            if cols and "last_body" not in cols:
+                conn.execute("ALTER TABLE feeds ADD COLUMN last_body TEXT")
+        except sqlite3.Error as e:
+            _CORPUS_STATS["error"] = f"feeds table, body column: {e}"[:160]
         conn.commit()
         _CORPUS_CONN = _CorpusDB(conn, _CORPUS_LOCK)
         _CORPUS_STATS["opened"] = True
@@ -357,26 +375,32 @@ def _corpus_state(conn, url):
 
 
 def _corpus_note(conn, url, name, publisher, status, entries, etag="", last_modified=""):
-    """Record one attempt at one feed. The validator is kept only when the host sent one."""
+    """Record one attempt at one feed. The validator is kept only when the host sent one, and the
+    body stamp moves only on an answer that actually carried a body — a 304 refreshes `last_fetch`
+    and leaves `last_body` where it was, which is the whole difference between those two columns."""
     if conn is None:
         return
     now_iso = datetime.now(timezone.utc).isoformat()[:19]
+    code = int(status or 0)
+    body_at = now_iso if 200 <= code < 300 else None
     try:
         conn.execute(
             """INSERT INTO feeds (url, name, publisher, etag, last_modified, last_fetch,
-                                  last_status, entries, fails)
-               VALUES (?,?,?,?,?,?,?,?,0)
+                                  last_body, last_status, entries, fails)
+               VALUES (?,?,?,?,?,?,?,?,?,0)
                ON CONFLICT(url) DO UPDATE SET
                    name = excluded.name, publisher = excluded.publisher,
                    etag = CASE WHEN excluded.etag <> '' THEN excluded.etag ELSE feeds.etag END,
                    last_modified = CASE WHEN excluded.last_modified <> ''
                                         THEN excluded.last_modified ELSE feeds.last_modified END,
                    last_fetch = excluded.last_fetch, last_status = excluded.last_status,
+                   last_body = CASE WHEN excluded.last_body IS NOT NULL
+                                    THEN excluded.last_body ELSE feeds.last_body END,
                    entries = excluded.entries,
                    fails = CASE WHEN excluded.last_status >= 400 OR excluded.last_status = 0
                                 THEN feeds.fails + 1 ELSE 0 END""",
-            (url, name, publisher or "", etag or "", last_modified or "", now_iso,
-             int(status or 0), int(entries or 0)))
+            (url, name, publisher or "", etag or "", last_modified or "", now_iso, body_at,
+             code, int(entries or 0)))
         conn.commit()
     except sqlite3.Error as e:
         _CORPUS_STATS["error"] = f"feeds table: {e}"[:160]
@@ -489,6 +513,92 @@ def _corpus_counts():
             "oldest": iso(oldest), "newest": iso(newest)}
 
 
+def _corpus_body_ages(stale_days=None):
+    """How long ago each feed this site reads last gave a **body**, and which are overdue.
+
+    `feeds.failing` answers "did the exchange fail". It cannot answer "did content arrive": a feed
+    whose validators the corpus holds is answered `304` forever, so a site that the host has blocked
+    looks exactly like a site that is quietly current. Measured on a real deployment (2026-12-07, all
+    72 configured feeds): five return 403/406 to every identity this pipeline can send — the old
+    project name, the site-derived string, a desktop browser string — and every run since has been
+    answered `304`, while the report said `failing: []`.
+
+    A corpus row written before the body column existed has no body stamp, so the age falls back to
+    the last item that feed actually stored there, and each row says which of the two it came from
+    (`from`: `body` or `item`). A feed with neither is not overdue, it is unknown, and is listed as
+    that rather than counted fresh.
+    """
+    conn = _CORPUS_CONN
+    if conn is None:
+        return {}
+    days = int(stale_days if stale_days is not None else FEED_BODY_STALE_DAYS)
+    try:
+        wanted = [(name, url) for name, url, _ft, _pub in map(_feed_entry, load_rss_feeds())]
+    except SystemExit:
+        return {}
+    if not wanted:
+        return {}
+    now = datetime.now(timezone.utc)
+    stale, unknown, fresh = [], [], 0
+    for name, url in wanted:
+        try:
+            row = conn.query(
+                """SELECT f.last_body, f.last_fetch,
+                          (SELECT MAX(a.fetched_at) FROM articles a WHERE a.feed_url = f.url)
+                   FROM feeds f WHERE f.url = ?""", (url,))
+        except sqlite3.Error:
+            continue
+        if not row:
+            unknown.append({"name": name, "url": url, "lastBody": None, "days": None,
+                            "from": "never fetched into this corpus"})
+            continue
+        last_body, last_fetch, last_item = row[0]
+        if last_body:
+            stamp, whence = last_body, "body"
+        elif last_item:
+            stamp, whence = last_item, "item"
+        elif last_fetch:
+            stamp, whence = last_fetch, "attempt"
+        else:
+            unknown.append({"name": name, "url": url, "lastBody": None, "days": None,
+                            "from": "a corpus row with no date in it"})
+            continue
+        try:
+            then = datetime.fromisoformat(str(stamp)[:19])
+        except ValueError:
+            unknown.append({"name": name, "url": url, "lastBody": str(stamp)[:19], "days": None,
+                            "from": "an unreadable date stamp"})
+            continue
+        if then.tzinfo is None:
+            then = then.replace(tzinfo=timezone.utc)
+        age = (now - then).days
+        if age >= days:
+            stale.append({"name": name, "url": url, "lastBody": str(stamp)[:10], "days": age,
+                          "from": whence})
+        else:
+            fresh += 1
+    stale.sort(key=lambda r: -(r["days"] or 0))
+    return {"staleDays": days, "fresh": fresh, "stale": stale, "unknown": unknown}
+
+
+def _report_body_ages():
+    """Say, in the run, what the feed column cannot: whose body is old."""
+    ages = _corpus_body_ages()
+    if not ages:
+        return
+    for r in ages["stale"][:12]:
+        print(f"  \u26a0 {r['name']}: no body from this feed for {r['days']} days "
+              f"(last read {r['lastBody']}, from its last {r['from']}) \u2014 a `304` answers the "
+              "exchange, not the content")
+    if len(ages["stale"]) > 12:
+        print(f"  \u26a0 {len(ages['stale']) - 12} more feed(s) in the same state; health.json names "
+              "all of them")
+    if ages["unknown"]:
+        print(f"  \u2139 {len(ages['unknown'])} feed(s) have no recorded body in this corpus at all "
+              "(never fetched here, or fetched and never answered with one)")
+    return ages
+
+
 def _corpus_health():
     """What the shared corpus did this run, and what it holds.
 
@@ -503,6 +613,15 @@ def _corpus_health():
              "recoveredFeeds": _CORPUS_STATS["recoveredFeeds"],
              "dropped": _CORPUS_STATS["dropped"]}
     block.update(_corpus_counts())
+    ages = _corpus_body_ages()
+    if ages:
+        # The two questions a feed column cannot separate, kept apart on purpose: the exchange, and
+        # the content. `failing` is the first; `bodyStale` is the second.
+        block["bodyStaleDays"] = ages["staleDays"]
+        block["bodyFresh"] = ages["fresh"]
+        block["bodyStale"] = ages["stale"][:20]
+        block["bodyStaleTotal"] = len(ages["stale"])
+        block["bodyUnknown"] = len(ages["unknown"])
     if _CORPUS_STATS["error"]:
         block["error"] = _CORPUS_STATS["error"]
     return block
@@ -521,17 +640,31 @@ def cmd_corpus_status():
     counts = _corpus_counts()
     print("  " + json.dumps(counts, ensure_ascii=False))
     print(f"  retention: {CORPUS_RETENTION_DAYS} days")
-    rows = conn.query("""SELECT name, url, last_fetch, last_status, entries, fails,
+    rows = conn.query("""SELECT name, url, last_fetch, last_body, last_status, entries, fails,
                              etag <> '' AS has_etag FROM feeds
                       ORDER BY fails DESC, last_fetch DESC LIMIT 15""")
     if not rows:
         print("  no feed has been fetched into this corpus yet")
         return 0
-    print("  feed                          last fetch            status  items  fails  validator")
-    for name, url, last, status, entries, fails, has_etag in rows:
+    print("  feed                          last fetch            last body           status  "
+          "items  fails  validator")
+    for name, url, last, body, status, entries, fails, has_etag in rows:
         label = (name or url)[:28]
-        print(f"  {label:<30} {str(last)[:19]:<22}{str(status):<8}{str(entries):<7}{str(fails):<7}"
-              f"{'etag' if has_etag else '-'}")
+        print(f"  {label:<30} {str(last)[:19]:<22}{str(body)[:19] or '-':<22}{str(status):<8}"
+              f"{str(entries):<7}{str(fails):<7}{'etag' if has_etag else '-'}")
+    ages = _corpus_body_ages()
+    if ages:
+        print(f"\n  this site's feeds, by the age of their last body "
+              f"(overdue past {ages['staleDays']} days — site.json \u2192 feed_body_stale_days):")
+        print(f"    {ages['fresh']} fresh, {len(ages['stale'])} overdue, {len(ages['unknown'])} "
+              "with no body recorded")
+        for r in ages["stale"]:
+            print(f"    \u26a0 {(r['name'] or r['url'])[:34]:<36} {r['days']:>4} days  "
+                  f"last {r['lastBody']}  (its last {r['from']})")
+        for r in ages["unknown"][:6]:
+            print(f"    \u2139 {(r['name'] or r['url'])[:34]:<36}    \u2014  {r['from']}")
+        print("    a `304 Not Modified` refreshes the exchange and not the content: an overdue row")
+        print("    is a feed this site is reading out of its own memory, not out of the wire.")
     return 0
 
 
@@ -1327,6 +1460,9 @@ TUNABLES = {
     "corpus_retention_days":        {"const": "CORPUS_RETENTION_DAYS", "default": 30, "range": (7, 365),
                                   "kind": int,
                                   "up": "how long a fetched item stays in the shared corpus, which is how far back a feed that stops answering can still be recovered from"},
+    "feed_body_stale_days":         {"const": "FEED_BODY_STALE_DAYS", "default": 14, "range": (1, 365),
+                                  "kind": int,
+                                  "up": "a feed is named as overdue for a body sooner; a `304` keeps the exchange green without proving content arrived"},
     "endpoint_wait_minutes":        {"const": "ENDPOINT_WAIT_MINUTES", "default": 8, "range": (0, 180),
                                   "kind": int,
                                   "up": "how long a site waits its turn at the AI endpoint before it stops the run instead of crowding in beside another site. Keep it below the timeout of your shortest service unit, or the queue's patience is replaced by a kill"},
@@ -3393,6 +3529,7 @@ def fetch_all_feeds(age_hours=None, skip_seen=False):
     if corpus is not None:
         fetched.extend(_corpus_recover(corpus, quiet, fetched, max_age))
         _corpus_prune(corpus)
+        _report_body_ages()
 
     all_articles = []
     no_date = 0
@@ -8174,6 +8311,12 @@ def main():
         health["warnings"].append(f"{len(_FEED_ERRORS)} feeds failed to fetch")
     if _CORPUS_STATS["error"]:
         health["warnings"].append(f"the corpus is unusable: {_CORPUS_STATS['error']}")
+    _ages = _corpus_body_ages()
+    if _ages.get("stale"):
+        health["warnings"].append(
+            f"{len(_ages['stale'])} feed(s) have not returned a body in {_ages['staleDays']}+ days "
+            f"— their items are replayed from the corpus: "
+            + ", ".join(f"{r['name']} ({r['days']}d)" for r in _ages["stale"][:8]))
     if _ENDPOINT_STATS["disabled"]:
         health["warnings"].append(
             "the endpoint queue is off, so this run asked the model without checking whether a "

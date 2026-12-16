@@ -1,6 +1,6 @@
 # which ref the machine that runs this site checks out, instead of a branch tip.
-# created with the pin in ENGINE.lock (v0.9.45, 53865f72b).
+# created with the pin in ENGINE.lock (v0.9.46, 8466ff9cb).
 # make the tag exist at the commit that carries this pin, then push it:
-#   git tag deploy/v0.9.45 && git push origin deploy/v0.9.45
+#   git tag deploy/v0.9.46 && git push origin deploy/v0.9.46
 # `tools/check-pin.py` refuses while this names a tag that does not exist, is not pushed, or points at a commit carrying a different pin.
-deploy/v0.9.45
+deploy/v0.9.46
