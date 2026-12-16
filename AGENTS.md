@@ -472,7 +472,11 @@ decides.
    (what would change — ask in the language the reader saw the word in), `--drop` to forget exactly those,
    `--stale-config` for decisions made under an ask this site no longer has. `health.json → translation`
    publishes `cacheStaleConfig` / `cacheUnlabelled`. Nothing is evicted by itself: a reworded prompt must not
-   silently re-word the site.
+   silently re-word the site. The one eviction that does exist is the cap — `translation_cache_max`
+   (default 8000) keeps the most recently inserted decisions and drops the oldest once it is exceeded.
+   Make room by dropping decisions whose provenance is known (`--stale-config`, `--unlabelled`), not by
+   raising the cap: this deployment deliberately sets no tuning block, and a tuning block trips
+   `check-tuning`'s default-drift assertion (audit 56).
 4. **Wrong translations?** The translation ask is local config: `prompts.json → translation.system`,
    `.rules` (how a sentence must read, including the calques this site forbids), `.he_glossary`,
    `.ar_glossary`; an optional `.user` replaces the whole ask. The engine's fallback keeps generic
