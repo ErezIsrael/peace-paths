@@ -821,11 +821,16 @@ h2.section-heading {
 .lc-layer-opinions { background: rgba(245,158,11,0.02); }
 
 /* ── Collapsible sections ──────────────────────────── */
-.lc-layer-title, .section-header {
+/* Only real disclosures get the affordances. The static layer titles (📖 long-term,
+   📝 weekly) and the static section headers are text, not controls: a pointer cursor
+   and a ▸ arrow there promised a click that never happened, and user-select:none made
+   the narrative text uncopyable. Every element that keeps these rules carries
+   .collapsible-toggle — the same class the flip handler wires. */
+.lc-layer-title.collapsible-toggle, .section-header.collapsible-toggle {
   cursor: pointer;
   user-select: none;
 }
-.lc-layer-title::after, .section-header::after {
+.lc-layer-title.collapsible-toggle::after, .section-header.collapsible-toggle::after {
   content: '▸';
   display: inline-block;
   margin-inline-start: 6px;
@@ -833,7 +838,7 @@ h2.section-heading {
   font-size: 12px;
   color: var(--text-dim);
 }
-.lc-layer-title.open::after, .section-header.open::after {
+.lc-layer-title.collapsible-toggle.open::after, .section-header.collapsible-toggle.open::after {
   transform: rotate(90deg);
 }
 
