@@ -1,8 +1,8 @@
 # SEAM-SITE.md — this site's half of the seam
 
-**Read at:** `v0.9.46`
-**Deploy ref:** `deploy/v0.9.46` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
-**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.46`
+**Read at:** `v0.9.47`
+**Deploy ref:** `deploy/v0.9.47` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
+**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.47`
 
 `SEAM.md` (the engine's protocol, arriving with the pin) and this file are read together, on load, in this
 project. `check-pin.py` fails while **Read at** names a pin other than `ENGINE.lock`, so this line is not
@@ -106,6 +106,15 @@ Written when something hurts, with the command and its output. Answered asks kee
 
 ## Bump diary — newest first, with what was actually re-checked
 
+- **`v0.9.47`** — validated translation decisions, and a measured paraphrase bar. Re-checked here: `ENGINE.lock`
+  pins v0.9.47 (`4ddd199`); the W1 carry-over-aware policy validates every translation decision before it is kept
+  or served (`check-translation-cache` row 7 green); the W3 headline normalisation asks the model once for a
+  foreign-script title and counts what it keeps (`check-languages` green); `paraphrase_sim` (0.45, measured in the
+  gap between same-story retellings 0.47–0.64 and unrelated pairs p99 0.29) is placed in the admin page's decide
+  group, and the battery is green with the new `check-assets` check. The `health.json` keys this release adds
+  (`headlines`, `translation.fallbackEmpty/fallbackRejected/cacheRejected`) are additive; the panel may read them.
+  Nothing in the payload, the headers, the KV keys or the routes moved. The engine template's English script guard
+  is a backstop only — this site's own `app/` is its own to port.
 - **`v0.9.46`** — a `304` is an exchange, not a body. Re-checked here: `ENGINE.lock` pins v0.9.46 (`8466ff9`);
   the corpus schema gained `last_body` empty without losing a row; `health.json → corpus.bodyStale` and the run
   line name the overdue feeds with their ages; `--corpus-status` prints both stamps; the battery is green with

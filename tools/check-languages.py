@@ -191,6 +191,56 @@ def main():
        set(P4._text_map("text")) == {"en", "he", "ar"}, str(sorted(P4._text_map("text"))))
     eq("readers are offered only what the site publishes", P4._site_meta()["languages"], ["he", "ar"])
 
+    print("\nthe working-language field carries the working language (W3)")
+    P6 = load_pipeline()
+    site(P6, {"slug": "w3site", "name": "W3 Subject", "base_url": "https://w3.example",
+              "languages": ["en", "he", "ar"]})
+    for k in P6._HEADLINE_STATS:
+        P6._HEADLINE_STATS[k] = 0
+    calls = []
+
+    def _w3_stub(msgs, **kw):
+        calls.append(msgs)
+        return {"translations": ["An Arabic headline in English", "A Hebrew headline in English"]}
+
+    P6._llm_chat = _w3_stub
+    arts = [
+        {"title": "An English headline stays", "snippet": "", "source": "T"},
+        {"title": "عنوان عربي بالكامل", "snippet": "", "source": "T"},
+        {"title": "חדשה בעברית", "snippet": "", "source": "T"},
+    ]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        P6._normalise_work_lang_titles(arts)
+    ok("a foreign-script headline is normalised into the working language, in one batched ask",
+       arts[1]["title"] == "An Arabic headline in English"
+       and arts[2]["title"] == "A Hebrew headline in English"
+       and arts[0]["title"] == "An English headline stays"
+       and len(calls) == 1 and P6._HEADLINE_STATS["normalized"] == 2,
+       f"stats={P6._HEADLINE_STATS}, calls={len(calls)}")
+    P6._HEADLINE_STATS["normalized"] = 0
+    P6._HEADLINE_STATS["kept"] = 0
+    calls.clear()
+    threw = []
+
+    def _w3_boom(*a, **k):
+        threw.append(1)
+
+    P6._llm_chat = _w3_boom
+    with contextlib.redirect_stdout(buf):
+        P6._normalise_work_lang_titles([{"title": "Plain English", "snippet": ""}])
+    ok("an all-English window asks the model no one: zero extra asks",
+       not threw and P6._HEADLINE_STATS["normalized"] == 0, "no call for an English window")
+    P6._HEADLINE_STATS["normalized"] = 0
+    P6._HEADLINE_STATS["kept"] = 0
+    P6._llm_chat = lambda msgs, **kw: {"translations": ["עוד עברית"]}
+    arts2 = [{"title": "عنوان لم يعد نظيف", "snippet": ""}]
+    with contextlib.redirect_stdout(buf):
+        P6._normalise_work_lang_titles(arts2)
+    ok("a title the ask did not clean keeps its original, and the counter says so",
+       arts2[0]["title"] == "عنوان لم يعد نظيف" and P6._HEADLINE_STATS["kept"] == 1,
+       f"stats={P6._HEADLINE_STATS}")
+
     print(f"\n{'PASS' if not fails else 'FAIL'}: {len(fails)} problem(s)")
     return 1 if fails else 0
 

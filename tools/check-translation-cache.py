@@ -192,7 +192,7 @@ def main():
         "spec = importlib.util.spec_from_file_location('pt', path);"
         "assert spec and spec.loader, 'cannot load ' + path;"
         "m = importlib.util.module_from_spec(spec); sys.modules['pt'] = m; spec.loader.exec_module(m);"
-        "m._llm_chat = lambda msgs, **kw: 'ofek';"
+        "m._llm_chat = lambda msgs, **kw: 'אופק';"
         "m._load_translation_cache();"
         "m._translation_cfg_survey();"
         "before = len(m._translation_cache);"
@@ -214,7 +214,7 @@ def main():
        (p.stderr or "")[-200:] if fresh is None else
        f"{len(fresh['cache'])} entries, each carrying a fingerprint")
     if fresh:
-        mine = [k for k, v in fresh["cache"].items() if isinstance(v, dict) and v.get("t") == "ofek"]
+        mine = [k for k, v in fresh["cache"].items() if isinstance(v, dict) and v.get("t") == "אופק"]
         ok("and the label on that entry is the one this site's ask produces today",
            bool(mine) and fresh["cache"][mine[0]]["c"] == fresh["fp"],
            f"{len(mine)} entry(ies) written this run")
@@ -318,8 +318,78 @@ def main():
             served = json.loads(line[2:])["t"]
     ok("a decision written before entries were labelled is still reused, so labelling costs the site nothing",
        served == legacy, repr(served))
+    # 7. W1: the policy the batch answers are held to holds the fallback and the cache too. Measured on
+    #    the live deployment the day audit 56 wrote it: 80 contaminated entries — CJK inside Hebrew
+    #    answers, Latin fused into Hebrew words — entered the cache through the unvalidated fallback,
+    #    cache hits were served without re-checking, and the strict batch rule rejected the legitimate
+    #    carry-over tokens (IMEC, UKMTO, DW.com) beside them.
+    d3 = new_site("w1")
+    import hashlib as _hl7
+
+    def _w1key(l, t):
+        return f"{l}:{_hl7.sha1(t.encode('utf-8')).hexdigest()[:16]}"
+
+    poison1 = "שר החתימה על agreements ה白色"    # CJK inside a Hebrew answer
+    poison2 = "הוועדה נפגשה קtaiב יום שלישי"      # Latin fused into a Hebrew word
+    write_cache(d3, {_w1key("he", "the minister signed the agreement"): poison1,
+                     _w1key("he", "the committee met on tuesday"): poison2})
+    code3 = (
+        "import importlib.util, os, sys, json;"
+        "path = os.environ['PT_PIPELINE'];"
+        "spec = importlib.util.spec_from_file_location('pt', path);"
+        "assert spec and spec.loader, 'cannot load ' + path;"
+        "m = importlib.util.module_from_spec(spec); sys.modules['pt'] = m; spec.loader.exec_module(m);"
+        "m._load_translation_cache();"
+        "m._llm_chat = lambda msgs, **kw: 'התרגום התקין יצא כאן';"
+        "r1 = m._translate('the minister signed the agreement', 'he');"
+        "r2 = m._translate('the committee met on tuesday', 'he');"
+        "m._llm_chat = lambda msgs, **kw: 'הביקור של Путин עבר תקין';"
+        "r3 = m._translate('the report on Путин', 'he');"
+        "m._llm_chat = lambda msgs, **kw: 'IMEC הכריזה על תרגיל משותף עם UKMTO';"
+        "r4 = m._translate('IMEC announces a joint exercise with UKMTO', 'he');"
+        "m._llm_chat = lambda msgs, **kw: 'תשובה מעורבבת קtaiב';"
+        "r5 = m._translate('the committee answered', 'he');"
+        "m._llm_chat = lambda msgs, **kw: '';"
+        "r6 = m._translate('a line the model will not answer', 'he');"
+        "print('@@' + json.dumps({'r1': r1, 'r2': r2, 'r3': r3, 'r4': r4, 'r5': r5, 'r6': r6,"
+        " 'cache': m._translation_cache, 'stats': dict(m._TRANSLATION_STATS)}))")
+    env3 = dict(os.environ, PT_SITE_DIR=d3, PT_DOTENV="off", PT_CORPUS=os.path.join(d3, "corpus.sqlite"),
+                PT_ENDPOINT_LOCK_DIR=os.path.join(d3, "endpoint"), PT_PIPELINE=PIPE)
+    p3w = subprocess.run([sys.executable, "-X", "utf8", "-c", code3], cwd=ROOT, capture_output=True,
+                         text=True, encoding="utf-8", errors="replace", timeout=300, env=env3)
+    w1 = None
+    for line in (p3w.stdout or "").splitlines():
+        if line.startswith("@@"):
+            w1 = json.loads(line[2:])
+    if w1 is None:
+        ok("the W1 rows ran at all", False, (p3w.stderr or "")[-300:])
+    else:
+        ok("a poisoned cache entry is not served: the read is held to the policy, the entry is replaced, "
+           "and the line is asked again",
+           w1["r1"] == "התרגום התקין יצא כאן" and w1["r2"] == "התרגום התקין יצא כאן"
+           and w1["stats"]["cacheRejected"] >= 2
+           and not any(isinstance(v, dict) and v.get("t") in (poison1, poison2)
+                       for v in w1["cache"].values()),
+           f"cacheRejected={w1['stats']['cacheRejected']}, both lines re-asked and answered")
+        ok("a token the original carries survives the validation, in whatever script it is written",
+           w1["r3"] == "הביקור של Путин עבר תקין",
+           repr(w1["r3"]))
+        ok("an acronym carried over from the original survives: the strict rule no longer rejects it",
+           w1["r4"] == "IMEC הכריזה על תרגיל משותף עם UKMTO",
+           repr(w1["r4"]))
+        ok("a script fused into a word is contamination: the answer is not cached and the line comes "
+           "back empty rather than poisoned",
+           w1["r5"] == ""
+           and not any(isinstance(v, dict) and "קtaiב" in str(v.get("t", ""))
+                       for v in w1["cache"].values()),
+           f"fallbackRejected={w1['stats']['fallbackRejected']}")
+        ok("a model failure is never a decision: nothing is cached for it and the counter says so",
+           w1["r6"] == "" and _w1key("he", "a line the model will not answer") not in w1["cache"]
+           and w1["stats"]["fallbackEmpty"] >= 1,
+           f"fallbackEmpty={w1['stats']['fallbackEmpty']}")
     shutil.rmtree(d, ignore_errors=True)
     shutil.rmtree(d2, ignore_errors=True)
+    shutil.rmtree(d3, ignore_errors=True)
     shutil.rmtree(empty, ignore_errors=True)
     return finish()
 

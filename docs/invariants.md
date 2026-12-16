@@ -319,6 +319,27 @@ implied.
   never silently evicted — changing a site's voice is an editorial act, and the operator does it
   (`pt translations --term … --drop`, `--stale-config`). An entry written before labels existed is served and
   reported as unknown rather than rewritten as if it were current. Asking must not create runtime directories.
+- **A translation decision is validated before it is kept, and the policy says what contamination is.**
+  Measured on the live deployment (audit 56, 2026-12-17): 80 entries carrying CJK inside Hebrew/Arabic
+  answers, or Latin fused into a Hebrew or Arabic word, entered `.state/translation-cache.json` through the
+  per-line fallback, which cached every answer without checking it; cache hits were served without
+  re-checking; and the strict batch rule rejected the legitimate carry-over tokens beside them (IMEC,
+  UKMTO, DW.com). One policy now holds the batch answer, the fallback and the cache read: a token the
+  original carries is legitimate in whatever script it is written; a script fused into a word, a
+  foreign-script token the original does not carry, and another published language's script the original
+  does not carry are contamination; spaced Latin is legitimate (the ambiguous set the audit left alone on
+  purpose). A failure is never a decision: a model failure or a rejected answer comes back empty, uncached
+  and counted (`translation.fallbackEmpty / fallbackRejected / cacheRejected` in `health.json`), so the
+  next run asks again. Enforced: `tools/check-translation-cache.py` row 7.
+- **The working-language field carries the working language.** Measured on the live deployment
+  (2026-12-16): two rows from Hebrew-language feeds carried Hebrew in the `en` field, because
+  event text is built from the raw headline and the frontend's script guard for the working
+  language performs no check; five native-language feeds added the same day made it a daily
+  path. Headlines whose script is not English's are normalised in one batched ask per chunk
+  before classification — the corpus keeps the item as it arrived, a title the ask did not
+  clean keeps its original, and `health.json → headlines` plus the run line say how many were
+  normalised and how many were kept. The template's script check stays a backstop, not the
+  fix. Enforced: `tools/check-languages.py`.
 
 - **A deployment names the ref its update machine stands on.**
 - **A pin bump changes the protocol underneath a site, so the protocol travels with the pin and the reading of it is recorded.** `SEAM.md` (the engine's half, shipped inside the copy) lists what may not move silently and carries a change-log row per tag; `SEAM-SITE.md` (the site's half, never rewritten by the tool) answers what only a site knows, and its `Read at:` line is what `check-pin.py` holds against `ENGINE.lock`. A tool may write that line when it creates the file — at creation the pin and the file are the same fact — and may never move it on a site's behalf, because the line claims somebody read something. A release with no change-log row is refused in the engine tree for the same reason: the bump would arrive with nothing to re-check.

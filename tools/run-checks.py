@@ -30,6 +30,7 @@ PY = sys.executable
 CHECKS = [
     ("check-languages", [PY, "tools/check-languages.py"], "offline"),
     ("check-frames", [PY, "tools/check-frames.py"], "offline"),
+    ("check-assets", [PY, "tools/check-assets.py"], "offline"),
     ("check-vocabulary", [PY, "tools/check-vocabulary.py"], "offline"),
     ("check-narrative-contract", [PY, "tools/check-narrative-contract.py"], "offline"),
     ("check-signal-levels", [PY, "tools/check-signal-levels.py"], "offline"),

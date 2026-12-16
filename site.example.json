@@ -41,6 +41,7 @@
     "milestone_shared_entities": 3,
     "milestone_sim_threshold": 0.2,
     "milestone_window_hours": 36,
+    "paraphrase_sim": 0.45,
     "recent_events_inline": 40,
     "seen_days": 30,
     "shared_facets_listed": 3,

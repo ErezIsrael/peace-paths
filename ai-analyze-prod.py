@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.15.2-a-304-proves-an-exchange-and-a-body-is-content"
+SCRIPT_VERSION = "3.16.0-validated-decisions-and-a-measured-paraphrase-bar"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -1453,6 +1453,8 @@ TUNABLES = {
                                   "up": "an article key is remembered longer before it may be fetched again"},
     "archive_sim_threshold":     {"const": "ARCHIVE_SIM_THRESHOLD", "default": 0.55, "range": (0.05, 1.0),
                                   "kind": float, "up": "rows merge into one development more easily — and a false merge deletes an event"},
+    "paraphrase_sim":            {"const": "PARAPHRASE_SIM", "default": 0.45, "range": (0.3, 0.9),
+                                  "kind": float, "up": "how alike two headlines' character sequences must be for a retelling of one development to fold when the token rule says no — lower merges more easily, and a false merge deletes an event"},
     "archive_window_hours":      {"const": "ARCHIVE_DEDUP_WINDOW_HOURS", "default": 24 * 8, "range": (1, 24 * 60),
                                   "kind": int, "up": "rows further apart in time can still be recognised as one development"},
     "archive_max_passes":        {"const": "ARCHIVE_DEDUP_MAX_PASSES", "default": 4, "range": (1, 10), "kind": int,
@@ -4573,6 +4575,23 @@ def _title_similarity(t1, t2):
     return len(intersection) / len(union)
 
 
+def _char_ngrams(text, n=3):
+    """Character n-grams of a normalized title, whitespace gone. A signal that survives
+    rewording: two headlines for one development share the character sequences of their
+    key terms even when they share few whole words after the stopword pass."""
+    t = re.sub(r"\s+", "", (text or "").lower())
+    if len(t) < n:
+        return {t} if t else set()
+    return {t[i:i + n] for i in range(len(t) - n + 1)}
+
+
+def _char_ngram_jaccard(a, b, n=3):
+    ga, gb = _char_ngrams(a, n), _char_ngrams(b, n)
+    if not ga or not gb:
+        return 0.0
+    return len(ga & gb) / len(ga | gb)
+
+
 # ── Event resolution (what the clustering below actually uses) ──────────
 # The old rule — Jaccard over normalized *titles* at 0.65 (0.55 inside 6 h) — was a
 # no-op in practice: on a 266-article / 48-hour fixture it merged nothing at all
@@ -4690,6 +4709,14 @@ def cluster_events(pairs, source_profiles=None, threshold=0.52, time_window_hour
             # are simply a subset of the other's, which Jaccard punishes.
             small, big = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
             if len(small) >= 4 and small <= big:
+                return True
+            # W2: a retelling, not a reprint. Two headlines for one development can share few
+            # whole words and still share the character sequences of their key terms; the token
+            # rule below misses them by design (it is tuned not to merge different stories).
+            # Measured on the live archive (2026-12-17, 17913 within-tracker pairs): same-story
+            # retellings score 0.47-0.64, different stories 0.10, unrelated pairs p99=0.29 — so
+            # PARAPHRASE_SIM sits in the gap. The caller's time window still gates this.
+            if _char_ngram_jaccard(a["norm"], b["norm"]) >= PARAPHRASE_SIM:
                 return True
             inter = a["toks"] & b["toks"]
             if not inter:
@@ -6204,21 +6231,102 @@ def drop_translations(term=None, lang=None, stale_config=False, unlabelled=False
     return 0
 
 
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def _word_tokens(text):
+    """Words delimited by whitespace and punctuation, scripts intact: "קtaiב" is one token, "DW.com"
+    is two. The carry-over policy is judged per token, because the measurement that produced it (audit
+    56) found fusion inside a word, not across one."""
+    return _TOKEN_RE.findall(text or "")
+
+
+def _declared_ranges():
+    """Script ranges of the languages the translator produces — the batch path's `declared`, shared so
+    the fallback and the cache read are held to the same policy as the batch itself."""
+    return [r for l in _target_langs() for r in ([_script_range(l)] if _script_range(l) else [])]
+
+
+def _translation_line_ok(s, lang, orig, foreign, declared):
+    """Whether one translated line may be cached or served — the carry-over-aware policy (W1).
+
+    Measured on the live deployment the day it was written (audit 56, 2026-12-17): 80 unambiguous
+    contaminated entries — CJK inside Hebrew/Arabic answers, Latin fragments fused into Hebrew or
+    Arabic words — entered the cache through the unvalidated fallback, while the strict batch rule
+    rejected the legitimate carry-over tokens beside them (IMEC, UKMTO, DW.com). The policy that
+    separates them:
+
+      * a token present in the original is legitimate, in whatever script it is written — the
+        translator preserves what the source gave it;
+      * a script fused into a word is contamination — no legitimate text fuses scripts;
+      * a foreign-script token the original does not carry is contamination;
+      * a token in another published language's script that the original does not carry is
+        contamination — the model left part of the sentence in that language;
+      * spaced Latin is legitimate: the ambiguous set the audit measured (outlet names, acronyms)
+        was left alone on purpose, and an engine that guesses at a script rejects good text.
+
+    Returns (ok, reason)."""
+    if not s or not s.strip():
+        return False, "empty"
+    if s.strip() == (orig or "").strip():
+        return False, "copy-of-original"
+    rng = _script_range(lang)
+    if rng and not any(rng[0] <= c <= rng[1] for c in s):
+        return False, "no-target-script"
+    others = [r for r in declared if r != rng]
+    src = {t.lower() for t in _word_tokens(orig)}
+    for tok in _word_tokens(s):
+        if len(tok) < 2:
+            continue                                # a digit, a single letter, punctuation: neutral
+        classes = set()
+        for c in tok:
+            if rng and rng[0] <= c <= rng[1]:
+                classes.add("own")
+            elif any(lo <= c <= hi for lo, hi in foreign):
+                classes.add("foreign")
+            elif any(a <= c <= b for a, b in others):
+                classes.add("other")
+            elif ("a" <= c <= "z") or ("A" <= c <= "Z"):
+                classes.add("latin")
+        if len(classes) > 1:
+            return False, "fused-script"            # e.g. קtaiב — no legitimate text fuses scripts
+        if not classes or classes == {"own"} or classes == {"latin"}:
+            continue                                # target script, or spaced Latin: legitimate
+        if tok.lower() in src:
+            continue                                # carry-over: the original carried it
+        return False, ("foreign-script" if classes == {"foreign"} else "other-language-script")
+    return True, ""
+
+
 def _translate(text, lang):
     """One text into one target language, through the cache. The batch path is the normal one; this
-    is what a line the batch got wrong falls back to, and what an ad-hoc text uses."""
+    is what a line the batch got wrong falls back to, and what an ad-hoc text uses.
+
+    W1: every answer is held to the same carry-over-aware policy before it is cached, a cache hit is
+    held to it before it is served, and a failure is never a decision — a model failure or a rejected
+    answer comes back empty (the shape the engine already reads as "not translated yet"), uncached
+    and counted, so the next run asks again instead of serving the poison forever."""
     cache_key = _tcache_key(lang, text)
-    if cache_key in _translation_cache:
-        return _translation_cache[cache_key]
+    cached = _cache_text(_translation_cache.get(cache_key))
+    if cached:
+        if _translation_line_ok(cached, lang, text, _foreign_ranges(), _declared_ranges())[0]:
+            return cached
+        _TRANSLATION_STATS["cacheRejected"] += 1
+        _translation_cache.pop(cache_key, None)      # a poisoned decision stops being servable
     name = _lang_name(lang)
     prompt = f"Translate this to {name}. Output ONLY the translation, no other text:\n\n{text}"
     result = _llm_chat([
         {"role": "system", "content": "You are a translator. Output ONLY the translated text."},
         {"role": "user", "content": prompt}
     ], max_tokens=500, timeout=60, raw_text=True)
-    translated = result if isinstance(result, str) and result else text
-    _translation_cache[cache_key] = _cache_entry(translated, lang)
-    return translated
+    if not isinstance(result, str) or not result.strip():
+        _TRANSLATION_STATS["fallbackEmpty"] += 1
+        return ""                                    # a failure is never cached: the line retries
+    if not _translation_line_ok(result, lang, text, _foreign_ranges(), _declared_ranges())[0]:
+        _TRANSLATION_STATS["fallbackRejected"] += 1
+        return ""
+    _translation_cache[cache_key] = _cache_entry(result, lang)
+    return result
 
 
 def _translate_map(text):
@@ -6226,6 +6334,110 @@ def _translate_map(text):
     for a site that publishes one language it costs nothing and returns the English alone."""
     return _text_map(text, {l: _translate(text, l) for l in _target_langs()})
 
+
+
+# ── W3: the working-language field carries the engine's own language ─────────
+# Measured on the live deployment (2026-12-16, peace-paths): two rows from Hebrew-language
+# feeds carried Hebrew in the `en` field, because event text is built from the raw headline,
+# and the frontend's script guard for the working language performs no check. The site added
+# five native-language feeds the same day, which made this a daily path, not an edge case.
+# The engine writes in WORK_LANG and keeps that field internally, even on a site that
+# publishes no English: a headline whose script is not English's is normalised here, before
+# classification and clustering, in one batched ask per chunk (a handful per day). An
+# English-titled article costs nothing. A title the ask did not clean keeps its original —
+# an article is never lost to a translation failure — and the counters in health.json say
+# how often that happened.
+
+_HEADLINE_STATS = {"normalized": 0, "kept": 0}
+_HEADLINE_FOREIGN_RATIO = 1.0 / 3.0   # a title a third foreign script is not an English headline
+_HEADLINE_LATIN_RATIO = 0.5           # a normalised answer must read as English: half its letters Latin
+
+
+def _headline_script_counts(title):
+    """Letter counts as Latin or not. The headline check asks one question — does this title
+    read as an English headline, i.e. is it mostly Latin script — so the buckets are Latin and
+    everything-else, and no language code appears in the engine: the reader's languages are the
+    site's to declare in site.json, not the engine's to guess. Digits and punctuation are not
+    letters."""
+    latin = 0
+    other = 0
+    for ch in title or "":
+        if not ch.isalpha():
+            continue
+        o = ord(ch)
+        if ("a" <= ch <= "z") or ("A" <= ch <= "Z") or 0x00C0 <= o <= 0x024F:
+            latin += 1
+        else:
+            other += 1
+    return {"latin": latin, "other": other}
+
+
+def _headline_needs_work(title):
+    """True when the headline does not read as an English one: no Latin letters at all, or
+    foreign letters making up more than a third of its letters. A brand name inside a Hebrew
+    headline is a third of letters at most; a Hebrew headline is not."""
+    counts = _headline_script_counts(title)
+    total = sum(counts.values())
+    if total == 0:
+        return False
+    latin = counts.get("latin", 0)
+    return latin == 0 or (total - latin) / total >= _HEADLINE_FOREIGN_RATIO
+
+
+def _normalised_headline_ok(s, orig):
+    """The normalised answer must be a real English line: non-empty, not a copy, and reading
+    as English — at least half its letters Latin. Carry-over tokens (IMEC, DW.com) are Latin,
+    so they survive; a kept foreign phrase drops the ratio and the original title stays."""
+    if not isinstance(s, str) or not s.strip() or s.strip() == (orig or "").strip():
+        return False
+    counts = _headline_script_counts(s)
+    total = sum(counts.values())
+    return total > 0 and counts.get("latin", 0) / total >= _HEADLINE_LATIN_RATIO
+
+
+def _normalise_work_lang_titles(articles):
+    """W3: one batched ask per chunk of foreign-script headlines, into WORK_LANG. Mutates the
+    in-memory article list only — the corpus and the saved stage keep the item as it arrived."""
+    todo = [(i, a.get("title", "")) for i, a in enumerate(articles)
+            if _headline_needs_work(a.get("title", ""))]
+    if not todo:
+        return
+    groups, cur, cur_chars = [], [], 0
+    for i, t in todo:
+        n = len(t)
+        if cur and (len(cur) >= 30 or cur_chars + n > 2000):
+            groups.append(cur)
+            cur, cur_chars = [], 0
+        cur.append((i, t))
+        cur_chars += n
+    if cur:
+        groups.append(cur)
+    for group in groups:
+        payload = json.dumps([t for _, t in group], ensure_ascii=False)
+        result = _llm_chat([
+            {"role": "system", "content": "You are a translator. Output ONLY a JSON object with one "
+                                          "key, \"translations\": an array of translated strings, nothing else."},
+            {"role": "user", "content": f"Translate each of these news headlines into {WORK_LANG} "
+                                        f"naturally, keeping names and acronyms as they are used there. "
+                                        f"The array must hold exactly {len(group)} strings, in the same "
+                                        f"order as the input.\n\n{payload}"}
+        ], max_tokens=2000, timeout=120)
+        answers = None
+        if isinstance(result, list):
+            answers = [str(x) for x in result]
+        elif isinstance(result, dict) and isinstance(result.get("translations"), list):
+            answers = [str(x) for x in result["translations"]]
+        if not answers or len(answers) != len(group):
+            _HEADLINE_STATS["kept"] += len(group)
+            continue
+        for (i, orig), ans in zip(group, answers):
+            if _normalised_headline_ok(ans, orig):
+                articles[i]["title"] = ans.strip()
+                _HEADLINE_STATS["normalized"] += 1
+            else:
+                _HEADLINE_STATS["kept"] += 1
+    print(f"  \U0001f310 Headlines: {_HEADLINE_STATS['normalized']} normalised to {WORK_LANG}, "
+          f"{_HEADLINE_STATS['kept']} kept their original script")
 
 
 # What the batch translation stage actually managed, published in the health report.
@@ -6239,7 +6451,8 @@ def _translate_map(text):
 _ARCHIVE_MERGE = {}
 _ARCHIVE_PUBLISH = {}
 _TRANSLATION_STATS = {"batches": 0, "pairs": 0, "batchShort": 0,
-                      "lineRejected": 0, "singleFallbacks": 0}
+                      "lineRejected": 0, "singleFallbacks": 0,
+                      "cacheRejected": 0, "fallbackRejected": 0, "fallbackEmpty": 0}
 
 
 # ── the translation ask ───────────────────────────────────────────
@@ -6387,12 +6600,25 @@ def _batch_translate_langs(texts):
         # Three lines that are the whole of 0-4: a site publishing one language asks the translator
         # for nothing at all — no cache read, no batch, no counter, no foreign-language field.
         return {t: _text_map(t) for t in unique}
+    # The policy the batch answers are held to is the policy a cache hit is held to as well: an
+    # entry poisoned by an older version stops being servable the moment it is read (W1).
+    foreign = _foreign_ranges()
+    declared = [r for l in langs for r in ([_script_range(l)] if _script_range(l) else [])]
+
     # Cache first: the same English line recurs run after run (fast mode merges events it translated
     # days ago) and every miss costs ~3.8 s of LLM time.
     out = {}
     todo = []
     for t in unique:
-        cached = {l: _cache_text(_translation_cache.get(_tcache_key(l, t))) for l in langs}
+        cached = {}
+        for l in langs:
+            val = _cache_text(_translation_cache.get(_tcache_key(l, t)))
+            if val:
+                if not _translation_line_ok(val, l, t, foreign, declared)[0]:
+                    _TRANSLATION_STATS["cacheRejected"] += 1
+                    _translation_cache.pop(_tcache_key(l, t), None)
+                    val = ""
+            cached[l] = val
         if all(cached.values()):
             out[t] = _text_map(t, cached)
         else:
@@ -6439,28 +6665,6 @@ def _batch_translate_langs(texts):
                 if isinstance(result.get(l), list):
                     lines[l] = [str(x) for x in result[l][:len(chunk)]]
 
-        def _clean(s, lang, orig, foreign, declared):
-            """Reject a line the model did not really translate: empty, a copy of the English, or
-            written in some other script. Ranges come from _SCRIPT_RANGES; a language the engine does
-            not know gets the first two checks only, because guessing at a script would reject good
-            text. A character from another language this site publishes is contamination in either."""
-            if not s or s == orig:
-                return None
-            rng = _script_range(lang)
-            if rng and not any(rng[0] <= c <= rng[1] for c in s):
-                return None
-            for c in s:
-                for lo, hi in foreign:
-                    if lo <= c <= hi:
-                        return None      # a script no language of this site's is written in
-                for orng in declared:
-                    if orng[0] <= c <= orng[1]:
-                        return None
-            return s
-
-        foreign = _foreign_ranges()
-        declared = [r for l in langs for r in ([_script_range(l)] if _script_range(l) else [])]
-
         for i, orig in enumerate(chunk):
             _TRANSLATION_STATS["pairs"] += 1
             # Counted before the fallbacks, so it still means what its name says: the batch answer
@@ -6469,14 +6673,17 @@ def _batch_translate_langs(texts):
                 _TRANSLATION_STATS["batchShort"] += 1
             got = {}
             for l in langs:
-                clean = _clean((lines[l][i] if i < len(lines[l]) else "").strip(), l, orig,
-                               foreign, [r for r in declared if r != _script_range(l)])
-                if clean is None:
+                line = (lines[l][i] if i < len(lines[l]) else "").strip()
+                if _translation_line_ok(line, l, orig, foreign, declared)[0]:
+                    got[l] = line
+                    _translation_cache[_tcache_key(l, orig)] = _cache_entry(line, l)
+                else:
                     _TRANSLATION_STATS["lineRejected"] += 1
                     _TRANSLATION_STATS["singleFallbacks"] += 1
-                    clean = _translate(orig, l)
-                got[l] = clean
-                _translation_cache[_tcache_key(l, orig)] = _cache_entry(clean, l)
+                    # _translate validates before it caches and never caches a failure: a degraded
+                    # line comes back empty — the shape the engine reads as "not translated yet" —
+                    # and the counters in health.json say how often that happened.
+                    got[l] = _translate(orig, l)
             out[orig] = _text_map(orig, got)
 
     return out
@@ -7363,6 +7570,8 @@ def _absorb_event(host, incoming, source_profiles=None):
 
 
 ARCHIVE_SIM_THRESHOLD = 0.55      # stricter than clustering: a false merge deletes an event
+PARAPHRASE_SIM = 0.45             # W2: character n-gram bar for a retelling; measured in the gap
+                                  # between same-story (0.47+) and unrelated (p99 0.29) pairs
 ARCHIVE_DEDUP_WINDOW_HOURS = 24 * 8
 ARCHIVE_DEDUP_MAX_PASSES = 4
 # The lower tier, measured on the live archive of 2026-12-02 (427 rows, 7 trackers). One wave of
@@ -8068,6 +8277,12 @@ def main():
         release_lock(mode)
         sys.exit(3)
 
+    # 2.7 W3: the working-language field carries the engine's own language even on a site that
+    # reads feeds in other languages. One batched ask per chunk of foreign-script headlines;
+    # an English-titled article costs nothing. After the queue: this asks the model.
+    if not args.fetch_only:
+        _normalise_work_lang_titles(articles)
+
     # 3. AI Classification
     _write_heartbeat(os.getpid(), mode, "classifying")
     if args.fetch_only:
@@ -8299,6 +8514,7 @@ def main():
             ("cacheStaleConfig", TRANSLATION_CFG["stale"]),
             ("cacheUnlabelled", TRANSLATION_CFG["unlabelled"]),
             ("translationContract", TRANSLATION_CONTRACT)]),
+        "headlines": dict(_HEADLINE_STATS),
         "archive": {**{k: v for k, v in _ARCHIVE_MERGE.items()}, **_ARCHIVE_PUBLISH},
         "frames": _frame_stats(data),
         "corpus": _corpus_health(),
@@ -8358,6 +8574,23 @@ def main():
             f"{_TRANSLATION_STATS['singleFallbacks']} of "
             f"{2 * _TRANSLATION_STATS['pairs']} translation line(s) fell back to a "
             "one-line call")
+    if (_TRANSLATION_STATS["fallbackRejected"] or _TRANSLATION_STATS["cacheRejected"]
+            or _TRANSLATION_STATS["fallbackEmpty"]):
+        # W1: the policy is loud about what it refused, because a refused line is a reader seeing
+        # the working language, and a poisoned cache entry that stopped being served is a memory
+        # hole somebody should look at.
+        health["warnings"].append(
+            f"{_TRANSLATION_STATS['fallbackRejected']} fallback answer(s) and "
+            f"{_TRANSLATION_STATS['cacheRejected']} cache hit(s) failed the translation policy and "
+            f"were not served; {_TRANSLATION_STATS['fallbackEmpty']} model failure(s) were left "
+            "uncached so the next run asks again")
+    if _HEADLINE_STATS["kept"]:
+        # W3: a headline the normalisation ask did not clean keeps its original script — a
+        # reader may see a foreign-language headline, and the operator should know it is not
+        # a frontend bug but a line the ask did not answer.
+        health["warnings"].append(
+            f"{_HEADLINE_STATS['kept']} headline(s) in a non-English script kept their original: "
+            "the normalisation ask did not return a clean line for them")
     for sol in data.get("solutions", []):
         if not (sol.get("events") or []):
             health["warnings"].append(f"{sol['id']}: no events")

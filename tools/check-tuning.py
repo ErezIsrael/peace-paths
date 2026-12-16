@@ -53,6 +53,14 @@ def fresh():
     spec = importlib.util.spec_from_file_location("pt_engine", os.path.join(ROOT, "ai-analyze-prod.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    # W4: the drift assertion is about the engine's source constants against the documented
+    # defaults — site config is irrelevant to it. Capture before ptconfig points the module at a
+    # deployment's config: load_site() is what applies the tuning block, and a deployment that
+    # legitimately sets one knob is not drift. Measured 2026-12-17: setting translation_cache_max
+    # in a site's site.json turned this check red, and reverting it turned it green.
+    mod._PRISTINE = {v["const"]: vars(mod)[v["const"]]
+                     for v in getattr(mod, "TUNABLES", {}).values()
+                     if v["const"] in vars(mod)}
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import ptconfig  # reads the deployment's config, or the shipped examples
     ptconfig.point_at_config(mod, quiet=True)
@@ -91,16 +99,28 @@ def main():
     drifted, missing = [], []
     for key, knob in knobs.items():
         const, default = knob["const"], knob["default"]
-        if const not in vars(P):
+        if const not in P._PRISTINE:
             missing.append(const)
-        elif vars(P)[const] != default:
-            drifted.append(f"{key}: {const}={vars(P)[const]!r} documented {default!r}")
+        elif P._PRISTINE[const] != default:
+            drifted.append(f"{key}: {const}={P._PRISTINE[const]!r} documented {default!r}")
         for field in ("default", "range", "kind", "const", "up"):
             if field not in knob:
                 drifted.append(f"{key} has no {field}")
     ok("every knob names a constant that exists", not missing, ", ".join(missing))
     ok("every documented default is the value the engine actually starts with", not drifted,
        "; ".join(drifted[:4]))
+
+    print("\na deployment that tunes does not fail the engine's own drift assertion (W4)")
+    Pt = fresh()
+    site(Pt, {"slug": "tuned", "name": "Tuned Subject", "base_url": "https://tuned.example",
+              "languages": ["en"], "tuning": {"feed_body_stale_days": 30}})
+    ok("the tuning block moved the constant the engine starts with — tuning works",
+       vars(Pt).get("FEED_BODY_STALE_DAYS") == 30,
+       f"FEED_BODY_STALE_DAYS={vars(Pt).get('FEED_BODY_STALE_DAYS')}")
+    ok("and the drift verdict still reads the engine's source, not the deployment",
+       Pt._PRISTINE.get("FEED_BODY_STALE_DAYS") == knobs["feed_body_stale_days"]["default"],
+       f"pristine={Pt._PRISTINE.get('FEED_BODY_STALE_DAYS')} documented="
+       f"{knobs['feed_body_stale_days']['default']}")
 
     example_path = os.path.join(ROOT, "site.example.json")
     example = json.load(io.open(example_path, encoding="utf-8"))

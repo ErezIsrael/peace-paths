@@ -570,6 +570,23 @@ def main():
     print()
     print("the published archive file: a cap that announces itself")
     fails += check_publish_cap()
+    print()
+    print("the paraphrase bar (W2): clustering folds a retelling, refuses a different story")
+    # Measured on the live archive 2026-12-17 (17913 within-tracker pairs): same-story
+    # retellings score 0.47-0.64 on character n-gram Jaccard, different stories 0.10,
+    # unrelated pairs p99=0.29. PARAPHRASE_SIM (0.45) sits in that gap. This pins the bar
+    # and the helper the clustering pass uses; W2 leaves the archive path untouched, because
+    # a paraphrase fold there would bypass the chain guard — a load-bearing false-merge stop.
+    _retelling = P._char_ngram_jaccard(
+        P._normalize_title("Vatican condemns Israeli settler attacks on West Bank churches"),
+        P._normalize_title("Israeli settler attacks on West Bank churches spark outcry"))
+    _different = P._char_ngram_jaccard(
+        P._normalize_title("Israel and Kazakhstan signed a double taxation agreement"),
+        P._normalize_title("Kazakhstan seeks higher oil output capacity ahead of 2027 OPEC+ quota"))
+    _ok = _retelling >= P.PARAPHRASE_SIM > _different
+    print(f"  [{'OK  ' if _ok else 'FAIL'}] a retelling scores {_retelling:.2f}, a different "
+          f"story {_different:.2f}, against the bar {P.PARAPHRASE_SIM}")
+    fails += 0 if _ok else 1
     print(f"\n{'all checks passed' if not fails else str(fails) + ' CHECK(S) FAILED'}"
           f"  (rule: title tokens vs title+snippet tokens, whichever matches better)")
     return 1 if fails else 0
