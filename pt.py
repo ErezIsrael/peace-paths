@@ -981,6 +981,35 @@ def _wizard_script_of(text):
         if any(lo <= ch <= hi for ch in text):
             return name
     return None
+def _wizard_script_blind(samples, words):
+    """True when counting headline words cannot judge this source at all: its headlines are written
+    in a script none of the subject's words are in, so a 0% is blindness, not a verdict. Measured on
+    the live site (peace-paths, 2026-12-17): ~10% of articles are non-Latin-script and rising, and a
+    Hebrew publisher scored 0% against an English subject — the gate threw away ~10% of the evidence
+    base for a reason that was not a reason. A source counts as blind when more than half of its
+    headlines are in a script the subject's words are not written in."""
+    if not samples or not words:
+        return False
+    wsc = set()
+    for w in words:
+        if any("a" <= c <= "z" for c in w):
+            wsc.add("Latin")
+        if any("\u0590" <= c <= "\u05ff" for c in w):
+            wsc.add("Hebrew")
+        if any("\u0600" <= c <= "\u06ff" for c in w):
+            wsc.add("Arabic")
+    blind = n = 0
+    for s in samples:
+        s = str(s)
+        sc = _wizard_script_of(s)
+        if sc is None and any(("a" <= c <= "z") or ("A" <= c <= "Z") for c in s):
+            sc = "Latin"
+        if sc is None:
+            continue                            # digits and punctuation are not a headline to judge
+        n += 1
+        if sc not in wsc:
+            blind += 1
+    return n > 0 and blind * 2 > n
 def _wizard_relevance(row, words):
     """What share of what this source published carried the subject that was asked for.
     Counted per headline, not per word of the subject. "Does this source ever carry my subject" is a
@@ -1325,26 +1354,32 @@ def cmd_wizard(args):
             measured = by_name.get(row[0]) or {}
             items = measured.get("entries", 0)
             relevance, hits = _wizard_relevance(measured, words)
+            blind = _wizard_script_blind(measured.get("samples") or [], words)
             sampled = len(measured.get("samples") or [])
             scoped = any(x in (row[0] + " " + row[1]).lower() for x in words)
             fresh = int(measured.get("fresh") or 0)
-            on_subject = bool(words) and relevance >= WIZARD_KEEP_ITEM_SHARE
-            keep = items > 0 and fresh > 0 and (not words or on_subject or scoped)
-            general = items > 0 and fresh > 0 and not keep
+            # A blind source is kept, not rejected: the word count cannot judge it, so the model's
+            # later scope judgement decides it. That is the whole of W9 — the gate stops throwing
+            # away evidence it cannot see.
+            on_subject = bool(words) and not blind and relevance >= WIZARD_KEEP_ITEM_SHARE
+            keep = items > 0 and fresh > 0 and (not words or blind or on_subject or scoped)
+            general = items > 0 and fresh > 0 and not keep and not blind
             scored.append({"n": i, "name": row[0], "url": row[1], "items": items, "fresh": fresh,
                            "relevance": relevance, "hits": hits, "sampled": sampled,
-                           "scoped": scoped, "keep": keep, "general": general,
+                           "scoped": scoped, "blind": blind, "keep": keep, "general": general,
                            "oldest": measured.get("oldest") or "?"})
     print(f"\n   {'#':>3} {'items':>6} {'in 7 days':>10}  {'carries the subject':>19}  "
           f"{'furthest back':>13}  source")
     for r in sorted(scored, key=lambda r: (-(r["items"] > 0), -r["fresh"], -r["relevance"],
                                            -r["items"], r["name"])):
-        verdict = ("keep" if r["keep"] and r["relevance"] >= WIZARD_KEEP_ITEM_SHARE
+        verdict = ("unmeasured" if r.get("blind")
+                   else "keep" if r["keep"] and r["relevance"] >= WIZARD_KEEP_ITEM_SHARE
                    else "keep: scoped" if r["keep"]
                    else "keep: general" if r["general"]
                    else "no answer" if r["items"] == 0
                    else "stale" if r["items"] and not r["fresh"] else "off-subject")
-        rel = " " * 6 if r["items"] < 0 else f"{r['relevance']:6.0%} ({r['hits']}/{r['sampled']})"
+        rel = (" " * 6 if r["items"] < 0 else "unmeasured" if r.get("blind")
+               else f"{r['relevance']:6.0%} ({r['hits']}/{r['sampled']})")
         fresh = f"{'blind':>10}" if r["items"] < 0 else f"{r['fresh']:>10}"
         print(f"   {r['n']:>3} {r['items']:>6} {fresh}  {rel:>19}  {r['oldest']:>13}  "
               f"{r['name'][:40]:40}  {verdict}")
@@ -1357,15 +1392,21 @@ def cmd_wizard(args):
     print("   than a word count. It is a smaller site's fallback, not its first choice.")
     print("   stale = it answers, and nothing in it is recent enough for a run to read.")
     measured_rows = [r for r in scored if r["items"] > 0]
-    if words and measured_rows and all(r["relevance"] == 0 for r in measured_rows):
+    blind_rows = [r for r in measured_rows if r.get("blind")]
+    if blind_rows:
         print()
-        print("   note: not one of these sources put a word of your subject into a headline, in the")
-        print("   language you typed it in. For a source publishing in another language that measure")
-        print("   is not a judgement, it is blindness: it cannot see the subject there at all. Two")
-        print("   honest answers: describe the subject in the language its press writes in (the")
-        print("   keywords, the queries and the trackers will all be sharper for it), or keep the")
-        print("   general sources and let the model judge every row's scope, which it does in any")
-        print("   language the site publishes.")
+        print(f"   note: {len(blind_rows)} of these sources publish in a script your subject's words")
+        print("   are not written in, so counting headline words cannot judge them — a 0% there is")
+        print("   blindness, not a verdict. They are kept as unmeasured rather than thrown away: the")
+        print("   model judges every row's scope later, in any language the site publishes. To judge")
+        print("   them here, describe the subject in the language its press writes in.")
+    nonblind = [r for r in measured_rows if not r.get("blind")]
+    if words and nonblind and all(r["relevance"] == 0 for r in nonblind):
+        print()
+        print("   note: none of the sources written in your subject's own language put a word of it")
+        print("   into a headline. For those that is a real off-subject signal, not blindness — but")
+        print("   the model still judges every row's scope later, and a general paper is a fallback,")
+        print("   not a first choice.")
     keep = w.ask("keep", "which sources should it read? (numbers, `all`, `recommended`):",
                  default="recommended")
     keep = str(keep).strip().lower()

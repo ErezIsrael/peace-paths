@@ -107,6 +107,7 @@ const FALLBACK = {
     signalLevels: { major: "מכריע", notable: "משמעותי", minor: "שולי" },
     pageOf: "ציר הזמן של",
     allDevelopments: "כל ההתפתעויות",
+    filterAll: "הכל", filterInitiative: "יוזמה", filterContext: "הקשר",
     backToGrid: "חזרה למסכ הראשי",
     updatedOn: "עודכן",
     archiveNote: "התפתעויות הנוגעות ליוזמה עצמה מסומנות; יתר הדיווחים הם ההקשר שסביבה.",
@@ -129,6 +130,7 @@ const FALLBACK = {
     signalLevels: { major: "major", notable: "notable", minor: "minor" },
     pageOf: "Timeline of",
     allDevelopments: "All developments",
+    filterAll: "All", filterInitiative: "Initiative", filterContext: "Context",
     backToGrid: "Back to the main screen",
     updatedOn: "updated",
     archiveNote: "Developments about the initiative itself are marked; the rest is the context around it.",
@@ -151,6 +153,7 @@ const FALLBACK = {
     signalLevels: { major: "حاسم", notable: "مهم", minor: "هامشي" },
     pageOf: "الخط الزمني لـ",
     allDevelopments: "كل التطورات",
+    filterAll: "الكل", filterInitiative: "المبادرة", filterContext: "السياق",
     backToGrid: "العودة إلى الشاشة الرئيسية",
     updatedOn: "حُدّث",
     archiveNote: "التطورات المتعلقة بالمبادرة نفسها معلّمة؛ وسائر التقارير هي السياق الذي يدور حولها.",
@@ -232,7 +235,7 @@ function notFound(context, lang) {
     .catch(() => new Response("<!doctype html><title>404</title><p>404</p>", { status: 404, headers: HTML_HEADERS }));
 }
 
-function solutionPage(sol, archive, strings, lang, canonical, updated, site, nameById) {
+function solutionPage(sol, archive, strings, lang, canonical, updated, site, nameById, tier) {
   const t = strings[lang] || strings[site.defaultLanguage] || {};
   const dir = RTL_LANGS.has(lang) ? "rtl" : "ltr";
   const brand = brandOf(site, lang, t);
@@ -243,6 +246,13 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
   const phases = Array.isArray(sol.phases) ? sol.phases : [];
   const phase = phases[sol.phaseIndex] || "";
   const events = (archive && archive.events) || sol.events || [];
+  // W5 filter: ?tier= narrows the rows shown, but the count the heading states stays the
+  // tracker's total — a filter that hides rows must never hide the count (peace-paths rule).
+  // The day headers and the span are computed on the visible set, so filtering never orphans
+  // a day header above rows that are all hidden.
+  const visibleEvents = tier
+    ? events.filter((ev) => (ev.tier === "context" ? "context" : "initiative") === tier)
+    : events;
   const milestones = (archive && archive.milestones) || [];
   const weeks = (archive && archive.weeklyHistory) || [];
   const initiativeCount = Number.isFinite(sol.initiativeCount)
@@ -295,7 +305,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
   // on 2026-12-01), and a list of rows with a date on each one does not show that. A header marks a
   // day only when it is actually crowded, so a quiet archive is not interrupted.
   const dayCount = {};
-  events.forEach((ev) => {
+  visibleEvents.forEach((ev) => {
     const k = String(ev.date || "").slice(0, 10);
     if (k) dayCount[k] = (dayCount[k] || 0) + 1;
   });
@@ -303,7 +313,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
   const seenDay = {};
   // The three layers of this page are different depths. The report list is the pipeline's window,
   // so its heading says what it reaches instead of letting "(87)" read as a whole history.
-  const spanDays = [...new Set(events.map((ev) => String(ev.date || "").slice(0, 10))
+  const spanDays = [...new Set(visibleEvents.map((ev) => String(ev.date || "").slice(0, 10))
     .filter(Boolean))].sort();
   const span = spanDays.length >= 2
     ? `<span class="lc-archive-span"> ${esc((t.archiveSpan || "{range}")
@@ -319,7 +329,20 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
         .replace("{total}", String(published)))}</span>`
     : "";
 
-  const rows = events.map((ev) => {
+  // W5 filter controls. Links, not buttons-with-JS: the page's CSP is script-src 'self', and a
+  // filter that is a plain query parameter works without JS, is shareable by URL, and cannot
+  // drift from the server's rendering. The heading above still states the tracker's total.
+  const filterBar = `<nav class="lc-filter" aria-label="${esc(t.filterAll)}">
+    ${[["", t.filterAll], ["initiative", t.filterInitiative], ["context", t.filterContext]].map(([val, label]) => {
+      const q = new URLSearchParams();
+      q.set("lang", lang);
+      if (val) q.set("tier", val);
+      return `<a class="lc-filter-btn${(tier || "") === val ? " active" : ""}" href="?${q.toString()}">${esc(label)}</a>`;
+    }).join("\n      ")}
+    ${tier ? `<span class="lc-filter-count"><bdi>${visibleEvents.length}</bdi> / <bdi>${events.length}</bdi></span>` : ""}
+  </nav>`;
+
+  const rows = visibleEvents.map((ev) => {
     const dayKey = String(ev.date || "").slice(0, 10);
     const crowding = (dayCount[dayKey] || 0) >= DAY_SPLIT && dayKey && !seenDay[dayKey]
       ? `<li class="lc-archive-day">${esc(fmtDate(dayKey, lang))} <bdi>${dayCount[dayKey]}</bdi> ` +
@@ -404,6 +427,13 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
     <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
     ${itemList ? `<script type="application/ld+json">${JSON.stringify(itemList)}</script>` : ""}
     <link rel="stylesheet" href="/styles.css">
+    <style>
+      .lc-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 14px; }
+      .lc-filter-btn { padding: 4px 12px; border: 1px solid rgba(128,128,128,.45); border-radius: 14px;
+        text-decoration: none; color: inherit; font-size: .85em; white-space: nowrap; }
+      .lc-filter-btn.active { background: #2e7d5b; border-color: #2e7d5b; color: #fff; }
+      .lc-filter-count { font-size: .8em; opacity: .75; }
+    </style>
 </head>
 <body>
     <div class="app" role="main" aria-label="${esc(brand || name)}">
@@ -438,6 +468,7 @@ function solutionPage(sol, archive, strings, lang, canonical, updated, site, nam
                 ${weekly}
                 ${alsoIn}
                 <h2 class="lc-page-heading">${esc(t.allDevelopments)} <bdi>(${events.length})</bdi>${span}${shownNote}</h2>
+                ${filterBar}
                 <ol class="lc-timeline lc-history-list">
 ${rows}
                 </ol>
@@ -482,8 +513,13 @@ export async function onRequest(context) {
   // The payload has to be read before the language is settled: only it says which languages this
   // site publishes, and a ?lang= the site does not speak is not a page worth serving.
   const site = siteFromPayload(data, context.request.url);
-  const langParam = (new URL(context.request.url).searchParams.get("lang") || "").toLowerCase();
+  const query = new URL(context.request.url).searchParams;
+  const langParam = (query.get("lang") || "").toLowerCase();
   const lang = site.langs.includes(langParam) ? langParam : site.defaultLanguage;
+  // W5 filter: ?tier=initiative|context narrows the rows; anything else (including a stray
+  // value) is the unfiltered view, never an error.
+  const tierParam = (query.get("tier") || "").toLowerCase();
+  const tier = tierParam === "initiative" || tierParam === "context" ? tierParam : "";
 
   const sol = (data.solutions || []).find((s) => s.id === id);
   if (!sol) return notFound(context, lang);
@@ -500,6 +536,6 @@ export async function onRequest(context) {
   const nameById = {};
   (data.solutions || []).forEach((x) => { if (x && x.id) nameById[x.id] = pickText(x.name, lang) || ""; });
   const html = solutionPage(sol, archive, strings, lang, canonical,
-    data.lastUpdated || data.generatedAt, site, nameById);
+    data.lastUpdated || data.generatedAt, site, nameById, tier);
   return new Response(html, { headers: HTML_HEADERS });
 }

@@ -1,8 +1,8 @@
 # SEAM-SITE.md — this site's half of the seam
 
-**Read at:** `v0.9.48`
-**Deploy ref:** `deploy/v0.9.48` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
-**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.48`
+**Read at:** `v0.9.49`
+**Deploy ref:** `deploy/v0.9.49` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
+**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.49`
 
 `SEAM.md` (the engine's protocol, arriving with the pin) and this file are read together, on load, in this
 project. `check-pin.py` fails while **Read at** names a pin other than `ENGINE.lock`, so this line is not
@@ -145,6 +145,14 @@ answers:
 
 ## Bump diary — newest first, with what was actually re-checked
 
+- **`v0.9.49`** — engine copy bumped `v0.9.48 → v0.9.49`: a subscription feed, a tier filter, a
+  wizard that stops rejecting what it cannot see, and a paraphrase fold that measures before it wakes
+  up. Re-checked here: `ENGINE.lock` pins v0.9.49; `/feed.xml` is registered in this site's own
+  `_routes.json` (the Function ships with the pin; the route registration is site-owned, so the pin
+  does not edit it for you); the tier filter on `/s/<id>` keeps the heading's count; `llm_paraphrase_fold`
+  is placed in the admin page's decide group and stays off (0) — it wakes up only after
+  `tools/measure-paraphrase-fold.py` measures the false-merge rate against this site's live archive.
+  The battery is green with them.
 - **`v0.9.48`** — engine copy bumped `v0.9.47 → v0.9.48`: two engine-tooling commands, and nothing
   that moves on the wire. `pt sites` now reports each visible site's legacy-header state and counts the
   ones still publishing `X-Peace-Paths-Data` (ask A6); `pt calibrate` benchmarks the endpoint in this

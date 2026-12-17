@@ -5,7 +5,8 @@
     "/health.json",
     "/events/*",
     "/s/*",
-    "/sitemap.xml"
+    "/sitemap.xml",
+    "/feed.xml"
   ],
   "exclude": []
 }

@@ -591,7 +591,7 @@ def main():
                                 os.path.join(clone, "sites", "wizj", "rss-feeds.json"),
                                 encoding="utf-8"))]), f"exit {rc_j}")
     check("and the wizard says out loud that its own measure cannot see it",
-          "it is blindness" in out_j and "the language its press writes in" in out_j,
+          "blindness, not a verdict" in out_j and "the language its press writes in" in out_j,
           [ln.strip() for ln in out_j.splitlines() if "blindness" in ln][:1])
     check("and it warns that the site cannot read its own sources, before scaffolding",
           "publish in Hebrew, and this" in out_j

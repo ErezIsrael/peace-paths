@@ -146,7 +146,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 # ─── Version ─────────────────────────────────────────────────────────
-SCRIPT_VERSION = "3.16.1-a-legacy-header-audit-and-an-endpoint-bench"
+SCRIPT_VERSION = "3.17.0-a-feed-a-filter-and-a-fold-that-measures-first"
 # The shape of site.json this engine reads. A site file may declare its own; a number other than this
 # one is reported as the gap it is — a file written by a newer tool, read by an older pinned copy.
 SITE_SCHEMA_VERSION = 1
@@ -1455,6 +1455,8 @@ TUNABLES = {
                                   "kind": float, "up": "rows merge into one development more easily — and a false merge deletes an event"},
     "paraphrase_sim":            {"const": "PARAPHRASE_SIM", "default": 0.45, "range": (0.3, 0.9),
                                   "kind": float, "up": "how alike two headlines' character sequences must be for a retelling of one development to fold when the token rule says no — lower merges more easily, and a false merge deletes an event"},
+    "llm_paraphrase_fold":       {"const": "LLM_PARAPHRASE_FOLD", "default": 0, "range": (0, 1),
+                                  "kind": int, "up": "W7: 1 turns on the LLM-confirmed pass that folds word-divergent retellings the token rule misses (one G20 speech carried as 18 rows). Off by default — the fold deletes rows, so it wakes up only after tools/measure-paraphrase-fold.py measures the false-merge rate against the live archive and it comes back clean"},
     "archive_window_hours":      {"const": "ARCHIVE_DEDUP_WINDOW_HOURS", "default": 24 * 8, "range": (1, 24 * 60),
                                   "kind": int, "up": "rows further apart in time can still be recognised as one development"},
     "archive_max_passes":        {"const": "ARCHIVE_DEDUP_MAX_PASSES", "default": 4, "range": (1, 10), "kind": int,
@@ -6337,7 +6339,7 @@ def _translate_map(text):
 
 
 # ── W3: the working-language field carries the engine's own language ─────────
-# Measured on the live deployment (2026-12-16, peace-paths): two rows from Hebrew-language
+# Measured on a live deployment (2026-12-16): two rows from Hebrew-language
 # feeds carried Hebrew in the `en` field, because event text is built from the raw headline,
 # and the frontend's script guard for the working language performs no check. The site added
 # five native-language feeds the same day, which made this a daily path, not an edge case.
@@ -7574,6 +7576,11 @@ PARAPHRASE_SIM = 0.45             # W2: character n-gram bar for a retelling; me
                                   # between same-story (0.47+) and unrelated (p99 0.29) pairs
 ARCHIVE_DEDUP_WINDOW_HOURS = 24 * 8
 ARCHIVE_DEDUP_MAX_PASSES = 4
+LLM_PARAPHRASE_FOLD = 0          # W7: off by default — the fold deletes rows, so it wakes up
+                                 # only after tools/measure-paraphrase-fold.py measures the
+                                 # false-merge rate against the live archive and it comes back clean
+LLM_PARAPHRASE_WINDOW_HOURS = 72  # W7: candidate-group window (a live site: ~36 groups/day)
+LLM_PARAPHRASE_MIN_SHARED = 2     # W7: rare entities two rows must share to be candidates (~9/day)
 # The lower tier, measured on the live archive of 2026-12-02 (427 rows, 7 trackers). One wave of
 # settler church arsons put ~30 rows on one tracker and almost no pair of them reached 0.55: the
 # phrasings differ in verb and word order, and IDF works against a flood because the flood itself
@@ -7819,6 +7826,116 @@ def _carry_quiet_solutions(data, existing, cat_map=None):
     return carried
 
 
+# ── W7: LLM-confirmed folding of word-divergent retellings ────────────────
+# The token rule folds reprints that share words (W2's character pass, the archive's
+# _dedupe_events). Measured on a live archive (2026-12-17): the duplication that
+# remains is the word-divergent kind — one development retold with different wording, a G20 speech
+# carried as 18 rows over three days — which no word-overlap bar catches without also catching
+# topic chains ("West Bank" split into west+bank chains 15 unrelated rows). So W7 asks the model
+# once per candidate group whether the headlines are one discrete event, and folds only a clear yes.
+#
+# It is OFF by default (LLM_PARAPHRASE_FOLD = 0). The fold deletes rows, so it wakes up only after
+# tools/measure-paraphrase-fold.py measures the false-merge rate against the live archive and it
+# comes back clean. Two guards keep it conservative even when on: mixed reporting+opinion groups are
+# reactions, not retellings, and stay put (audit 33); and a group folds only on "same", never maybe.
+
+def _paraphrase_candidate_groups(events, window_hours=None, min_shared=None):
+    """Candidate story groups the token rule left apart: events inside the window that share
+    enough rare entities. "Rare" is an entity not common across this bucket, so a topic word every
+    row carries does not chain a group together. Returns lists of event indices, each 2+."""
+    window_hours = LLM_PARAPHRASE_WINDOW_HOURS if window_hours is None else window_hours
+    min_shared = LLM_PARAPHRASE_MIN_SHARED if min_shared is None else min_shared
+    n = len(events)
+    if n < 2:
+        return []
+    ents = [_event_entities(f"{_ev_plain_text(ev)} {ev.get('snippet') or ''}") for ev in events]
+    df = collections.Counter()
+    for e in ents:
+        df.update(e)
+    common = {w for w, v in df.items() if v > max(2, 0.25 * n)}
+    rare = [{w for w in e if w not in common} for e in ents]
+
+    def _dt(ev):
+        try:
+            return datetime.fromisoformat(str(ev.get("date") or "").replace("Z", "+00:00"))
+        except Exception:
+            return None
+    dates = [_dt(ev) for ev in events]
+
+    parent = list(range(n))
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for i in range(n):
+        for j in range(i + 1, n):
+            if dates[i] and dates[j]:
+                if abs((dates[i] - dates[j]).total_seconds()) / 3600 > window_hours:
+                    continue
+            if len(rare[i] & rare[j]) >= min_shared:
+                ri, rj = find(i), find(j)
+                if ri != rj:
+                    parent[rj] = ri
+    buckets = collections.defaultdict(list)
+    for i in range(n):
+        buckets[find(i)].append(i)
+    return [g for g in buckets.values() if len(g) >= 2]
+
+
+def _llm_confirm_paraphrase(group):
+    """One ask per group: are these headlines one discrete event? True only on a clear yes —
+    the high bar is the point, because a false merge deletes an event."""
+    titles = [t for t in (_ev_plain_text(ev) for ev in group) if t]
+    if len(titles) < 2:
+        return False
+    listing = "\n".join(f"- {t}" for t in titles)
+    msgs = [
+        {"role": "system", "content": "You decide whether news headlines describe the same discrete "
+                                      "event. Answer with one JSON object and nothing else."},
+        {"role": "user", "content": "These headlines may or may not be one event. Headlines about the "
+                                    "same topic, place or person are NOT automatically the same event. "
+                                    "Reply {\"same\": true} only if every headline describes the one "
+                                    "discrete development; {\"same\": false} if they are different "
+                                    "events or a mix of them.\n\n" + listing},
+    ]
+    result = _llm_chat(msgs, max_tokens=200, timeout=60)
+    if isinstance(result, dict):
+        return result.get("same") is True
+    return False
+
+
+def _llm_paraphrase_pass(events, source_profiles=None):
+    """W7: fold the word-divergent retellings the token rule misses. Returns (events, folded).
+    Off by default (LLM_PARAPHRASE_FOLD); when off, events are returned untouched and no model is
+    asked. The oldest row of a confirmed group survives and absorbs the rest (_absorb_event), so
+    attestations and coverage are kept, not lost."""
+    if not LLM_PARAPHRASE_FOLD:
+        return events, 0
+    groups = _paraphrase_candidate_groups(events)
+    if not groups:
+        return events, 0
+    folded = 0
+    drop = set()
+    for group in groups:
+        gev = [events[i] for i in group]
+        if {ev.get("type") for ev in gev} & {"opinion", "analysis"}:
+            continue                              # reactions stay put (audit 33)
+        if not _llm_confirm_paraphrase(gev):
+            continue
+        gev_sorted = sorted(gev, key=lambda ev: ev.get("date") or "")
+        host = gev_sorted[0]
+        for ev in gev_sorted[1:]:
+            if id(ev) in drop:
+                continue
+            _absorb_event(host, ev, source_profiles)
+            drop.add(id(ev))
+            folded += 1
+    if not folded:
+        return events, 0
+    return [ev for ev in events if id(ev) not in drop], folded
+
+
 def _merge_daily_archive(data, existing, kw_terms=None, source_profiles=None, now=None):
     """Put the archive back into a daily run.
 
@@ -7849,6 +7966,8 @@ def _merge_daily_archive(data, existing, kw_terms=None, source_profiles=None, no
         sol["events"] = list(sol.get("events") or []) + carry
         sol["events"], folded = _dedupe_events(sol["events"], source_profiles,
                                                kw_terms=(kw_terms or {}).get(sol.get("id")))
+        sol["events"], w7fold = _llm_paraphrase_pass(sol["events"], source_profiles)
+        folded += w7fold
         stats["carried"] += len(sol["events"]) - before + folded
         stats["folded"] += folded
         stats["solutions"] += 1
@@ -7898,6 +8017,8 @@ def _merge_with_existing(data, existing, ai_phases=None, narratives=None, stakeh
                 sol["events"].extend(new_sol.get("events", []))
         sol["events"], merged = _dedupe_events(sol.get("events", []), source_profiles,
                                                kw_terms=(kw_terms or {}).get(sol_id))
+        sol["events"], w7fold = _llm_paraphrase_pass(sol["events"], source_profiles)
+        merged += w7fold
         merged_total += merged
         sol["initiativeCount"] = sum(1 for ev in sol["events"] if ev.get("tier") == "initiative")
         sol["contextCount"] = len(sol["events"]) - sol["initiativeCount"]
