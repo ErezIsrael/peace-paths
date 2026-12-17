@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.10.0';
+const APP_VERSION = 'v0.10.1';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -1470,8 +1470,18 @@ function renderAll(data) {
 
   const vt = document.getElementById('versionTag');
   if (vt) {
-    const aiVersion = data.aiVersion ? ` AI ${data.aiVersion}` : '';
-    vt.textContent = `${APP_VERSION}${aiVersion}`;
+    // The pipeline version carries a per-release description after the semver
+    // ("3.17.0-a-feed-a-filter-…" — 53 characters of it landed in the footer).
+    // The display shows the version; the tooltip keeps the full string, because
+    // the description is what an operator reads when a run behaves oddly.
+    if (data.aiVersion) {
+      const full = String(data.aiVersion);
+      vt.textContent = `${APP_VERSION} AI ${full.split('-')[0]}`;
+      vt.title = `${APP_VERSION} · AI ${full}`;
+    } else {
+      vt.textContent = APP_VERSION;
+      vt.title = APP_VERSION;
+    }
   }
 
   // The footer claims a source count — keep it honest with what the pipeline
