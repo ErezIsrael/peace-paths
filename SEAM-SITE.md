@@ -1,8 +1,8 @@
 # SEAM-SITE.md — this site's half of the seam
 
-**Read at:** `v0.9.47`
-**Deploy ref:** `deploy/v0.9.47` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
-**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.47`
+**Read at:** `v0.9.48`
+**Deploy ref:** `deploy/v0.9.48` (`DEPLOY_REF`; the update machine checks out the newest `deploy/*` tag)
+**Engine:** `projects/papertrail`, `ENGINE.lock` → `v0.9.48`
 
 `SEAM.md` (the engine's protocol, arriving with the pin) and this file are read together, on load, in this
 project. `check-pin.py` fails while **Read at** names a pin other than `ENGINE.lock`, so this line is not
@@ -106,6 +106,12 @@ Written when something hurts, with the command and its output. Answered asks kee
 
 ## Bump diary — newest first, with what was actually re-checked
 
+- **`v0.9.48`** — engine copy bumped `v0.9.47 → v0.9.48`: two engine-tooling commands, and nothing
+  that moves on the wire. `pt sites` now reports each visible site's legacy-header state and counts the
+  ones still publishing `X-Peace-Paths-Data` (ask A6); `pt calibrate` benchmarks the endpoint in this
+  checkout's `.env` with a fixed fixture battery (ask A7 / W6). **Asked of this site: nothing** — no
+  payload key, route, KV name or frontend surface moved; the pipeline's behaviour is unchanged (only its
+  version string, `3.16.1`). Re-vendored for the two commands; the battery is green with them.
 - **`v0.9.47`** — validated translation decisions, and a measured paraphrase bar. Re-checked here: `ENGINE.lock`
   pins v0.9.47 (`4ddd199`); the W1 carry-over-aware policy validates every translation decision before it is kept
   or served (`check-translation-cache` row 7 green); the W3 headline normalisation asks the model once for a

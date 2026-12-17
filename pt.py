@@ -34,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 ROOT = os.path.dirname(os.path.abspath(__file__))
 # This tool prints tracker names in Hebrew and Arabic, and a Windows console defaults to cp1252.
@@ -147,6 +148,7 @@ def cmd_sites(args):
             "languages": cfg.get("languages", []),
             "defaultLanguage": cfg.get("default_language"),
             "baseUrl": cfg.get("base_url"),
+            "legacyDataHeader": bool(cfg.get("legacy_data_header", False)),
             "state": os.path.relpath(p["state"], ROOT) + ("" if os.path.isdir(p["state"]) else " (absent)"),
             "lock": os.path.relpath(p["lock"], ROOT) + ("" if os.path.exists(p["lock"]) else " (free)"),
             "data.json": (os.path.relpath(df, ROOT) if os.path.exists(df) else "not built here"),
@@ -160,9 +162,19 @@ def cmd_sites(args):
         return 1
     for r in rows:
         print(f"◆ {r['slug']}  ({r['layout']})")
-        for k in ("dir", "languages", "baseUrl", "state", "lock", "data.json", "lastUpdated"):
+        for k in ("dir", "languages", "baseUrl", "legacyDataHeader", "state", "lock", "data.json", "lastUpdated"):
             if r.get(k) is not None:
-                print(f"    {k:12} {r[k]}")
+                print(f"    {k:16} {r[k]}")
+    # Ask A6: "is any site still on the legacy header?" The engine cannot enumerate every site an
+    # operator runs — a site in its own repository is invisible from here — so this answers for the
+    # sites it can see, and the removal of X-Peace-Paths-Data stays a decision made across all of them.
+    on = [r["slug"] for r in rows if r["legacyDataHeader"]]
+    if on:
+        print(f"\n  {len(on)} of {len(rows)} site(s) this checkout can see still publish X-Peace-Paths-Data: "
+              + ", ".join(on))
+    else:
+        print(f"\n  none of the {len(rows)} site(s) this checkout can see publish the legacy header; "
+              "a site outside this checkout is not counted here")
     return 0
 def _last_updated(path):
     if not os.path.exists(path):
@@ -2068,6 +2080,87 @@ def cmd_publish(args):
         return 0
     _die("pt does not write to KV. Run `pt run --daily` (or --fast): the pipeline publishes as its "
          "last two stages.", code=3)
+
+
+def cmd_calibrate(args):
+    """Benchmark the configured endpoint with a fixed fixture battery, and print the numbers.
+
+    Ask A7: the engine's thresholds are still one deployment's measurements, and a future reader
+    should not mistake today's tuning for tuning measured across sites. This answers a smaller,
+    honest question about the endpoint that is configured: can it answer the engine's standard asks
+    at all, how fast, and does its JSON hold together. A fixture benchmark, not the real workload —
+    thresholds still want measurement against live traffic (the A/B harnesses are where that
+    happens). It reads the endpoint from this checkout's .env, the way `pt doctor` does.
+    """
+    url = (os.environ.get("LLAMA_CPP_URL") or "").rstrip("/")
+    model = (os.environ.get("AI_MODEL") or "").strip()
+    if not url:
+        print("no endpoint configured — set LLAMA_CPP_URL (and AI_MODEL) in this checkout's .env "
+              "to calibrate")
+        return 1
+    if not model:
+        try:
+            req = urllib.request.Request(url + "/v1/models", headers={"User-Agent": "papertrail pt"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                names = [m.get("id") for m in json.loads(r.read().decode()).get("data", [])]
+            model = names[0] if names else ""
+        except Exception:                                       # noqa: BLE001
+            model = ""
+    if not model:
+        print(f"{url} answered but named no model — set AI_MODEL to the one you want measured")
+        return 1
+    # The engine's standard asks, small and fixed: a structured classification answer, a bare
+    # translation, and a structured prose answer. JSON mode on the two structured ones, because
+    # that is how the pipeline asks them.
+    fixtures = [
+        ("classify", True,
+         "You classify a news article. Answer with one JSON object and nothing else: "
+         "{\"relevant\": true, \"category\": \"politics\"}. "
+         "Article: \"The senate passed a budget deal late Tuesday.\""),
+        ("translate", False,
+         "Translate the following English news line into Hebrew. Output ONLY the translation: "
+         "\"The plan was cancelled after the vote.\""),
+        ("prose", True,
+         "Write one sentence summarising this development: \"Two sides agreed to a ceasefire.\" "
+         "Answer with a JSON object and nothing else: {\"summary\": \"...\"}."),
+    ]
+    print(f"calibrating {model} at {url}")
+    print(f"  {'ask':9} {'secs':>6} {'tok/s':>7} {'json':>5}  first chars")
+    clean = 0
+    for name, want_json, prompt in fixtures:
+        body = {"model": model, "messages": [{"role": "user", "content": prompt}],
+                "max_tokens": 300, "temperature": 0.0}
+        if want_json:
+            body["response_format"] = {"type": "json_object"}
+        req = urllib.request.Request(
+            url + "/v1/chat/completions", data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "papertrail pt calibrate"})
+        t0 = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                resp = json.loads(r.read().decode("utf-8"))
+            dt = time.time() - t0
+            content = ((resp.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            ct = (resp.get("usage") or {}).get("completion_tokens")
+            tps = f"{ct / dt:.1f}" if ct and dt > 0 else "—"
+            if want_json:
+                try:
+                    json.loads(content)
+                    mark = "ok"; clean += 1
+                except Exception:                               # noqa: BLE001
+                    mark = "BAD"
+            else:
+                mark = "ok" if content.strip() else "EMPTY"
+                clean += 1 if content.strip() else 0
+            print(f"  {name:9} {dt:6.1f} {tps:>7} {mark:>5}  {content[:36]!r}")
+        except Exception as e:                                 # noqa: BLE001
+            print(f"  {name:9} {time.time() - t0:6.1f} {'—':>7} {'ERR':>5}  {e}")
+    print(f"\n  {clean}/{len(fixtures)} fixture asks answered cleanly. This measures the endpoint "
+          "against a fixed fixture, not your real workload — it tells you the GPU is answering and "
+          "its JSON holds, not whether a threshold is right.")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(prog="pt", description=__doc__.splitlines()[2],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -2159,11 +2252,13 @@ def main():
     p = sub.add_parser("publish", help="what a publish would write")
     p.add_argument("--site")
     p.add_argument("--dry-run", action="store_true", default=True)
+    sub.add_parser("calibrate", help="benchmark the configured endpoint with a fixed fixture battery",
+                   parents=[common])
     args = ap.parse_args()
     return {"sites": cmd_sites, "doctor": cmd_doctor, "check": cmd_check, "new": cmd_new,
             "wizard": cmd_wizard,
             "build": cmd_build, "serve": cmd_serve, "run": cmd_run, "settings": cmd_settings,
-            "translations": cmd_translations,
-            "publish": cmd_publish}[args.cmd](args)
+            "translations": cmd_translations, "publish": cmd_publish,
+            "calibrate": cmd_calibrate}[args.cmd](args)
 if __name__ == "__main__":
     sys.exit(main())
