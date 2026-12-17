@@ -8,7 +8,7 @@ const MOMENTUM_CONFIG_KEYS = {
   stalling: 'momentumStalling',
 };
 
-const APP_VERSION = 'v0.9.6';
+const APP_VERSION = 'v0.10.0';
 
 // Escape untrusted (feed-derived) text before interpolating into innerHTML
 function esc(s) {
@@ -161,6 +161,8 @@ function applyLanguage(lang) {
   if (infoBtn) infoBtn.textContent = `ℹ ${t('howItWorks')}`;
   const modalClose = document.getElementById('modalClose');
   if (modalClose) modalClose.textContent = t('close');
+  if (setSearchLabels) setSearchLabels();
+  refreshSearchIfActive();
 
   // Section headers
   const sectionHeaders = document.querySelectorAll('.section-header');
@@ -581,6 +583,171 @@ document.getElementById('showMoreActivity')?.addEventListener('click', () => {
 });
 
 /* ── Peace Path Progress Track ───────────────────────── */
+/* ── Site search ─────────────────────────────────────
+   Searches the rows the payload already ships (the recent feed and the inline card
+   rows) instantly, and — on the first query that needs it — each tracker's archive,
+   the same events/<id>.json files the "all events" layers fetch. The deep tier is
+   lazy: a reader who never searches never pays for it, and an archive file the
+   reader already opened is cached in `eventArchive` and counts as loaded.
+   Matching normalises case, Hebrew niqqud and final letters, Arabic tashkeel and
+   alef/ta-marbuta/alef-maqsura variants, and quote shapes, so a reader searching in
+   the language they read also matches rows written with different orthography. */
+const SEARCH_MIN_CHARS = 2;
+const SEARCH_RESULT_CAP = 50;
+let searchArchivePromise = null;
+let setSearchLabels = null;
+
+function normalizeForSearch(s) {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    // Hebrew: niqqud and accents stripped; final letters folded to their base form
+    .replace(/[\u0591-\u05BD\u05BF\u05C1-\u05C7]/g, '')
+    .replace(/\u05DA/g, '\u05DB').replace(/\u05DD/g, '\u05DE')
+    .replace(/\u05DF/g, '\u05E0').replace(/\u05E3/g, '\u05E4')
+    .replace(/\u05E5/g, '\u05E6')
+    // Arabic: tashkeel, Quranic marks and tatweel stripped; alef and ya variants folded
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[\u0622\u0623\u0625]/g, '\u0627')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\u0649/g, '\u064A')
+    // geresh/gershayim and straight quotes unified, so ארה"ב matches ארה'ב
+    .replace(/[\u05F3\u05F4\u0022]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function searchEventText(ev) {
+  const txt = ev && ev.text;
+  if (typeof txt === 'string') return txt;
+  if (txt && typeof txt === 'object') return ['en', 'he', 'ar'].map(l => txt[l] || '').join(' ');
+  return '';
+}
+
+function ensureSearchArchives() {
+  if (searchArchivePromise) return searchArchivePromise;
+  const ids = [...new Set(((data && data.solutions) || []).map(s => s.id).filter(Boolean))];
+  searchArchivePromise = Promise.allSettled(ids.map(id => fetchEventArchive(id))).then(() => true);
+  return searchArchivePromise;
+}
+
+function collectSearchRows(q) {
+  const out = [];
+  const seen = new Set();
+  const nameById = {};
+  (data.solutions || []).forEach(s => { nameById[s.id] = getLangText(s.name, '') || ''; });
+  const push = (ev, solId) => {
+    if (!ev) return;
+    const key = ev.link || `${ev.date}|${ev.source}|${searchEventText(ev).slice(0, 60)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const hay = normalizeForSearch(`${searchEventText(ev)} ${ev.source || ''} ${nameById[solId] || ''}`);
+    if (!hay.includes(q)) return;
+    const text = getLangText(ev.text, '');
+    if (!text) return;   // a row the reader cannot read in this language is not a result
+    out.push({ ev, solId, text });
+  };
+  (data.recentEvents || []).forEach(ev => push(ev, ev.solutionId));
+  (data.solutions || []).forEach(s => (s.events || []).forEach(ev => push(ev, s.id)));
+  eventArchive.forEach((arc, solId) => (arc.events || []).forEach(ev => push(ev, solId)));
+  out.sort((a, b) => (parseDate(b.ev.date) || new Date(0)) - (parseDate(a.ev.date) || new Date(0)));
+  return out;
+}
+
+function searchResultsLabel(n) {
+  if (currentLang === 'ar') {
+    if (n === 1) return t('searchResultsOne');
+    if (n === 2) return t('searchResultsTwo');
+    return t('searchResults').replace('{n}', n);
+  }
+  if (currentLang === 'he' && n === 1) return t('searchResultsOne');
+  return t('searchResults').replace('{n}', n);
+}
+
+function renderSearchResults(rows, deep) {
+  const resultsEl = document.getElementById('searchResults');
+  const statusEl = document.getElementById('searchStatus');
+  if (!resultsEl || !statusEl) return;
+  if (!rows.length) {
+    resultsEl.hidden = true;
+    resultsEl.innerHTML = '';
+    statusEl.textContent = t('searchNoResults');
+    return;
+  }
+  const shown = rows.slice(0, SEARCH_RESULT_CAP);
+  let label = searchResultsLabel(rows.length);
+  if (!deep) label += ` · ${t('searchArchivesLoading')}`;
+  statusEl.textContent = label;
+  resultsEl.hidden = false;
+  resultsEl.innerHTML = '';
+  const nameById = {};
+  (data.solutions || []).forEach(s => { nameById[s.id] = getLangText(s.name, '') || ''; });
+  shown.forEach(({ ev, solId, text }) => {
+    const item = document.createElement('div');
+    item.className = 'search-result-item';
+    item.innerHTML = `
+      <span class="search-result-time">${esc(formatTime(ev.date))}</span>
+      ${solId ? `<a class="search-result-solution" href="/s/${esc(encodeURIComponent(solId))}">${esc(nameById[solId] || solId)}</a>` : ''}
+      ${ev.tier === 'context' ? `<span class="lc-tier-chip">${esc(t('contextBadge'))}</span>` : ''}
+      ${ev.signal_level === 'major' ? signalChip(ev) : ''}
+      ${ev.link ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener" class="search-result-text">${esc(text)}</a>` : `<span class="search-result-text">${esc(text)}</span>`}
+      ${ev.source ? `<span class="search-result-source">${esc(ev.source)}</span>` : ''}
+    `;
+    resultsEl.appendChild(item);
+  });
+  if (rows.length > SEARCH_RESULT_CAP) {
+    const note = document.createElement('div');
+    note.className = 'search-result-note';
+    note.textContent = t('searchResultMore').replace('{n}', SEARCH_RESULT_CAP);
+    resultsEl.appendChild(note);
+  }
+}
+
+function runSiteSearch() {
+  const input = document.getElementById('siteSearch');
+  const statusEl = document.getElementById('searchStatus');
+  if (!input || !statusEl || !data) return;
+  const q = normalizeForSearch(input.value);
+  const resultsEl = document.getElementById('searchResults');
+  if (q.length < SEARCH_MIN_CHARS) {
+    if (resultsEl) { resultsEl.hidden = true; resultsEl.innerHTML = ''; }
+    statusEl.textContent = '';
+    return;
+  }
+  renderSearchResults(collectSearchRows(q), eventArchive.size > 0);
+  ensureSearchArchives().then(() => {
+    const cur = document.getElementById('siteSearch');
+    if (cur && normalizeForSearch(cur.value) === q) {
+      renderSearchResults(collectSearchRows(q), true);
+    }
+  });
+}
+
+function refreshSearchIfActive() {
+  const input = document.getElementById('siteSearch');
+  if (input && normalizeForSearch(input.value).length >= SEARCH_MIN_CHARS) runSiteSearch();
+}
+
+function initSearch() {
+  const input = document.getElementById('siteSearch');
+  if (!input) return;
+  setSearchLabels = () => {
+    input.placeholder = t('searchPlaceholder') || '';
+    input.setAttribute('aria-label', t('searchAriaLabel') || '');
+  };
+  setSearchLabels();
+  let timer = null;
+  input.addEventListener('input', () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(runSiteSearch, 150);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      input.value = '';
+      runSiteSearch();
+    }
+  });
+}
+
 function buildPeacePath(solution) {
   const phases = solution.phases || [];
   const total = phases.length;
@@ -1313,6 +1480,7 @@ function renderAll(data) {
   if (fc && data.feedCount) fc.textContent = data.feedCount;
 
   buildActivityFeed();
+  refreshSearchIfActive();
 
   const grid = document.getElementById('solutionsGrid');
   if (grid) grid.innerHTML = '';
@@ -1570,6 +1738,7 @@ initCollapsibles._n = 0;
   applyTheme(currentTheme);
   initLanguageSwitcher();
   applyLanguage(detectLanguage());
+  initSearch();
   const themeToggle = document.getElementById('themeToggle');
   if (themeToggle) {
     themeToggle.addEventListener('click', () => {
