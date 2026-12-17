@@ -104,6 +104,45 @@ Written when something hurts, with the command and its output. Answered asks kee
 | A7 | **open** | thresholds are still chosen from one deployment's measurements (`pt calibrate` is deferred). Recorded here so a future reader of this diary does not mistake today's tuning for tuning that was measured across sites. | tracked in the engine's `PLAN.md`, not in this repository |
 | A8 | **answered, `v0.9.46`** | a **blocked** feed is invisible. Measured from the update server on 2026-12-07 against all 72 configured feeds: five (The Guardian, Amnesty, Euronews Middle East, Iran International, Center for Human Rights/Iran) fail for every identity — the old `PeaceMeter` UA, the engine's site-derived UA, a browser UA; plain `Mozilla/5.0` loses one more. The shared fetch corpus then answers each of those with `304 Not Modified`, so `health.json` prints `failing: []` while the body behind the row was last read weeks ago. Ask: a corpus row should carry **the age of its last body**, and health should name a feed whose body has not been re-read in N days. | `feeds.last_body` (corpus schema 2, added empty to an existing file), `health.json → corpus.bodyStale`, a run line naming each overdue feed with its age, and `--corpus-status` printing both stamps; `feed_body_stale_days` (default 14, range 1–365) is the knob. `last_fetch` still moves on a 304, because that is what a 304 is |
 
+## Engine questions answered — the W5/W7/W9 handoff (2026-12-17)
+
+The engine session's handoff asked this site three questions before building W5, W7 (paraphrase dedup — the item
+this site queued in the engine's `PLAN.md` as W2) and W9 (the wizard's cross-language relevance gate, new).
+Measured against the live archive (2,396 rows, 22 days) and the shared fetch corpus (11,808 articles, 30 days),
+using the pinned engine's own functions; the full method and numbers are in this site's diary, audit 57. Short
+answers:
+
+- **W7 — reprint or angle? Both, and the mix is the finding.** The foldable core is same-angle multi-outlet
+  coverage of one discrete event: the G20 speech family is 18 rows over 3 days, and one Bessent statement on
+  Dec 8 was carried by 7 outlets in different wording (some naming him "Bessent", some "US Treasury Secretary"
+  — entity overlap alone cannot even resolve the actor). But the candidate signal that finds them — a shared
+  rare entity within 72h — is dominated by *topic* links, not event links: of 19,201 unique word-divergent
+  candidate pairs over 21 days, the story groups that survive a 2+ rare-entity filter are still mostly topics
+  ("West Bank" — which the entity extractor splits into `west` + `bank` — chains 15 unrelated rows; "Saudi
+  Arabia", "Islamic Republic", "CENTCOM" do the same). Pair-level auto-fold, or pair-level model confirmation
+  over that pool, spends most calls rejecting topic links. The right unit is the **entity-scoped group**
+  (~36/day, ~9/day after the 2+ entity filter), judged once, chain guard arbitrating. And same-venue is not
+  automatically same-event: an Indonesian president's G20 remarks are a different story from the US President's.
+- **W7 — volume.** Candidate pairs/day: median ~760, max ~2,700 (all trackers); word-divergent ~758/day.
+  Per-pair model calls at that rate are mostly waste (precision above). Group-level calls at ~36/day — or ~9/day
+  on the strong subset — are affordable. The tightest pair-level subset (same day + 2+ shared rare entities) is
+  719 pairs over 21 days and is still topic-contaminated. True same-event clusters run a few per week here,
+  spiking on summit/statement days.
+- **W9 — how often does the gate bite?** Here it is structural, not rare: 6 of 76 feeds (7.9%) publish in
+  non-Latin scripts but carry 10.3% of articles — Maariv alone runs 865/30d, Walla 269, and the four
+  Arabic/Persian feeds added 2026-12-17 contributed 79 stored articles in their first day(s), so the share is
+  rising. On a regional, multilingual subject the word-overlap gate rejects ~10% of the evidence base at
+  scaffolding time and keeps rejecting non-English tracker proposals as the site grows. The lightweight fix
+  (translate the sample headlines before scoring, or report "unmeasured" on script mismatch instead of 0%) is
+  the right fit, and this engine already carries both halves of it.
+- **W5 — is a feed wanted?** Not for this side's monitoring: `health.json`, `--status`, the corpus stamps and
+  the run report already cover operations. For readers: demand is unmeasured, but the site's posture is a
+  citable public record (its `robots.txt` says so) and the per-tracker archives already exist machine-readable;
+  the recommendation is to build the route with the new-surface care (seam change-log row, `_routes.json`,
+  Functions tests, cache posture matching `/data.json`), with the owner making the final subscriber call.
+  Homepage search is site-side (`app/`) and uncontroversial; the per-tracker filter and the feed route are
+  engine-side.
+
 ## Bump diary — newest first, with what was actually re-checked
 
 - **`v0.9.48`** — engine copy bumped `v0.9.47 → v0.9.48`: two engine-tooling commands, and nothing
